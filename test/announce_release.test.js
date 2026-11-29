@@ -1,9 +1,9 @@
 /* globals describe, it, expect, beforeAll, afterAll */
 
-// scripts/announce-release.sh: the one-line note posted to #key-system-events
-// when a version is promoted. Nothing is ever sent from a test: the dry run
-// prints, and the real path runs against a fake `curl` that records what it was
-// given.
+// scripts/announce-release.sh: posts the release note and CHANGELOG summary
+// to #key-system-events when a version is promoted. Nothing is ever sent from
+// a test: the dry run prints, and the real path runs against a fake `curl`
+// that records what it was given.
 
 const fs = require('fs');
 const os = require('os');
@@ -12,7 +12,8 @@ const { spawnSync } = require('child_process');
 const { version: VERSION } = require('../package.json');
 
 const script = path.join(__dirname, '..', 'scripts', 'announce-release.sh');
-const NOTE = (v) => `🟢 \`zapier-lenz ${v}\` promoted on Zapier — https://zapier.com/apps/lenz/integrations`;
+const APP_URL = 'https://zapier.com/apps/lenz/integrations';
+const NOTE = (v) => `🟢 \`zapier-lenz ${v}\` promoted on Zapier — ${APP_URL}`;
 const WEBHOOK = 'https://discord.com/api/webhooks/1234567890/abc_DEF-ghi.123';
 
 let bin;
@@ -40,11 +41,14 @@ const sent = () => fs.existsSync(`${log}.args`);
 const clean = () => ['.args', '.stdin'].forEach((s) => fs.rmSync(`${log}${s}`, { force: true }));
 
 describe('scripts/announce-release.sh', () => {
-  it('words the note like the SDK release notes, with the version and the app link', () => {
+  it('words the note like the SDK release notes, with the version, app link, and changelog summary', () => {
     clean();
     const out = run([VERSION], { ANNOUNCE_DRY_RUN: '1' });
     expect(out.status).toBe(0);
-    expect(out.stdout.trim()).toBe(NOTE(VERSION));
+    const lines = out.stdout.trim().split('\n');
+    expect(lines[0]).toBe(NOTE(VERSION));
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.slice(1).some((l) => l.startsWith('- '))).toBe(true);
     expect(sent()).toBe(false);
   });
 
@@ -82,7 +86,7 @@ describe('scripts/announce-release.sh', () => {
     },
   );
 
-  it('posts the note, with the webhook on stdin and never in the arguments', () => {
+  it('posts the note and changelog embed, with the webhook on stdin and never in the arguments', () => {
     clean();
     const out = run([VERSION], { KEY_SYSTEM_EVENTS_WEBHOOK_URL: WEBHOOK });
     expect(out.status).toBe(0);
@@ -95,7 +99,14 @@ describe('scripts/announce-release.sh', () => {
     expect(args.split('\n')[0]).toBe('-q');
     expect(fs.readFileSync(`${log}.stdin`, 'utf-8')).toBe(`url = "${WEBHOOK}"\n`);
     const body = args.split('\n').find((l) => l.startsWith('{'));
-    expect(JSON.parse(body)).toEqual({ content: NOTE(VERSION) });
+    const parsed = JSON.parse(body);
+    expect(parsed.content).toBeUndefined();
+    expect(parsed.allowed_mentions).toEqual({ parse: [] });
+    expect(parsed.embeds).toHaveLength(1);
+    expect(parsed.embeds[0].title).toBe(`🟢 zapier-lenz ${VERSION} promoted on Zapier`);
+    expect(parsed.embeds[0].color).toBe(3066993);
+    expect(parsed.embeds[0].description).toContain(APP_URL);
+    expect(parsed.embeds[0].description).toMatch(/\n\n- /);
   });
 
   it('exits non-zero, says it failed and does not leak the webhook when the post fails', () => {
