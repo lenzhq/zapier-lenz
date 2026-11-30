@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Posts a release note with a summary of changes from CHANGELOG.md to Discord
+# Posts a release note with a readable summary of changes to Discord
 # #key-system-events when a version of the app is promoted on Zapier:
 #
 #   🟢 `zapier-lenz 2.3.1` promoted on Zapier — https://zapier.com/apps/lenz/integrations
@@ -42,13 +42,33 @@ fi
 APP_URL="https://zapier.com/apps/lenz/integrations"
 MESSAGE="🟢 \`zapier-lenz ${VERSION}\` promoted on Zapier — ${APP_URL}"
 
+USE_LLM=1
+if [ "${ANNOUNCE_NO_LLM:-}" = "1" ]; then
+    USE_LLM=0
+elif [ "${ANNOUNCE_DRY_RUN:-}" = "1" ] && [ "${ANNOUNCE_USE_LLM:-}" != "1" ]; then
+    USE_LLM=0
+fi
+
 NOTES="$(node -e '
 const fs = require("fs");
 const path = require("path");
-const { execFileSync } = require("child_process");
-const [root, version] = process.argv.slice(1);
+const { execFileSync, spawnSync } = require("child_process");
+const [root, version, useLlmFlag] = process.argv.slice(1);
+const useLlm = useLlmFlag === "1";
 
-let notes = "";
+function gitOut(args) {
+  try {
+    return execFileSync("git", ["-C", root, ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 10 * 1024 * 1024,
+    }).trim();
+  } catch (_) {
+    return "";
+  }
+}
+
+let changelogSection = "";
 const changelogPath = path.join(root, "CHANGELOG.md");
 if (fs.existsSync(changelogPath)) {
   const lines = fs.readFileSync(changelogPath, "utf8").split(/\r?\n/);
@@ -63,27 +83,129 @@ if (fs.existsSync(changelogPath)) {
       buf.push(line);
     }
   }
-  notes = buf.join("\n").trim();
+  changelogSection = buf.join("\n").trim();
 }
 
-if (!notes) {
-  try {
-    let range = "HEAD";
-    try {
-      const prev = execFileSync("git", ["-C", root, "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*.[0-9]*.[0-9]*", "HEAD^"], {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      }).trim();
-      if (prev) range = `${prev}..HEAD`;
-    } catch (_) {}
-    notes = execFileSync("git", ["-C", root, "log", "--no-merges", "--max-count=25", "--pretty=- %s", range], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-  } catch (_) {}
+const prev = gitOut(["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*.[0-9]*.[0-9]*", "HEAD^"]);
+const range = prev ? `${prev}..HEAD` : "HEAD";
+const rawSubjects = gitOut(["log", "--no-merges", "--max-count=25", "--pretty=%s", range]);
+
+function cleanBullets(text) {
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith("- ") || l.startsWith("* "))
+    .map((l) => "- " + l.slice(2).trim());
+  if (!lines.length) return "";
+  const out = [];
+  let len = 0;
+  for (const line of lines) {
+    if (len + line.length + 1 > 1400) break;
+    out.push(line);
+    len += line.length + 1;
+  }
+  return out.join("\n");
 }
-process.stdout.write(notes);
-' "${ROOT}" "${VERSION}")"
+
+function fallbackSummary() {
+  if (changelogSection) {
+    return changelogSection;
+  }
+  const subjects = rawSubjects.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  const kept = [];
+  for (const subj of subjects) {
+    if (/^(chore|test|ci|build|style|refactor|docs|revert)(\([^)]*\))?!?:|\bbump version\b/i.test(subj)) {
+      continue;
+    }
+    let s = subj
+      .replace(/^(feat|fix|perf)(\([^)]*\))?!?:\s*/i, "")
+      .replace(/\s*\(#[0-9]+\)\s*$/, "")
+      .trim();
+    if (!s) continue;
+    s = s.charAt(0).toUpperCase() + s.slice(1);
+    kept.push(`- ${s}`);
+  }
+  if (!kept.length && subjects.length) return "- Maintenance and stability updates.";
+  return kept.slice(0, 12).join("\n");
+}
+
+async function main() {
+  let summary = "";
+  if (useLlm && (changelogSection || rawSubjects)) {
+    const prompt = [
+      `Write a concise, non-technical summary of what changed in Lenz Zapier integration v${version}.`,
+      "Focus on user-facing capabilities, workflow changes, and practical impact.",
+      "Skip internal-only refactors, test changes, and version bumps.",
+      "No code detail, function names, or PR numbers — use plain, readable language.",
+      "Output markdown: a few short bullet points (each starting with \"- \"), no preamble, no headers, under 1200 characters.",
+      "",
+      changelogSection ? `=== Changelog ===\n${changelogSection}\n` : "",
+      rawSubjects ? `=== Commits ===\n${rawSubjects}\n` : "",
+    ].filter(Boolean).join("\n");
+
+    const apiKey = process.env.ANTHROPIC_API_KEY || "";
+    const model = process.env.ANTHROPIC_MODEL || "claude-opus-4-6";
+    if (apiKey && typeof fetch === "function") {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 45000);
+          const resp = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-api-key": apiKey,
+              "anthropic-version": "2023-06-01",
+            },
+            body: JSON.stringify({
+              model,
+              max_tokens: 700,
+              messages: [{ role: "user", content: prompt }],
+            }),
+            signal: ctrl.signal,
+          });
+          clearTimeout(timer);
+          if (resp.status === 429 || resp.status === 529) {
+            await new Promise((r) => setTimeout(r, 2000));
+            continue;
+          }
+          if (resp.ok) {
+            const data = await resp.json();
+            if (data && data.stop_reason === "end_turn" && Array.isArray(data.content)) {
+              const text = data.content.filter((b) => b.type === "text").map((b) => b.text).join("\n");
+              summary = cleanBullets(text);
+            }
+          }
+          break;
+        } catch (_) {
+          break;
+        }
+      }
+    }
+
+    if (!summary) {
+      try {
+        const res = spawnSync("claude", ["-p", "--model", "opus", "--tools", ""], {
+          input: prompt,
+          encoding: "utf8",
+          timeout: 60000,
+          stdio: ["pipe", "pipe", "ignore"],
+        });
+        if (res.status === 0 && res.stdout) {
+          summary = cleanBullets(res.stdout);
+        }
+      } catch (_) {}
+    }
+  }
+
+  if (!summary) {
+    summary = fallbackSummary();
+  }
+  process.stdout.write(summary);
+}
+
+main();
+' "${ROOT}" "${VERSION}" "${USE_LLM}")"
 
 if [ "${ANNOUNCE_DRY_RUN:-}" = "1" ]; then
     echo "${MESSAGE}"

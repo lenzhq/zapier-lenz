@@ -1,9 +1,9 @@
 /* globals describe, it, expect, beforeAll, afterAll */
 
-// scripts/announce-release.sh: posts the release note and CHANGELOG summary
-// to #key-system-events when a version is promoted. Nothing is ever sent from
-// a test: the dry run prints, and the real path runs against a fake `curl`
-// that records what it was given.
+// scripts/announce-release.sh: posts the release note and non-engineering
+// summary to #key-system-events when a version is promoted. Nothing is ever
+// sent from a test: the dry run prints, and the real path runs against a fake
+// `curl` (and fake `claude`) that records what it was given.
 
 const fs = require('fs');
 const os = require('os');
@@ -28,6 +28,11 @@ beforeAll(() => {
     `#!/bin/sh\nprintf '%s\\n' "$@" > "${log}.args"\ncat > "${log}.stdin"\nexit \${FAKE_CURL_EXIT:-0}\n`,
     { mode: 0o755 },
   );
+  fs.writeFileSync(
+    path.join(bin, 'claude'),
+    '#!/bin/sh\ncat >/dev/null\nprintf "%s\\n" "- **File uploads:** Extract Claims and Review a Draft now accept documents, images, and audio files."\n',
+    { mode: 0o755 },
+  );
 });
 
 afterAll(() => fs.rmSync(bin, { recursive: true, force: true }));
@@ -35,7 +40,14 @@ afterAll(() => fs.rmSync(bin, { recursive: true, force: true }));
 const run = (args, env = {}) =>
   spawnSync('bash', [script, ...args], {
     encoding: 'utf-8',
-    env: { PATH: `${bin}:${process.env.PATH}`, ...env },
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      ANTHROPIC_API_KEY: '',
+      ANNOUNCE_NO_LLM: '1',
+      ANNOUNCE_USE_LLM: '',
+      ...env,
+    },
   });
 const sent = () => fs.existsSync(`${log}.args`);
 const clean = () => ['.args', '.stdin'].forEach((s) => fs.rmSync(`${log}${s}`, { force: true }));
@@ -86,9 +98,9 @@ describe('scripts/announce-release.sh', () => {
     },
   );
 
-  it('posts the note and changelog embed, with the webhook on stdin and never in the arguments', () => {
+  it('posts the note and LLM-summarized embed, with the webhook on stdin and never in the arguments', () => {
     clean();
-    const out = run([VERSION], { KEY_SYSTEM_EVENTS_WEBHOOK_URL: WEBHOOK });
+    const out = run([VERSION], { KEY_SYSTEM_EVENTS_WEBHOOK_URL: WEBHOOK, ANNOUNCE_NO_LLM: '0' });
     expect(out.status).toBe(0);
     expect(out.stdout).toContain(`Posted to #key-system-events: ${NOTE(VERSION)}`);
     expect(out.stdout + out.stderr).not.toContain(WEBHOOK);
@@ -106,7 +118,7 @@ describe('scripts/announce-release.sh', () => {
     expect(parsed.embeds[0].title).toBe(`🟢 zapier-lenz ${VERSION} promoted on Zapier`);
     expect(parsed.embeds[0].color).toBe(3066993);
     expect(parsed.embeds[0].description).toContain(APP_URL);
-    expect(parsed.embeds[0].description).toMatch(/\n\n- /);
+    expect(parsed.embeds[0].description).toContain('- **File uploads:** Extract Claims and Review a Draft');
   });
 
   it('exits non-zero, says it failed and does not leak the webhook when the post fails', () => {
