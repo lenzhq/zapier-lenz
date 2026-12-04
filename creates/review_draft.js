@@ -14,10 +14,10 @@ const {
 const {
   isObject,
   searchedPages,
-  readFailure,
-  outputCode,
   suppliedSourcesField,
   mapSuppliedSources,
+  FINDING_CHILDREN,
+  shapeFinding,
 } = require('../lib/shapes');
 const { shapeCitationIssue, CITATION_ISSUE_CHILDREN } = require('../lib/citations');
 const { NO_FAILURE, isTerminal, outputStatus, jobFailure, optionalInteger, citationLimit } = require('../lib/jobs');
@@ -32,34 +32,12 @@ const { NO_FAILURE, isTerminal, outputStatus, jobFailure, optionalInteger, citat
 
 const ACTION_LABEL = 'Review a Draft';
 
-const FINDING_CHILDREN = [
-  { key: 'index', label: 'Index', type: 'integer' },
-  { key: 'verifier', label: 'Verifier' },
-  { key: 'statement', label: 'Statement' },
-  { key: 'status', label: 'Status' },
-  { key: 'verdict', label: 'Verdict' },
-  { key: 'confidence', label: 'Confidence' },
-  { key: 'is_issue', label: 'Is Issue', type: 'boolean' },
-  { key: 'rationale', label: 'Rationale' },
-  { key: 'suggested_rewrite', label: 'Suggested Rewrite (not verified)' },
-  { key: 'verification_id', label: 'Verification ID' },
-  { key: 'url', label: 'Lenz Page' },
-  {
-    key: 'searched_pages',
-    label: 'Pages the Reviewers Looked At',
-    list: true,
-    children: [
-      { key: 'title', label: 'Title' },
-      { key: 'url', label: 'URL' },
-    ],
-  },
-  { key: 'cited_reference', label: 'Cited Reference' },
-  { key: 'cited_url', label: 'Cited URL' },
-  { key: 'cited_doi', label: 'Cited DOI' },
-  { key: 'snippet', label: 'Source Snippet' },
-  { key: 'error', label: 'Error' },
-  { key: 'failure_reason', label: 'Failure Reason' },
-];
+const LEGACY_ISSUE_VERDICT = {
+  Accurate: 'True',
+  'Mostly accurate': 'Mostly True',
+  'Mostly inaccurate': 'Mostly False',
+  Inaccurate: 'False',
+};
 
 // Every key on every branch, so a Filter built on the sample behaves the same
 // on a live run whichever way the review ends (see test/schema.test.js).
@@ -103,6 +81,7 @@ const SAMPLE = {
       status: 'completed',
       verdict: 'Inaccurate',
       confidence: 'high',
+      passed: false,
       is_issue: true,
       rationale:
         'Sample rationale shown while testing in the Zap editor. The regulation was published on 12 July 2024 and entered into force on 1 August 2024.',
@@ -124,7 +103,7 @@ const SAMPLE = {
   issues: [
     {
       claim: 'The EU AI Act entered into force in March 2024.',
-      verdict: 'Inaccurate',
+      verdict: 'False',
       confidence: 'high',
       source: 'verification',
       key_finding:
@@ -187,35 +166,6 @@ const shapeIssue = (row, pages) => ({
   searched_pages: pages.get(row.claim_index) || [],
 });
 
-const shapeFinding = (f) => {
-  const row = isObject(f) ? f : {};
-  const fact = isObject(row.fact) ? row.fact : {};
-  const citation = isObject(row.citation) ? row.citation : {};
-  const cited = isObject(citation.cited) ? citation.cited : {};
-  const suggestion = isObject(row.suggestion) ? row.suggestion : {};
-  const failure = readFailure(row.failure);
-  return {
-    index: typeof row.index === 'number' ? row.index : 0,
-    verifier: row.verifier || '',
-    statement: row.statement || row.claim || '',
-    status: row.status || 'completed',
-    verdict: row.verdict || '',
-    confidence: row.confidence || '',
-    is_issue: row.is_issue === true,
-    rationale: row.rationale || row.key_finding || '',
-    suggested_rewrite: suggestion.rewrite || row.suggested_rewrite || '',
-    verification_id: fact.verification_id || row.verification_id || '',
-    url: fact.url || row.url || '',
-    searched_pages: searchedPages(fact.searched_pages || row.searched_pages),
-    cited_reference: cited.reference || '',
-    cited_url: cited.url || '',
-    cited_doi: cited.doi || '',
-    snippet: citation.snippet || '',
-    error: failure.detail || '',
-    failure_reason: failure.code ? outputCode(failure.code, 'no_claim') : '',
-  };
-};
-
 // One shaper for the signed callback (`review`, view=full) and the read by id
 // (getReview): the server builds both with the same projection.
 const shapeReview = (reviewId, review) => {
@@ -238,7 +188,7 @@ const shapeReview = (reviewId, review) => {
             const suggestion = isObject(f.suggestion) ? f.suggestion : {};
             return {
               claim: f.statement || f.claim || '',
-              verdict: f.verdict || '',
+              verdict: LEGACY_ISSUE_VERDICT[f.verdict] || f.verdict || '',
               confidence: f.confidence || '',
               source: fact.depth === 'deep' ? 'verification' : 'assessment',
               key_finding: f.rationale || '',
@@ -297,10 +247,10 @@ const shapeReview = (reviewId, review) => {
     // its outcome then says nothing about citations, so Clean alone cannot
     // tell a draft whose citations passed from one whose were never read.
     citations_skipped: summary.citations_skipped || '',
-    // Quick checks that completed (`summary.claims_selected` also counts the
-    // ones that failed).
+    // Quick checks that completed (`verifiers.fact.quick_completed` already
+    // includes rows that were subsequently deep-checked).
     claims_checked: factCounts
-      ? (factCounts.quick_completed ?? 0) + (factCounts.deep_completed ?? 0)
+      ? (factCounts.quick_completed ?? 0)
       : ((summary.assessments && summary.assessments.completed) ?? 0),
     deep_checks: factCounts
       ? (factCounts.deep_completed ?? 0)

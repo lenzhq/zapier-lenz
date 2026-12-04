@@ -12,46 +12,14 @@ const {
 } = require('../lib/signed-callback');
 const {
   isObject,
-  searchedPages,
-  passedFrom,
-  readFailure,
-  outputCode,
   suppliedSourcesField,
   mapSuppliedSources,
+  FINDING_CHILDREN,
+  shapeFinding,
 } = require('../lib/shapes');
 const { NO_FAILURE, isTerminal, outputStatus, jobFailure } = require('../lib/jobs');
 
 const ACTION_LABEL = 'Check Statements';
-
-const FINDING_CHILDREN = [
-  { key: 'index', label: 'Index', type: 'integer' },
-  { key: 'verifier', label: 'Verifier' },
-  { key: 'statement', label: 'Statement' },
-  { key: 'status', label: 'Status' },
-  { key: 'verdict', label: 'Verdict' },
-  { key: 'confidence', label: 'Confidence' },
-  { key: 'passed', label: 'Passed', type: 'boolean' },
-  { key: 'is_issue', label: 'Is Issue', type: 'boolean' },
-  { key: 'rationale', label: 'Rationale' },
-  { key: 'suggested_rewrite', label: 'Suggested Rewrite (not verified)' },
-  { key: 'verification_id', label: 'Verification ID' },
-  { key: 'url', label: 'Lenz Page' },
-  {
-    key: 'searched_pages',
-    label: 'Pages the Reviewers Looked At',
-    list: true,
-    children: [
-      { key: 'title', label: 'Title' },
-      { key: 'url', label: 'URL' },
-    ],
-  },
-  { key: 'cited_reference', label: 'Cited Reference' },
-  { key: 'cited_url', label: 'Cited URL' },
-  { key: 'cited_doi', label: 'Cited DOI' },
-  { key: 'snippet', label: 'Source Snippet' },
-  { key: 'error', label: 'Error' },
-  { key: 'failure_reason', label: 'Failure Reason' },
-];
 
 const EMPTY_RESULT = {
   verifier: 'fact',
@@ -109,37 +77,6 @@ const SAMPLE = {
   completed_at: '2026-09-27T19:20:26Z',
   message: '',
   ...NO_FAILURE,
-};
-
-const shapeFinding = (f) => {
-  const row = isObject(f) ? f : {};
-  const fact = isObject(row.fact) ? row.fact : {};
-  const citation = isObject(row.citation) ? row.citation : {};
-  const cited = isObject(citation.cited) ? citation.cited : {};
-  const suggestion = isObject(row.suggestion) ? row.suggestion : {};
-  const failure = readFailure(row.failure);
-  const verdict = row.verdict || '';
-  return {
-    index: typeof row.index === 'number' ? row.index : 0,
-    verifier: row.verifier || '',
-    statement: row.statement || row.claim || '',
-    status: row.status || 'completed',
-    verdict,
-    confidence: row.confidence || '',
-    passed: passedFrom(verdict),
-    is_issue: row.is_issue === true,
-    rationale: row.rationale || row.key_finding || '',
-    suggested_rewrite: suggestion.rewrite || row.suggested_rewrite || '',
-    verification_id: fact.verification_id || row.verification_id || '',
-    url: fact.url || row.url || '',
-    searched_pages: searchedPages(fact.searched_pages || row.searched_pages),
-    cited_reference: cited.reference || '',
-    cited_url: cited.url || '',
-    cited_doi: cited.doi || '',
-    snippet: citation.snippet || '',
-    error: failure.detail || '',
-    failure_reason: failure.code ? outputCode(failure.code, 'no_claim') : '',
-  };
 };
 
 const shapeCheck = (checkId, check) => {
@@ -222,13 +159,6 @@ const parseItems = (inputData) => {
       }
     }
   }
-  if (out.length === 0 && Array.isArray(inputData.statements)) {
-    for (const s of inputData.statements) {
-      if (typeof s === 'string' && s.trim()) {
-        out.push({ statement: s.trim() });
-      }
-    }
-  }
   if (out.length === 0 && typeof inputData.text === 'string' && inputData.text.trim()) {
     out.push({ statement: inputData.text.trim() });
   }
@@ -265,17 +195,26 @@ const perform = async (z, bundle) => {
 
   const items = parseItems(inputData);
   if (items.length === 0) {
-    throw new z.errors.HaltedError('Provide at least one statement in Items or Text.');
+    throw new z.errors.HaltedError('Provide at least one statement in Items or Statement.');
   }
 
   const verifier = inputData.verifier || 'fact';
   const depth = verifier === 'fact' ? inputData.depth || 'quick' : undefined;
+  const maxItems = verifier === 'citation' || (verifier === 'fact' && depth === 'deep') ? 20 : 50;
+  if (items.length > maxItems) {
+    throw new z.errors.HaltedError(
+      `A ${verifier}${depth ? ` (${depth})` : ''} check accepts at most ${maxItems} statements, got ${items.length}.`,
+    );
+  }
+
+  const suggestRewrite = inputData.suggestRewrite === true || inputData.suggestRewrite === 'true';
   const supplied = mapSuppliedSources(inputData.supplied_sources);
   const input = {
     verifier,
     ...(depth ? { depth } : {}),
+    wait: false,
     items,
-    ...(inputData.suggestRewrite ? { suggestRewrite: true } : {}),
+    ...(suggestRewrite ? { suggestRewrite: true } : {}),
     language: inputData.language || undefined,
     visibility: inputData.visibility || undefined,
     ...(supplied.length > 0 ? { supplied_sources: supplied } : {}),
@@ -291,8 +230,8 @@ const perform = async (z, bundle) => {
       idempotencyKey,
     })
     .then((accepted) => {
-      if (accepted && (accepted.status === 'completed' || accepted.status === 'failed' || accepted.status === 'cancelled')) {
-        return shapeCheck(accepted.check_id, accepted);
+      if (!accepted || typeof accepted.check_id !== 'string' || !accepted.check_id) {
+        throw new z.errors.Error('Lenz accepted the check but returned no check_id.', 'InvalidResponse', 502);
       }
       return {
         ...EMPTY_RESULT,

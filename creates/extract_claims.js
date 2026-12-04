@@ -31,6 +31,11 @@ const { replayKey, HOUR_MS } = require('../lib/replay-key');
 //                      look like one: a filter cannot be built on it.
 const SAMPLE = {
   status: 'ready',
+  statement: 'The Eiffel Tower is 330 metres tall.',
+  statements: [
+    { statement: 'The Eiffel Tower is 330 metres tall.' },
+    { statement: 'The Eiffel Tower was completed in 1889.' },
+  ],
   claim: 'The Eiffel Tower is 330 metres tall.',
   identified_claims: [
     'The Eiffel Tower is 330 metres tall.',
@@ -50,16 +55,6 @@ const SAMPLE = {
   message: '',
 };
 
-// An extraction as the output has always had it. The API lists the claims as
-// `claims: [{ claim, positions }]` and says `no_checkable_claim`; that is read
-// into the keys this output has always given, and the list itself is not
-// passed on:
-//   claim              the first claim, '' for none
-//   identified_claims  every claim when more than one was found, else []
-//   candidate_claims   always []
-//   locations          [{ claim, positions }] when every claim was located,
-//                      else null (this action never asks for locations)
-//   status             `not_a_claim` for "nothing checkable"
 const shapeExtraction = (result) => {
   const hasStatements = Array.isArray(result.statements);
   const rawList = hasStatements
@@ -72,15 +67,6 @@ const shapeExtraction = (result) => {
   const located = items.length > 0 && items.every((c) => Array.isArray(c.positions));
   const out = {
     status: result.status === NO_CHECKABLE_CLAIM ? 'not_a_claim' : result.status,
-    ...(hasStatements
-      ? {
-          statement: texts[0] ?? '',
-          statements: items.map((s, i) => ({
-            statement: texts[i],
-            positions: s.positions ?? null,
-          })),
-        }
-      : {}),
     claim: texts[0] ?? '',
     identified_claims: texts.length > 1 ? texts : [],
     candidate_claims: [],
@@ -343,6 +329,13 @@ module.exports = {
     sample: SAMPLE,
     outputFields: [
       { key: 'status', label: 'Status' },
+      { key: 'statement', label: 'Primary Statement' },
+      {
+        key: 'statements',
+        label: 'Statements',
+        list: true,
+        children: [{ key: 'statement', label: 'Statement' }],
+      },
       { key: 'claim', label: 'Primary Claim' },
       { key: 'not_a_claim', label: 'Nothing Checkable', type: 'boolean' },
       { key: 'language', label: 'Language' },

@@ -143,6 +143,7 @@ const lenzClient = (bundle) => {
       const {
         verifier = 'fact',
         depth,
+        wait,
         items = [],
         suggestRewrite,
         suggest_rewrite,
@@ -156,6 +157,7 @@ const lenzClient = (bundle) => {
       } = input;
       const body = { verifier, items };
       if (depth) body.depth = depth;
+      if (typeof wait === 'boolean') body.wait = wait;
       if (suggestRewrite || suggest_rewrite) body.suggest_rewrite = true;
       if (language) body.language = language;
       if (visibility) body.visibility = visibility;

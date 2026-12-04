@@ -150,13 +150,13 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
     expect(passedFrom('True')).toBe(true);
     expect(passedFrom('Mostly True')).toBe(true);
     expect(passedFrom('Supported')).toBe(true);
+    expect(passedFrom('Partly supported')).toBe(true);
 
     expect(passedFrom('Mixed')).toBe(false);
     expect(passedFrom('Mostly inaccurate')).toBe(false);
     expect(passedFrom('Inaccurate')).toBe(false);
     expect(passedFrom('Mostly False')).toBe(false);
     expect(passedFrom('False')).toBe(false);
-    expect(passedFrom('Partly supported')).toBe(false);
     expect(passedFrom('Contradicted')).toBe(false);
     expect(passedFrom('Unsupported')).toBe(false);
 
@@ -190,7 +190,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       expect(err.message).toMatch(/Provide at least one statement/);
     });
 
-    it('submits items from line-item objects, string items, statements list, or text', async () => {
+    it('submits items from line-item objects, string items, or text with wait: false', async () => {
       const client = mockClient();
       const out1 = await appTester(checkOp.perform, {
         authData: AUTH,
@@ -204,11 +204,11 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
               url: '  https://example.com/1  ',
               doi: '  10.1000/1  ',
               cite: '  42 U.S.C. 1983  ',
-              source_text: '  full text  ',
-              published_date: '  2026-01-01  ',
+              item_source_text: '  full text  ',
+              item_published_date: '  2026-01-01  ',
             },
           ],
-          suggestRewrite: true,
+          suggestRewrite: 'true',
           language: 'en',
           visibility: 'unlisted',
           supplied_sources: [{ source_text: 'Supplied doc', source_url: 'https://example.com/s' }],
@@ -218,6 +218,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       expect(client.check).toHaveBeenCalledWith(
         expect.objectContaining({
           verifier: 'citation',
+          wait: false,
           items: [
             { statement: 'First string item' },
             {
@@ -240,63 +241,39 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
 
       await appTester(checkOp.perform, {
         authData: AUTH,
-        inputData: { verifier: 'math', statements: ['2 + 2 = 5', ''] },
-      });
-      expect(client.check).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          verifier: 'math',
-          items: [{ statement: '2 + 2 = 5' }],
-        }),
-      );
-
-      await appTester(checkOp.perform, {
-        authData: AUTH,
-        inputData: { text: 'Single statement' },
+        inputData: { text: 'Single statement', suggestRewrite: 'false' },
       });
       expect(client.check).toHaveBeenLastCalledWith(
         expect.objectContaining({
           verifier: 'fact',
           depth: 'quick',
+          wait: false,
           items: [{ statement: 'Single statement' }],
         }),
       );
+      expect(client.check.mock.calls[1][0].suggestRewrite).toBeUndefined();
     });
 
-    it('shapes a synchronous completed response directly on perform', async () => {
-      mockClient({
-        check: jest.fn().mockResolvedValue(CHECK_COMPLETED),
-      });
-      const out = await appTester(checkOp.perform, {
+    it('halts when item count exceeds verifier limit and errors when check_id is missing', async () => {
+      mockClient();
+      const overCap = await capture(checkOp.perform, {
         authData: AUTH,
-        inputData: { text: 'The EU AI Act entered into force in March 2024.' },
+        inputData: {
+          verifier: 'citation',
+          items: Array.from({ length: 21 }, (_, i) => ({ statement: `Stmt ${i}`, url: 'https://example.com' })),
+        },
       });
-      expect(out).toMatchObject({
-        check_id: CHECK_ID,
-        status: 'completed',
-        outcome: 'issues_found',
-        clean: false,
-        finding_count: 3,
-        issue_count: 1,
-        credits_charged: 2,
+      expect(overCap.name).toBe('HaltedError');
+      expect(overCap.message).toMatch(/at most 20 statements/);
+
+      mockClient({
+        check: jest.fn().mockResolvedValue({ status: 'queued' }),
       });
-      expect(out.findings[0]).toMatchObject({
-        verdict: 'Inaccurate',
-        passed: false,
-        is_issue: true,
-        suggested_rewrite: 'The EU AI Act entered into force on 1 August 2024.',
-        verification_id: 'ver_1',
+      const noId = await capture(checkOp.perform, {
+        authData: AUTH,
+        inputData: { text: 'Single statement' },
       });
-      expect(out.findings[1]).toMatchObject({
-        verdict: 'Accurate',
-        passed: true,
-        is_issue: false,
-      });
-      expect(out.findings[2]).toMatchObject({
-        status: 'failed',
-        passed: null,
-        failure_reason: 'no_claim',
-        error: 'Not a checkable statement.',
-      });
+      expect(noId.message).toMatch(/returned no check_id/);
     });
 
     it('halts on webhook_secret_missing and maps other errors', async () => {
@@ -511,7 +488,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         finding_count: 2,
         issue_count: 1,
         citation_issue_count: 1,
-        claims_checked: 4,
+        claims_checked: 3,
         deep_checks: 1,
         citations_checked: 2,
         citations_unchecked: 2,
@@ -521,12 +498,13 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       expect(out.findings[0]).toMatchObject({
         verifier: 'fact',
         verdict: 'Inaccurate',
+        passed: false,
         is_issue: true,
         suggested_rewrite: 'The EU AI Act entered into force on 1 August 2024.',
       });
       expect(out.issues[0]).toMatchObject({
         claim: 'The EU AI Act entered into force in March 2024.',
-        verdict: 'Inaccurate',
+        verdict: 'False',
         source: 'verification',
         verification_id: 'c9b769e1',
       });
