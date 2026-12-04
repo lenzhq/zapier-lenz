@@ -138,6 +138,69 @@ const lenzClient = (bundle) => {
       });
   }
 
+  if (!own('check')) {
+    client.check = async (input = {}, options = {}) => {
+      const {
+        verifier = 'fact',
+        depth,
+        items = [],
+        suggestRewrite,
+        suggest_rewrite,
+        language,
+        visibility,
+        suppliedSources,
+        supplied_sources,
+        webhookUrl,
+        webhook_url,
+        idempotencyKey,
+      } = input;
+      const body = { verifier, items };
+      if (depth) body.depth = depth;
+      if (suggestRewrite || suggest_rewrite) body.suggest_rewrite = true;
+      if (language) body.language = language;
+      if (visibility) body.visibility = visibility;
+      const sources = suppliedSources || supplied_sources;
+      if (Array.isArray(sources) && sources.length) body.supplied_sources = sources;
+      const hook = webhookUrl || webhook_url;
+      if (hook) body.webhook_url = hook;
+      const headers = { 'Content-Type': 'application/json' };
+      const idemKey = idempotencyKey || options.idempotencyKey;
+      if (idemKey) headers['Idempotency-Key'] = idemKey;
+      try {
+        return await client.request({
+          method: 'POST',
+          path: '/check',
+          body: JSON.stringify(body),
+          headers,
+        });
+      } catch (err) {
+        if (
+          err &&
+          err.statusCode === 409 &&
+          err.body &&
+          err.body.code === 'idempotency_conflict' &&
+          typeof err.body.check_id === 'string' &&
+          err.body.check_id
+        ) {
+          return {
+            check_id: err.body.check_id,
+            verifier: err.body.verifier || verifier,
+            status: err.body.status || 'queued',
+          };
+        }
+        throw err;
+      }
+    };
+  }
+
+  if (!own('getCheck')) {
+    client.getCheck = async (checkId) =>
+      client.request({
+        method: 'GET',
+        path: `/checks/${encodeURIComponent(checkId)}`,
+      });
+  }
+
   return client;
 };
 

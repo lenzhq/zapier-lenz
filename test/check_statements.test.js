@@ -1,0 +1,574 @@
+/* globals describe, it, expect, jest, beforeEach, afterEach */
+
+'use strict';
+
+const crypto = require('crypto');
+const zapier = require('zapier-platform-core');
+
+jest.mock('lenz-io', () => {
+  const actual = jest.requireActual('lenz-io');
+  return { ...actual, Lenz: jest.fn() };
+});
+
+const { Lenz: LenzClient, LenzError } = require('lenz-io');
+const App = require('../index');
+const { lenzClient } = require('../client');
+const { passedFrom } = require('../lib/shapes');
+
+const appTester = zapier.createAppTester(App);
+
+const SECRET = 'whsec_test';
+const AUTH = { access_token: 'lat_good', webhook_secret: SECRET };
+const CALLBACK = 'https://auth-json-server.zapier-staging.com/echo';
+const CHECK_ID = 'chk12345';
+
+const sign = (body, secret = SECRET) =>
+  `sha256=${crypto.createHmac('sha256', secret).update(Buffer.from(body, 'utf-8')).digest('hex')}`;
+
+const callback = (payload, { secret = SECRET } = {}) => {
+  const content = JSON.stringify(payload);
+  return { content, headers: { 'Http-Content-Type': 'application/json', 'Http-X-Lenz-Signature': sign(content, secret) } };
+};
+
+const capture = (fn, bundle) =>
+  appTester(fn, bundle).then(
+    () => null,
+    (e) => e,
+  );
+
+const mockClient = (over = {}) => {
+  const client = {
+    usage: jest.fn().mockResolvedValue({ has_webhook_secret: true }),
+    check: jest.fn().mockResolvedValue({ check_id: CHECK_ID, verifier: 'fact', depth: 'quick', status: 'queued' }),
+    getCheck: jest.fn(),
+    review: jest.fn().mockResolvedValue({ review_id: 'rev12345', status: 'queued' }),
+    getReview: jest.fn(),
+    extract: jest.fn(),
+    ...over,
+  };
+  LenzClient.mockImplementation(() => client);
+  return client;
+};
+
+const CHECK_COMPLETED = {
+  check_id: CHECK_ID,
+  verifier: 'fact',
+  depth: 'quick',
+  status: 'completed',
+  outcome: 'issues_found',
+  created_at: '2026-10-11T10:00:00Z',
+  completed_at: '2026-10-11T10:00:12Z',
+  language: 'en',
+  credits: { charged: 2 },
+  findings: [
+    {
+      index: 0,
+      verifier: 'fact',
+      statement: 'The EU AI Act entered into force in March 2024.',
+      status: 'completed',
+      verdict: 'Inaccurate',
+      confidence: 'high',
+      is_issue: true,
+      rationale: 'Entered into force 1 August 2024.',
+      suggestion: { rewrite: 'The EU AI Act entered into force on 1 August 2024.' },
+      fact: {
+        depth: 'deep',
+        verification_id: 'ver_1',
+        url: 'https://lenz.io/c/eu-ai-act-ver_1',
+        searched_pages: [{ title: 'EUR-Lex', url: 'https://eur-lex.europa.eu/eli/reg/2024/1689/oj' }],
+      },
+      failure: null,
+    },
+    {
+      index: 1,
+      verifier: 'fact',
+      statement: 'The Eiffel Tower is in Paris.',
+      status: 'completed',
+      verdict: 'Accurate',
+      confidence: 'high',
+      is_issue: false,
+      rationale: 'Located on the Champ de Mars in Paris.',
+      suggestion: null,
+      fact: { depth: 'quick', searched_pages: [] },
+      failure: null,
+    },
+    {
+      index: 2,
+      verifier: 'fact',
+      statement: 'Hello world',
+      status: 'failed',
+      verdict: null,
+      confidence: null,
+      is_issue: false,
+      rationale: null,
+      failure: {
+        code: 'no_checkable_claim',
+        detail: 'Not a checkable statement.',
+        failure_class: 'invalid_input',
+        retryable: false,
+      },
+    },
+  ],
+};
+
+const checkEvent = (over = {}) => ({
+  event: 'check.completed',
+  event_id: 'evt_chk_1',
+  check_id: CHECK_ID,
+  status: 'completed',
+  check: CHECK_COMPLETED,
+  attempt: 1,
+  delivered_at: new Date().toISOString(),
+  ...over,
+});
+
+const resumeCheck = (rawRequest) => ({
+  authData: AUTH,
+  outputData: { check_id: CHECK_ID, status: 'queued' },
+  rawRequest,
+});
+
+describe('Unified Verifiers & Findings in zapier-lenz', () => {
+  const checkOp = App.creates.check_statements.operation;
+  const reviewOp = App.creates.review_draft.operation;
+  const extractOp = App.creates.extract_claims.operation;
+
+  it('marks legacy actions and trigger as hidden while keeping check_statements, review_draft, and extract_claims visible', () => {
+    expect(App.creates.assess.display.hidden).toBe(true);
+    expect(App.creates.verify_claim.display.hidden).toBe(true);
+    expect(App.creates.check_citations.display.hidden).toBe(true);
+    expect(App.triggers.new_verification.display.hidden).toBe(true);
+
+    expect(App.creates.check_statements.display.hidden).toBeFalsy();
+    expect(App.creates.review_draft.display.hidden).toBeFalsy();
+    expect(App.creates.extract_claims.display.hidden).toBeFalsy();
+  });
+
+  it('passedFrom maps unified accuracy and citation labels alongside legacy labels', () => {
+    expect(passedFrom('Accurate')).toBe(true);
+    expect(passedFrom('Mostly accurate')).toBe(true);
+    expect(passedFrom('True')).toBe(true);
+    expect(passedFrom('Mostly True')).toBe(true);
+    expect(passedFrom('Supported')).toBe(true);
+
+    expect(passedFrom('Mixed')).toBe(false);
+    expect(passedFrom('Mostly inaccurate')).toBe(false);
+    expect(passedFrom('Inaccurate')).toBe(false);
+    expect(passedFrom('Mostly False')).toBe(false);
+    expect(passedFrom('False')).toBe(false);
+    expect(passedFrom('Partly supported')).toBe(false);
+    expect(passedFrom('Contradicted')).toBe(false);
+    expect(passedFrom('Unsupported')).toBe(false);
+
+    expect(passedFrom('No Public Record')).toBeNull();
+    expect(passedFrom('Not checked')).toBeNull();
+    expect(passedFrom(null)).toBeNull();
+  });
+
+  describe('creates.check_statements', () => {
+    it('while testing: runs usage check and returns sample', async () => {
+      const client = mockClient();
+      const out = await appTester(checkOp.perform, {
+        authData: AUTH,
+        inputData: { text: '' },
+        meta: { isLoadingSample: true },
+      });
+      expect(client.usage).toHaveBeenCalledTimes(1);
+      expect(client.check).not.toHaveBeenCalled();
+      expect(out.check_id).toBe('89a1bc23');
+      expect(out.findings).toHaveLength(1);
+      expect(out.findings[0].verdict).toBe('Inaccurate');
+    });
+
+    it('halts when no statements are provided on a live run', async () => {
+      mockClient();
+      const err = await capture(checkOp.perform, {
+        authData: AUTH,
+        inputData: { text: '   ', items: [{ statement: '  ' }, null, ''] },
+      });
+      expect(err.name).toBe('HaltedError');
+      expect(err.message).toMatch(/Provide at least one statement/);
+    });
+
+    it('submits items from line-item objects, string items, statements list, or text', async () => {
+      const client = mockClient();
+      const out1 = await appTester(checkOp.perform, {
+        authData: AUTH,
+        inputData: {
+          verifier: 'citation',
+          items: [
+            'First string item',
+            {
+              statement: '  Second item  ',
+              context: '  ctx  ',
+              url: '  https://example.com/1  ',
+              doi: '  10.1000/1  ',
+              cite: '  42 U.S.C. 1983  ',
+              source_text: '  full text  ',
+              published_date: '  2026-01-01  ',
+            },
+          ],
+          suggestRewrite: true,
+          language: 'en',
+          visibility: 'unlisted',
+          supplied_sources: [{ source_text: 'Supplied doc', source_url: 'https://example.com/s' }],
+        },
+      });
+      expect(out1).toMatchObject({ check_id: CHECK_ID, status: 'queued' });
+      expect(client.check).toHaveBeenCalledWith(
+        expect.objectContaining({
+          verifier: 'citation',
+          items: [
+            { statement: 'First string item' },
+            {
+              statement: 'Second item',
+              context: 'ctx',
+              url: 'https://example.com/1',
+              doi: '10.1000/1',
+              cite: '42 U.S.C. 1983',
+              source_text: 'full text',
+              published_date: '2026-01-01',
+            },
+          ],
+          suggestRewrite: true,
+          language: 'en',
+          visibility: 'unlisted',
+          supplied_sources: [{ text: 'Supplied doc', url: 'https://example.com/s' }],
+          webhookUrl: CALLBACK,
+        }),
+      );
+
+      await appTester(checkOp.perform, {
+        authData: AUTH,
+        inputData: { verifier: 'math', statements: ['2 + 2 = 5', ''] },
+      });
+      expect(client.check).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          verifier: 'math',
+          items: [{ statement: '2 + 2 = 5' }],
+        }),
+      );
+
+      await appTester(checkOp.perform, {
+        authData: AUTH,
+        inputData: { text: 'Single statement' },
+      });
+      expect(client.check).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          verifier: 'fact',
+          depth: 'quick',
+          items: [{ statement: 'Single statement' }],
+        }),
+      );
+    });
+
+    it('shapes a synchronous completed response directly on perform', async () => {
+      mockClient({
+        check: jest.fn().mockResolvedValue(CHECK_COMPLETED),
+      });
+      const out = await appTester(checkOp.perform, {
+        authData: AUTH,
+        inputData: { text: 'The EU AI Act entered into force in March 2024.' },
+      });
+      expect(out).toMatchObject({
+        check_id: CHECK_ID,
+        status: 'completed',
+        outcome: 'issues_found',
+        clean: false,
+        finding_count: 3,
+        issue_count: 1,
+        credits_charged: 2,
+      });
+      expect(out.findings[0]).toMatchObject({
+        verdict: 'Inaccurate',
+        passed: false,
+        is_issue: true,
+        suggested_rewrite: 'The EU AI Act entered into force on 1 August 2024.',
+        verification_id: 'ver_1',
+      });
+      expect(out.findings[1]).toMatchObject({
+        verdict: 'Accurate',
+        passed: true,
+        is_issue: false,
+      });
+      expect(out.findings[2]).toMatchObject({
+        status: 'failed',
+        passed: null,
+        failure_reason: 'no_claim',
+        error: 'Not a checkable statement.',
+      });
+    });
+
+    it('halts on webhook_secret_missing and maps other errors', async () => {
+      mockClient({
+        check: jest.fn().mockRejectedValue(
+          new LenzError({
+            message: 'no secret',
+            statusCode: 422,
+            code: 'webhook_secret_missing',
+            body: { code: 'webhook_secret_missing' },
+          }),
+        ),
+      });
+      const err = await capture(checkOp.perform, { authData: AUTH, inputData: { text: 'x' } });
+      expect(err.name).toBe('HaltedError');
+      expect(err.message).toMatch(/so Check Statements cannot receive its result/);
+    });
+
+    it('performResume reads from signed callback and falls back to getCheck when needed', async () => {
+      const client = mockClient();
+      const fromHook = await appTester(checkOp.performResume, resumeCheck(callback(checkEvent())));
+      expect(client.getCheck).not.toHaveBeenCalled();
+      expect(fromHook).toMatchObject({
+        check_id: CHECK_ID,
+        status: 'completed',
+        finding_count: 3,
+        issue_count: 1,
+      });
+
+      const failedPayload = {
+        ...CHECK_COMPLETED,
+        status: 'failed',
+        outcome: null,
+        findings: [],
+        failure: {
+          code: 'upstream_unavailable',
+          detail: 'Provider down.',
+          hint: 'Retry shortly.',
+          failure_class: 'upstream_unavailable',
+          retryable: true,
+        },
+      };
+      const failedOut = await appTester(
+        checkOp.performResume,
+        resumeCheck(callback(checkEvent({ event: 'check.failed', status: 'failed', check: failedPayload }))),
+      );
+      expect(failedOut).toMatchObject({
+        status: 'failed',
+        error: 'Retry shortly.',
+        failure_reason: 'upstream_unavailable',
+        retryable: true,
+      });
+
+      const clientFallback = mockClient({
+        getCheck: jest.fn().mockResolvedValue({ check_id: CHECK_ID, verifier: 'logic', status: 'running' }),
+      });
+      await appTester(checkOp.performResume, resumeCheck(callback(checkEvent({ event: 'review.completed' }))));
+      await appTester(checkOp.performResume, resumeCheck(callback(checkEvent({ check_id: 'other_id' }))));
+      await appTester(checkOp.performResume, resumeCheck(callback(checkEvent({ check: null }))));
+      const runningOut = await appTester(checkOp.performResume, resumeCheck(undefined));
+      expect(clientFallback.getCheck).toHaveBeenCalledTimes(4);
+      expect(runningOut.status).toBe('running');
+      expect(runningOut.message).toMatch(/still running/);
+    });
+  });
+
+  describe('real lenzClient check and getCheck methods', () => {
+    let originalFetch;
+    beforeEach(() => {
+      originalFetch = globalThis.fetch;
+      LenzClient.mockImplementation((...args) => {
+        const { Lenz: RealLenz } = jest.requireActual('lenz-io');
+        return new RealLenz(...args);
+      });
+    });
+    afterEach(() => {
+      globalThis.fetch = originalFetch;
+    });
+
+    it('sends POST /check, recovers 409 idempotency_conflict with check_id, and sends GET /checks/{id}', async () => {
+      const calls = [];
+      globalThis.fetch = jest.fn(async (url, init = {}) => {
+        calls.push({ url: String(url), method: init.method || 'GET', body: init.body ? JSON.parse(init.body) : null });
+        if (calls.length === 1) {
+          return new Response(JSON.stringify({ check_id: 'chk_live', verifier: 'fact', status: 'queued' }), {
+            status: 202,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (calls.length === 2) {
+          return new Response(
+            JSON.stringify({ code: 'idempotency_conflict', detail: 'In flight', check_id: 'chk_replayed', status: 'queued' }),
+            { status: 409, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        if (calls.length === 3) {
+          return new Response(JSON.stringify({ code: 'idempotency_conflict', detail: 'In flight', check_id: null }), {
+            status: 409,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify(CHECK_COMPLETED), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      });
+
+      const client = lenzClient({ authData: AUTH });
+      const res1 = await client.check({
+        verifier: 'fact',
+        depth: 'quick',
+        items: [{ statement: 'Test' }],
+        suggestRewrite: true,
+        language: 'en',
+        visibility: 'private',
+        suppliedSources: [{ text: 'Src' }],
+        webhookUrl: CALLBACK,
+        idempotencyKey: 'idem_1',
+      });
+      expect(res1.check_id).toBe('chk_live');
+      expect(calls[0].url).toBe('https://lenz.io/api/v1/check');
+      expect(calls[0].body).toMatchObject({
+        verifier: 'fact',
+        depth: 'quick',
+        suggest_rewrite: true,
+        language: 'en',
+        visibility: 'private',
+        supplied_sources: [{ text: 'Src' }],
+        webhook_url: CALLBACK,
+      });
+
+      const res2 = await client.check({ verifier: 'fact', items: [{ statement: 'Test' }] });
+      expect(res2.check_id).toBe('chk_replayed');
+
+      await expect(client.check({ verifier: 'fact', items: [{ statement: 'Test' }] })).rejects.toThrow();
+
+      const fetched = await client.getCheck('chk_live');
+      expect(fetched.check_id).toBe(CHECK_ID);
+      expect(calls[3].url).toBe('https://lenz.io/api/v1/checks/chk_live');
+    });
+  });
+
+  describe('review_draft and extract_claims with 2026-10-11 findings[] and statements[]', () => {
+    it('review_draft shapes findings[] and derives issues, citation_issues, and summary.verifiers counts', async () => {
+      mockClient({
+        getReview: jest.fn().mockResolvedValue({
+          review_id: 'rev_2026',
+          status: 'completed',
+          outcome: 'issues_found',
+          summary: {
+            verifiers: {
+              fact: { quick_completed: 3, deep_completed: 1 },
+              citation: { checked: 2, unchecked: 1, failed: 1 },
+            },
+            findings_total: 2,
+            issues_found: 2,
+            unchecked_statements: 2,
+            unchecked_citations: 2,
+            citations_skipped: null,
+            input_truncated: false,
+          },
+          credits: { charged: 15 },
+          findings: [
+            {
+              index: 0,
+              verifier: 'fact',
+              statement: 'The EU AI Act entered into force in March 2024.',
+              status: 'completed',
+              verdict: 'Inaccurate',
+              confidence: 'high',
+              is_issue: true,
+              rationale: 'Entered into force 1 August 2024.',
+              suggestion: { rewrite: 'The EU AI Act entered into force on 1 August 2024.' },
+              fact: {
+                depth: 'deep',
+                verification_id: 'c9b769e1',
+                url: 'https://lenz.io/c/eu-ai-act-c9b769e1',
+                searched_pages: [{ title: 'EUR-Lex', url: 'https://eur-lex.europa.eu' }],
+              },
+              failure: null,
+            },
+            {
+              index: 1,
+              verifier: 'citation',
+              statement: 'Mount Everest is 7,000m.',
+              status: 'completed',
+              verdict: 'Contradicted',
+              confidence: 'high',
+              is_issue: true,
+              rationale: 'Source says 8,848.86m.',
+              citation: {
+                reason: 'contradicted',
+                snippet: '8,848.86 m',
+                cited: { reference: 'doi:10.1000/x', url: null, doi: '10.1000/x' },
+                source: { title: 'Mount Everest' },
+              },
+              failure: null,
+            },
+          ],
+        }),
+      });
+
+      const out = await appTester(reviewOp.performResume, {
+        authData: AUTH,
+        outputData: { review_id: 'rev_2026' },
+      });
+      expect(out).toMatchObject({
+        review_id: 'rev_2026',
+        status: 'completed',
+        outcome: 'issues_found',
+        clean: false,
+        finding_count: 2,
+        issue_count: 1,
+        citation_issue_count: 1,
+        claims_checked: 4,
+        deep_checks: 1,
+        citations_checked: 2,
+        citations_unchecked: 2,
+        unchecked_claims: 2,
+        credits_charged: 15,
+      });
+      expect(out.findings[0]).toMatchObject({
+        verifier: 'fact',
+        verdict: 'Inaccurate',
+        is_issue: true,
+        suggested_rewrite: 'The EU AI Act entered into force on 1 August 2024.',
+      });
+      expect(out.issues[0]).toMatchObject({
+        claim: 'The EU AI Act entered into force in March 2024.',
+        verdict: 'Inaccurate',
+        source: 'verification',
+        verification_id: 'c9b769e1',
+      });
+      expect(out.citation_issues[0]).toMatchObject({
+        finding: 'contradicted',
+        doi: '10.1000/x',
+        page_title: 'Mount Everest',
+      });
+    });
+
+    it('extract_claims reads statements[] and populates statement, statements, claim, identified_claims, and locations', async () => {
+      mockClient({
+        extract: jest.fn().mockResolvedValue({
+          status: 'ready',
+          statements: [
+            { statement: 'First statement.', positions: [{ start: 0, end: 16, passage: 'First statement.' }] },
+            { statement: 'Second statement.', positions: [{ start: 17, end: 34, passage: 'Second statement.' }] },
+          ],
+          language: 'en',
+        }),
+      });
+
+      const out = await appTester(extractOp.perform, {
+        authData: AUTH,
+        inputData: { text: 'First statement. Second statement.' },
+      });
+      expect(out.statement).toBe('First statement.');
+      expect(out.claim).toBe('First statement.');
+      expect(out.identified_claims).toEqual(['First statement.', 'Second statement.']);
+      expect(out.statements).toHaveLength(2);
+      expect(out.locations).toEqual([
+        {
+          statement: 'First statement.',
+          claim: 'First statement.',
+          positions: [{ start: 0, end: 16, passage: 'First statement.' }],
+        },
+        {
+          statement: 'Second statement.',
+          claim: 'Second statement.',
+          positions: [{ start: 17, end: 34, passage: 'Second statement.' }],
+        },
+      ]);
+    });
+  });
+});

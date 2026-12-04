@@ -324,6 +324,7 @@ module.exports = {
     label: 'Assess (Fast)',
     description:
       'Checks a claim and returns a verdict for it, in about 15 seconds. Several claims in one input are each assessed separately. A claim that could not be checked comes back as an "Error" row with an Error Code saying why and a Hint saying what to send instead.',
+    hidden: true,
   },
   operation: {
     inputFields: [

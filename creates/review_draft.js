@@ -14,6 +14,8 @@ const {
 const {
   isObject,
   searchedPages,
+  readFailure,
+  outputCode,
   suppliedSourcesField,
   mapSuppliedSources,
 } = require('../lib/shapes');
@@ -23,19 +25,49 @@ const { NO_FAILURE, isTerminal, outputStatus, jobFailure, optionalInteger, citat
 // Review a Draft: POST /review reads a whole draft, quick-checks every claim
 // in it, deep-checks the ones that look wrong or uncertain, and (when asked)
 // checks its citations. It takes two to four minutes, far past Zapier's ~30 s
-// step limit, so it is a callback action exactly like Verify a Claim: perform
-// submits with a Zapier callback URL as `webhook_url`, and performResume reads
-// the signed `review.completed` / `review.failed` body Lenz posts there, which
-// carries the full review. A Zap would otherwise have to chain Extract,
-// Assess and Verify over a list of claims, which Zapier cannot loop cleanly.
+// step limit, so it is a callback action: perform submits with a Zapier
+// callback URL as `webhook_url`, and performResume reads the signed
+// `review.completed` / `review.failed` body Lenz posts there, which carries
+// the full review.
 
 const ACTION_LABEL = 'Review a Draft';
+
+const FINDING_CHILDREN = [
+  { key: 'index', label: 'Index', type: 'integer' },
+  { key: 'verifier', label: 'Verifier' },
+  { key: 'statement', label: 'Statement' },
+  { key: 'status', label: 'Status' },
+  { key: 'verdict', label: 'Verdict' },
+  { key: 'confidence', label: 'Confidence' },
+  { key: 'is_issue', label: 'Is Issue', type: 'boolean' },
+  { key: 'rationale', label: 'Rationale' },
+  { key: 'suggested_rewrite', label: 'Suggested Rewrite (not verified)' },
+  { key: 'verification_id', label: 'Verification ID' },
+  { key: 'url', label: 'Lenz Page' },
+  {
+    key: 'searched_pages',
+    label: 'Pages the Reviewers Looked At',
+    list: true,
+    children: [
+      { key: 'title', label: 'Title' },
+      { key: 'url', label: 'URL' },
+    ],
+  },
+  { key: 'cited_reference', label: 'Cited Reference' },
+  { key: 'cited_url', label: 'Cited URL' },
+  { key: 'cited_doi', label: 'Cited DOI' },
+  { key: 'snippet', label: 'Source Snippet' },
+  { key: 'error', label: 'Error' },
+  { key: 'failure_reason', label: 'Failure Reason' },
+];
 
 // Every key on every branch, so a Filter built on the sample behaves the same
 // on a live run whichever way the review ends (see test/schema.test.js).
 const EMPTY_RESULT = {
   outcome: '',
   clean: false,
+  finding_count: 0,
+  findings: [],
   issue_count: 0,
   issues: [],
   citation_issue_count: 0,
@@ -62,11 +94,37 @@ const SAMPLE = {
   status: 'completed',
   outcome: 'issues_found',
   clean: false,
+  finding_count: 1,
+  findings: [
+    {
+      index: 0,
+      verifier: 'fact',
+      statement: 'The EU AI Act entered into force in March 2024.',
+      status: 'completed',
+      verdict: 'Inaccurate',
+      confidence: 'high',
+      is_issue: true,
+      rationale:
+        'Sample rationale shown while testing in the Zap editor. The regulation was published on 12 July 2024 and entered into force on 1 August 2024.',
+      suggested_rewrite: 'The EU AI Act entered into force on 1 August 2024.',
+      verification_id: 'c9b769e1',
+      url: 'https://lenz.io/c/eu-ai-act-entry-into-force-march-2024-c9b769e1',
+      searched_pages: [
+        { title: 'Sample page title shown while testing in the Zap editor', url: 'https://example.org/sample-page' },
+      ],
+      cited_reference: '',
+      cited_url: '',
+      cited_doi: '',
+      snippet: '',
+      error: '',
+      failure_reason: '',
+    },
+  ],
   issue_count: 1,
   issues: [
     {
       claim: 'The EU AI Act entered into force in March 2024.',
-      verdict: 'False',
+      verdict: 'Inaccurate',
       confidence: 'high',
       source: 'verification',
       key_finding:
@@ -129,15 +187,92 @@ const shapeIssue = (row, pages) => ({
   searched_pages: pages.get(row.claim_index) || [],
 });
 
+const shapeFinding = (f) => {
+  const row = isObject(f) ? f : {};
+  const fact = isObject(row.fact) ? row.fact : {};
+  const citation = isObject(row.citation) ? row.citation : {};
+  const cited = isObject(citation.cited) ? citation.cited : {};
+  const suggestion = isObject(row.suggestion) ? row.suggestion : {};
+  const failure = readFailure(row.failure);
+  return {
+    index: typeof row.index === 'number' ? row.index : 0,
+    verifier: row.verifier || '',
+    statement: row.statement || row.claim || '',
+    status: row.status || 'completed',
+    verdict: row.verdict || '',
+    confidence: row.confidence || '',
+    is_issue: row.is_issue === true,
+    rationale: row.rationale || row.key_finding || '',
+    suggested_rewrite: suggestion.rewrite || row.suggested_rewrite || '',
+    verification_id: fact.verification_id || row.verification_id || '',
+    url: fact.url || row.url || '',
+    searched_pages: searchedPages(fact.searched_pages || row.searched_pages),
+    cited_reference: cited.reference || '',
+    cited_url: cited.url || '',
+    cited_doi: cited.doi || '',
+    snippet: citation.snippet || '',
+    error: failure.detail || '',
+    failure_reason: failure.code ? outputCode(failure.code, 'no_claim') : '',
+  };
+};
+
 // One shaper for the signed callback (`review`, view=full) and the read by id
 // (getReview): the server builds both with the same projection.
 const shapeReview = (reviewId, review) => {
   const r = review || {};
   const summary = r.summary || {};
   const citationCounts = summary.citation_checks || {};
+  const verifiers = isObject(summary.verifiers) ? summary.verifiers : null;
+  const factCounts = verifiers && isObject(verifiers.fact) ? verifiers.fact : null;
+  const citVerifierCounts = verifiers && isObject(verifiers.citation) ? verifiers.citation : null;
   const pages = pagesByClaim(r.claims);
-  const issues = (r.issues || []).map((row) => shapeIssue(row, pages));
-  const citationIssues = (r.citation_issues || []).map(shapeCitationIssue);
+  const hasFindings = Array.isArray(r.findings);
+  const findings = hasFindings ? r.findings.map(shapeFinding) : [];
+  const issues = Array.isArray(r.issues)
+    ? r.issues.map((row) => shapeIssue(row, pages))
+    : hasFindings
+      ? r.findings
+          .filter((f) => isObject(f) && f.verifier !== 'citation' && f.is_issue === true)
+          .map((f) => {
+            const fact = isObject(f.fact) ? f.fact : {};
+            const suggestion = isObject(f.suggestion) ? f.suggestion : {};
+            return {
+              claim: f.statement || f.claim || '',
+              verdict: f.verdict || '',
+              confidence: f.confidence || '',
+              source: fact.depth === 'deep' ? 'verification' : 'assessment',
+              key_finding: f.rationale || '',
+              rationale: f.rationale || '',
+              suggested_rewrite: suggestion.rewrite || f.suggested_rewrite || '',
+              url: fact.url || '',
+              verification_id: fact.verification_id || '',
+              searched_pages: searchedPages(fact.searched_pages),
+            };
+          })
+      : [];
+  const citationIssues = Array.isArray(r.citation_issues)
+    ? r.citation_issues.map(shapeCitationIssue)
+    : hasFindings
+      ? r.findings
+          .filter((f) => isObject(f) && f.verifier === 'citation' && f.is_issue === true)
+          .map((f) => {
+            const citation = isObject(f.citation) ? f.citation : {};
+            const cited = isObject(citation.cited) ? citation.cited : {};
+            const source = isObject(citation.source) ? citation.source : {};
+            return shapeCitationIssue({
+              reference: cited.reference || '',
+              cited_url: cited.url || '',
+              doi: cited.doi || '',
+              statement: f.statement || '',
+              finding:
+                citation.reason ||
+                (typeof f.verdict === 'string' && f.verdict ? f.verdict.toLowerCase().replace(/\s+/g, '_') : ''),
+              rationale: f.rationale || '',
+              snippet: citation.snippet || '',
+              page_title: source.title || '',
+            });
+          })
+      : [];
   const apiStatus = r.status || 'queued';
   const status = outputStatus(apiStatus);
   return {
@@ -146,13 +281,17 @@ const shapeReview = (reviewId, review) => {
     // clean | issues_found | incomplete | unchecked, once the review ends.
     outcome: r.outcome || '',
     clean: r.outcome === 'clean',
+    finding_count: findings.length,
+    findings,
     issue_count: issues.length,
     issues,
     citation_issue_count: citationIssues.length,
     citation_issues: citationIssues,
-    citations_checked: citationCounts.checked ?? 0,
+    citations_checked: citVerifierCounts ? (citVerifierCounts.checked ?? 0) : (citationCounts.checked ?? 0),
     // Unreadable or failed citations are refunded; they are not issues.
-    citations_unchecked: (citationCounts.unchecked ?? 0) + (citationCounts.failed ?? 0),
+    citations_unchecked: citVerifierCounts
+      ? (citVerifierCounts.unchecked ?? 0) + (citVerifierCounts.failed ?? 0)
+      : (citationCounts.unchecked ?? 0) + (citationCounts.failed ?? 0),
     // Why citations were asked for and NOT checked: url_input, switched_off
     // or insufficient_credits. The review still completes without them, and
     // its outcome then says nothing about citations, so Clean alone cannot
@@ -160,13 +299,20 @@ const shapeReview = (reviewId, review) => {
     citations_skipped: summary.citations_skipped || '',
     // Quick checks that completed (`summary.claims_selected` also counts the
     // ones that failed).
-    claims_checked: (summary.assessments && summary.assessments.completed) ?? 0,
-    deep_checks: (summary.verifications && summary.verifications.completed) ?? 0,
+    claims_checked: factCounts
+      ? (factCounts.quick_completed ?? 0) + (factCounts.deep_completed ?? 0)
+      : ((summary.assessments && summary.assessments.completed) ?? 0),
+    deep_checks: factCounts
+      ? (factCounts.deep_completed ?? 0)
+      : ((summary.verifications && summary.verifications.completed) ?? 0),
     // Claims whose quick check failed, so Lenz has no verdict on them: a
     // review with these and no issues is `incomplete`, not clean.
     // `failures[]` also holds claims whose DEEP check failed after a quick
     // verdict (stage `verification`); those were checked.
-    unchecked_claims: (r.failures || []).filter((f) => f.stage !== 'verification').length,
+    unchecked_claims:
+      typeof summary.unchecked_statements === 'number'
+        ? summary.unchecked_statements
+        : (r.failures || []).filter((f) => f.stage !== 'verification').length,
     // Past 50,000 characters the draft is cut, not refused.
     input_truncated: summary.input_truncated === true,
     credits_charged: (r.credits && r.credits.charged) ?? 0,
@@ -440,15 +586,12 @@ module.exports = {
           'The most claims to research in depth, from 0 to 20. Leave blank for 5. Every claim is quick-checked first (1 credit each, up to 20 claims); the ones that look wrong or uncertain are then deep-checked at 10 credits each, or 5 at Low depth. 0 runs the quick checks only. With the defaults a review costs at most 70 credits, and the Credits Charged output says what it actually cost.',
       },
       {
-        // See creates/verify_claim.js for what Low cuts. `sample` duplicates
-        // `value` because FieldChoiceWithLabelSchema requires it.
         key: 'depth',
         label: 'Deep Check Depth',
         type: 'string',
         required: false,
         choices: [
           { value: 'standard', sample: 'standard', label: 'Standard — full research (10 credits each)' },
-          { value: 'low', sample: 'low', label: 'Low — fewer sources, half the credits (5 each)' },
         ],
         helpText: 'How much research each deep check does. Leave blank for Standard.',
       },
@@ -484,6 +627,13 @@ module.exports = {
       { key: 'status', label: 'Status' },
       { key: 'outcome', label: 'Outcome' },
       { key: 'clean', label: 'Clean', type: 'boolean' },
+      { key: 'finding_count', label: 'Finding Count', type: 'integer' },
+      {
+        key: 'findings',
+        label: 'Findings',
+        list: true,
+        children: FINDING_CHILDREN,
+      },
       { key: 'issue_count', label: 'Issue Count', type: 'integer' },
       {
         key: 'issues',

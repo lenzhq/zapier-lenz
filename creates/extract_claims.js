@@ -61,11 +61,26 @@ const SAMPLE = {
 //                      else null (this action never asks for locations)
 //   status             `not_a_claim` for "nothing checkable"
 const shapeExtraction = (result) => {
-  const items = (Array.isArray(result.claims) ? result.claims : []).filter(isObject);
-  const texts = items.map((c) => c.claim || '');
+  const hasStatements = Array.isArray(result.statements);
+  const rawList = hasStatements
+    ? result.statements
+    : Array.isArray(result.claims)
+      ? result.claims
+      : [];
+  const items = rawList.filter(isObject);
+  const texts = items.map((c) => c.statement || c.claim || '');
   const located = items.length > 0 && items.every((c) => Array.isArray(c.positions));
   const out = {
     status: result.status === NO_CHECKABLE_CLAIM ? 'not_a_claim' : result.status,
+    ...(hasStatements
+      ? {
+          statement: texts[0] ?? '',
+          statements: items.map((s, i) => ({
+            statement: texts[i],
+            positions: s.positions ?? null,
+          })),
+        }
+      : {}),
     claim: texts[0] ?? '',
     identified_claims: texts.length > 1 ? texts : [],
     candidate_claims: [],
@@ -74,8 +89,21 @@ const shapeExtraction = (result) => {
   delete out.claims;
   delete out.domain;
   delete out.key_entities;
+  if (hasStatements) {
+    out.statement = texts[0] ?? '';
+    out.statements = items.map((s, i) => ({
+      statement: texts[i],
+      positions: s.positions ?? null,
+    }));
+  }
   out.status = result.status === NO_CHECKABLE_CLAIM ? 'not_a_claim' : result.status;
-  out.locations = located ? items.map((c) => ({ claim: c.claim || '', positions: c.positions })) : null;
+  out.locations = located
+    ? items.map((c, i) =>
+        hasStatements
+          ? { statement: texts[i], claim: texts[i], positions: c.positions }
+          : { claim: texts[i], positions: c.positions },
+      )
+    : null;
   return out;
 };
 
