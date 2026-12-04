@@ -86,6 +86,7 @@ module.exports = {
   display: {
     label: 'New Verification Completed',
     description: 'Triggers when a verification finishes.',
+    hidden: true,
   },
   operation: {
     type: 'polling',

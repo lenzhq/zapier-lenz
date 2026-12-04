@@ -6,6 +6,7 @@ const assess = require('./creates/assess');
 const extractClaims = require('./creates/extract_claims');
 const reviewDraft = require('./creates/review_draft');
 const checkCitations = require('./creates/check_citations');
+const checkStatements = require('./creates/check_statements');
 
 module.exports = {
   // This is just shorthand to reference the installed dependencies you have.
@@ -38,6 +39,7 @@ module.exports = {
     [extractClaims.key]: extractClaims,
     [reviewDraft.key]: reviewDraft,
     [checkCitations.key]: checkCitations,
+    [checkStatements.key]: checkStatements,
   },
 
   resources: {},

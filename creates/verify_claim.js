@@ -524,6 +524,7 @@ module.exports = {
     // detail and the only place Markdown is documented to render.
     description:
       'Runs the full verification pipeline on one claim — research, debate, and panel review — and returns a sourced verdict with score and citations. Takes about 90 seconds.',
+    hidden: true,
   },
   operation: {
     inputFields: [

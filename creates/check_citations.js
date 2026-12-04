@@ -317,6 +317,7 @@ module.exports = {
     label: 'Check Citations',
     description:
       'Reads each source a draft links to and checks that it says what the draft claims it says.',
+    hidden: true,
   },
   operation: {
     inputFields: [

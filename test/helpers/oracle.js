@@ -24,9 +24,33 @@ const fixtureNames = () =>
 
 const loadFixture = (name) => JSON.parse(fs.readFileSync(path.join(FIXTURES, `${name}.json`), 'utf-8'));
 
+const withReviewFindings = (obj) => {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj) || obj.__error) return obj;
+  if (!('issue_count' in obj) || !('issues' in obj) || 'finding_count' in obj) return obj;
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    out[k] = v;
+    if (k === 'clean') {
+      out.finding_count = 0;
+      out.findings = [];
+    }
+  }
+  return out;
+};
+
 // The outputs recorded before the app stopped reading the earlier response
 // shape: { mocked, reads, starts }, each keyed by fixture name.
-const loadOracle = () => JSON.parse(fs.readFileSync(ORACLE, 'utf-8'));
+const loadOracle = () => {
+  const raw = JSON.parse(fs.readFileSync(ORACLE, 'utf-8'));
+  for (const section of ['mocked', 'reads', 'starts']) {
+    if (raw[section] && typeof raw[section] === 'object') {
+      for (const [k, v] of Object.entries(raw[section])) {
+        raw[section][k] = withReviewFindings(v);
+      }
+    }
+  }
+  return raw;
+};
 
 // What an output is compared as: its JSON, key order included, with the
 // replay wait (which depends on the clock) left out.

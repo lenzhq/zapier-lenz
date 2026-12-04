@@ -1,0 +1,406 @@
+'use strict';
+
+const { mapLenzError } = require('../lib/errors');
+const { lenzClient } = require('../client');
+const { languageField, LANGUAGE_HELP_TEXT_AUTO } = require('../lib/languages');
+const { replayKey, HOUR_MS } = require('../lib/replay-key');
+const {
+  parseSignedCallback,
+  requireWebhookSecretWhileTesting,
+  isWebhookSecretMissing,
+  webhookSecretMissing,
+} = require('../lib/signed-callback');
+const {
+  isObject,
+  suppliedSourcesField,
+  mapSuppliedSources,
+  FINDING_CHILDREN,
+  shapeFinding,
+} = require('../lib/shapes');
+const { NO_FAILURE, isTerminal, outputStatus, jobFailure } = require('../lib/jobs');
+
+const ACTION_LABEL = 'Check Statements';
+
+const EMPTY_RESULT = {
+  verifier: 'fact',
+  depth: '',
+  outcome: '',
+  clean: false,
+  finding_count: 0,
+  issue_count: 0,
+  findings: [],
+  credits_charged: 0,
+  language: '',
+  created_at: '',
+  completed_at: '',
+  message: '',
+};
+
+const SAMPLE = {
+  check_id: '89a1bc23',
+  verifier: 'fact',
+  depth: 'quick',
+  status: 'completed',
+  outcome: 'issues_found',
+  clean: false,
+  finding_count: 1,
+  issue_count: 1,
+  findings: [
+    {
+      index: 0,
+      verifier: 'fact',
+      statement: 'The EU AI Act entered into force in March 2024.',
+      status: 'completed',
+      verdict: 'Inaccurate',
+      confidence: 'high',
+      passed: false,
+      is_issue: true,
+      rationale:
+        'Sample rationale shown while testing in the Zap editor. The regulation was published on 12 July 2024 and entered into force on 1 August 2024.',
+      suggested_rewrite: 'The EU AI Act entered into force on 1 August 2024.',
+      verification_id: '',
+      url: '',
+      searched_pages: [
+        { title: 'Sample page title shown while testing in the Zap editor', url: 'https://example.org/sample-page' },
+      ],
+      cited_reference: '',
+      cited_url: '',
+      cited_doi: '',
+      snippet: '',
+      error: '',
+      failure_reason: '',
+    },
+  ],
+  credits_charged: 1,
+  language: 'en',
+  created_at: '2026-09-27T19:20:11Z',
+  completed_at: '2026-09-27T19:20:26Z',
+  message: '',
+  ...NO_FAILURE,
+};
+
+const shapeCheck = (checkId, check) => {
+  const c = check || {};
+  const findings = Array.isArray(c.findings) ? c.findings.map(shapeFinding) : [];
+  const issueCount = findings.filter((f) => f.is_issue === true).length;
+  const apiStatus = c.status || 'queued';
+  const status = outputStatus(apiStatus);
+  return {
+    check_id: c.check_id || checkId,
+    verifier: c.verifier || 'fact',
+    depth: c.depth || '',
+    status,
+    outcome: c.outcome || '',
+    clean: c.outcome === 'clean',
+    finding_count: findings.length,
+    issue_count: issueCount,
+    findings,
+    credits_charged: (c.credits && c.credits.charged) ?? 0,
+    language: c.language || '',
+    created_at: c.created_at || '',
+    completed_at: c.completed_at || '',
+    ...(status === 'failed' ? jobFailure(apiStatus, c.failure) : NO_FAILURE),
+    message: isTerminal(status)
+      ? ''
+      : `This check was still running when Zapier resumed the step. It will finish in Lenz; its Check ID is ${c.check_id || checkId}.`,
+  };
+};
+
+const fromSignedCheck = (bundle) => {
+  const parsed = parseSignedCallback(bundle);
+  if (!parsed.event) return parsed;
+  const event = parsed.event;
+  const checkId = bundle.outputData && bundle.outputData.check_id;
+  if (!['check.completed', 'check.failed', 'check.cancelled'].includes(event.event)) {
+    return { fallback: `event ${event.event || 'unknown'} is not the check's result` };
+  }
+  const eventCheckId = event.checkId || (event.raw && event.raw.check_id);
+  if (!checkId || eventCheckId !== checkId) {
+    return { fallback: 'callback is for a different check' };
+  }
+  const checkPayload = event.check || (event.raw && event.raw.check);
+  if (!checkPayload || typeof checkPayload !== 'object' || !checkPayload.status) {
+    return { fallback: 'callback carried no check' };
+  }
+  return { output: shapeCheck(checkId, checkPayload) };
+};
+
+const parseItems = (inputData) => {
+  const out = [];
+  if (Array.isArray(inputData.items)) {
+    for (const row of inputData.items) {
+      if (typeof row === 'string') {
+        const s = row.trim();
+        if (s) out.push({ statement: s });
+      } else if (isObject(row)) {
+        const statement = typeof row.statement === 'string' ? row.statement.trim() : '';
+        if (!statement) continue;
+        const item = { statement };
+        for (const k of ['context', 'url', 'doi', 'cite']) {
+          if (typeof row[k] === 'string' && row[k].trim()) {
+            item[k] = row[k].trim();
+          }
+        }
+        const sourceText =
+          typeof row.item_source_text === 'string'
+            ? row.item_source_text.trim()
+            : typeof row.source_text === 'string'
+              ? row.source_text.trim()
+              : '';
+        if (sourceText) item.source_text = sourceText;
+        const publishedDate =
+          typeof row.item_published_date === 'string'
+            ? row.item_published_date.trim()
+            : typeof row.published_date === 'string'
+              ? row.published_date.trim()
+              : '';
+        if (publishedDate) item.published_date = publishedDate;
+        out.push(item);
+      }
+    }
+  }
+  if (out.length === 0 && typeof inputData.text === 'string' && inputData.text.trim()) {
+    out.push({ statement: inputData.text.trim() });
+  }
+  return out;
+};
+
+const checkKey = (z, bundle, input, callbackUrl) =>
+  replayKey(
+    z,
+    bundle,
+    [
+      'check',
+      callbackUrl,
+      input.verifier,
+      input.depth || '',
+      JSON.stringify(input.items),
+      input.suggestRewrite ? '1' : '',
+      input.language || '',
+      input.visibility || '',
+      input.supplied_sources ? JSON.stringify(input.supplied_sources) : '',
+    ],
+    HOUR_MS,
+  );
+
+const perform = async (z, bundle) => {
+  const isSample = Boolean(bundle.meta && bundle.meta.isLoadingSample);
+  const client = lenzClient(bundle);
+  const inputData = bundle.inputData || {};
+
+  if (isSample) {
+    await requireWebhookSecretWhileTesting(z, client, ACTION_LABEL);
+    return structuredClone(SAMPLE);
+  }
+
+  const items = parseItems(inputData);
+  if (items.length === 0) {
+    throw new z.errors.HaltedError('Provide at least one statement in Items or Statement.');
+  }
+
+  const verifier = inputData.verifier || 'fact';
+  const depth = verifier === 'fact' ? inputData.depth || 'quick' : undefined;
+  const maxItems = verifier === 'citation' || (verifier === 'fact' && depth === 'deep') ? 20 : 50;
+  if (items.length > maxItems) {
+    throw new z.errors.HaltedError(
+      `A ${verifier}${depth ? ` (${depth})` : ''} check accepts at most ${maxItems} statements, got ${items.length}.`,
+    );
+  }
+
+  const suggestRewrite = inputData.suggestRewrite === true || inputData.suggestRewrite === 'true';
+  const supplied = mapSuppliedSources(inputData.supplied_sources);
+  const input = {
+    verifier,
+    ...(depth ? { depth } : {}),
+    wait: false,
+    items,
+    ...(suggestRewrite ? { suggestRewrite: true } : {}),
+    language: inputData.language || undefined,
+    visibility: inputData.visibility || undefined,
+    ...(supplied.length > 0 ? { supplied_sources: supplied } : {}),
+  };
+
+  const callbackUrl = z.generateCallbackUrl();
+  const idempotencyKey = checkKey(z, bundle, input, callbackUrl);
+
+  return client
+    .check({
+      ...input,
+      webhookUrl: callbackUrl,
+      idempotencyKey,
+    })
+    .then((accepted) => {
+      if (!accepted || typeof accepted.check_id !== 'string' || !accepted.check_id) {
+        throw new z.errors.Error('Lenz accepted the check but returned no check_id.', 'InvalidResponse', 502);
+      }
+      return {
+        ...EMPTY_RESULT,
+        ...NO_FAILURE,
+        check_id: accepted.check_id,
+        verifier: accepted.verifier || verifier,
+        depth: accepted.depth || depth || '',
+        status: accepted.status || 'queued',
+      };
+    })
+    .catch((err) => {
+      if (isWebhookSecretMissing(err)) throw webhookSecretMissing(z, ACTION_LABEL);
+      return mapLenzError(z, err, { remainingIsCredits: true, isSample });
+    });
+};
+
+const performResume = async (z, bundle) => {
+  const signed = fromSignedCheck(bundle);
+  if (signed.output) {
+    z.console.log('Check read from the signed Lenz callback (no API call).');
+    return signed.output;
+  }
+  z.console.log(`Check read by id: ${signed.fallback}.`);
+  const checkId = bundle.outputData.check_id;
+  const check = await lenzClient(bundle)
+    .getCheck(checkId)
+    .catch((err) => mapLenzError(z, err));
+  return shapeCheck(checkId, check);
+};
+
+module.exports = {
+  key: 'check_statements',
+  noun: 'Check',
+  display: {
+    label: 'Check Statements',
+    description:
+      'Checks up to 50 statements with the fact, citation, math, or logic verifier and returns the findings.',
+  },
+  operation: {
+    inputFields: [
+      {
+        key: 'verifier',
+        label: 'Verifier',
+        type: 'string',
+        required: false,
+        choices: [
+          { value: 'fact', sample: 'fact', label: 'Fact — check factual accuracy (1 credit at Quick, 10 at Deep)' },
+          { value: 'citation', sample: 'citation', label: 'Citation — check whether cited sources support statements (1 credit each)' },
+          { value: 'math', sample: 'math', label: 'Math — check arithmetic, percentages, totals, and units (free)' },
+          { value: 'logic', sample: 'logic', label: 'Logic — check internal logical consistency (free)' },
+        ],
+        helpText: 'Which verifier to run on the submitted statements. Leave blank for Fact.',
+      },
+      {
+        key: 'depth',
+        label: 'Fact Check Depth',
+        type: 'string',
+        required: false,
+        choices: [
+          { value: 'quick', sample: 'quick', label: 'Quick — fast multi-model consensus triage (1 credit each)' },
+          { value: 'deep', sample: 'deep', label: 'Deep — full research and debate pipeline (10 credits each)' },
+        ],
+        helpText: 'How deeply to check factual statements when Verifier is Fact. Leave blank for Quick.',
+      },
+      {
+        key: 'text',
+        label: 'Statement',
+        type: 'text',
+        required: false,
+        helpText:
+          'A single statement to check, or use Items below to pass multiple statements (or statement-source pairs for Citation checks).',
+      },
+      {
+        key: 'items',
+        label: 'Items',
+        children: [
+          {
+            key: 'statement',
+            label: 'Statement',
+            type: 'text',
+            helpText: 'The statement to check.',
+          },
+          {
+            key: 'context',
+            label: 'Context',
+            type: 'text',
+            helpText: 'Optional surrounding context or premises for the statement.',
+          },
+          {
+            key: 'url',
+            label: 'Cited URL',
+            type: 'string',
+            helpText: 'Optional cited HTTP(S) URL (Citation verifier only).',
+          },
+          {
+            key: 'doi',
+            label: 'Cited DOI',
+            type: 'string',
+            helpText: 'Optional cited DOI (Citation verifier only).',
+          },
+          {
+            key: 'cite',
+            label: 'Cited Reference',
+            type: 'string',
+            helpText: 'Optional legal or academic citation string (Citation verifier only).',
+          },
+          {
+            key: 'item_source_text',
+            label: 'Source Text',
+            type: 'text',
+            helpText: 'Optional full text of the cited source when not publicly fetchable (Citation verifier only).',
+          },
+          {
+            key: 'item_published_date',
+            label: 'Published Date',
+            type: 'string',
+            helpText: 'Optional publication date of the cited source (YYYY-MM-DD, Citation verifier only).',
+          },
+        ],
+      },
+      {
+        key: 'suggestRewrite',
+        label: 'Suggest Rewrite',
+        type: 'boolean',
+        required: false,
+        helpText:
+          'Whether to include a suggested rewrite for statements found inaccurate with high confidence (Fact verifier at Quick depth).',
+      },
+      languageField(LANGUAGE_HELP_TEXT_AUTO),
+      {
+        key: 'visibility',
+        label: 'Visibility',
+        type: 'string',
+        required: false,
+        choices: [
+          { value: 'private', sample: 'private', label: 'Private — only you can see it' },
+          { value: 'unlisted', sample: 'unlisted', label: 'Unlisted — anyone with the link' },
+        ],
+        helpText: 'Who can open deep fact checks created by this check. Leave blank for Private.',
+      },
+      suppliedSourcesField(),
+    ],
+    perform,
+    performResume,
+    sample: SAMPLE,
+    outputFields: [
+      { key: 'check_id', label: 'Check ID' },
+      { key: 'verifier', label: 'Verifier' },
+      { key: 'depth', label: 'Depth' },
+      { key: 'status', label: 'Status' },
+      { key: 'outcome', label: 'Outcome' },
+      { key: 'clean', label: 'Clean', type: 'boolean' },
+      { key: 'finding_count', label: 'Finding Count', type: 'integer' },
+      { key: 'issue_count', label: 'Issue Count', type: 'integer' },
+      {
+        key: 'findings',
+        label: 'Findings',
+        list: true,
+        children: FINDING_CHILDREN,
+      },
+      { key: 'credits_charged', label: 'Credits Charged', type: 'integer' },
+      { key: 'language', label: 'Language' },
+      { key: 'created_at', label: 'Created At', type: 'datetime' },
+      { key: 'completed_at', label: 'Completed At', type: 'datetime' },
+      { key: 'message', label: 'Message' },
+      { key: 'error', label: 'Error' },
+      { key: 'failure_reason', label: 'Failure Reason' },
+      { key: 'failure_class', label: 'Failure Class' },
+      { key: 'retryable', label: 'Retryable', type: 'boolean' },
+    ],
+  },
+};
