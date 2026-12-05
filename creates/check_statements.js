@@ -39,7 +39,7 @@ const EMPTY_RESULT = {
 const SAMPLE = {
   check_id: '89a1bc23',
   verifier: 'fact',
-  depth: 'quick',
+  depth: '',
   status: 'completed',
   outcome: 'issues_found',
   clean: false,
@@ -171,7 +171,6 @@ const checkKey = (z, bundle, input, callbackUrl) => {
     'check',
     callbackUrl,
     input.verifier,
-    input.depth || '',
     JSON.stringify(input.items),
     input.suggestRewrite ? '1' : '',
     input.language || '',
@@ -194,7 +193,6 @@ const perform = async (z, bundle) => {
   }
 
   const verifier = inputData.verifier || 'fact';
-  const depth = verifier === 'fact' ? inputData.depth || 'quick' : undefined;
   const items = parseItems(inputData, verifier);
   if (items.length === 0) {
     throw new z.errors.HaltedError('Provide at least one statement in Items or Statement.');
@@ -203,7 +201,7 @@ const perform = async (z, bundle) => {
   const maxItems = 20;
   if (items.length > maxItems) {
     throw new z.errors.HaltedError(
-      `A ${verifier}${depth ? ` (${depth})` : ''} check accepts at most ${maxItems} statements, got ${items.length}.`,
+      `A ${verifier} check accepts at most ${maxItems} statements, got ${items.length}.`,
     );
   }
 
@@ -220,7 +218,6 @@ const perform = async (z, bundle) => {
   }
   const input = {
     verifier,
-    ...(depth ? { depth } : {}),
     wait: false,
     items,
     ...(sharedContext ? { context: sharedContext } : {}),
@@ -249,7 +246,7 @@ const perform = async (z, bundle) => {
         ...NO_FAILURE,
         check_id: accepted.check_id,
         verifier: accepted.verifier || verifier,
-        depth: accepted.depth || depth || '',
+        depth: accepted.depth || '',
         status: accepted.status || 'queued',
       };
     })
@@ -289,23 +286,12 @@ module.exports = {
         type: 'string',
         required: false,
         choices: [
-          { value: 'fact', sample: 'fact', label: 'Fact — check factual accuracy (1 credit at Quick, 10 at Deep)' },
+          { value: 'fact', sample: 'fact', label: 'Fact — check factual accuracy' },
           { value: 'citation', sample: 'citation', label: 'Citation — check whether cited sources support statements (1 credit each)' },
           { value: 'math', sample: 'math', label: 'Math — check arithmetic, percentages, totals, and units (free)' },
           { value: 'logic', sample: 'logic', label: 'Logic — check internal logical consistency (free)' },
         ],
         helpText: 'Which verifier to run on the submitted statements. Leave blank for Fact.',
-      },
-      {
-        key: 'depth',
-        label: 'Fact Check Depth',
-        type: 'string',
-        required: false,
-        choices: [
-          { value: 'quick', sample: 'quick', label: 'Quick — fast multi-model consensus triage (1 credit each)' },
-          { value: 'deep', sample: 'deep', label: 'Deep — full research and debate pipeline (10 credits each)' },
-        ],
-        helpText: 'How deeply to check factual statements when Verifier is Fact. Leave blank for Quick.',
       },
       {
         key: 'text',
@@ -387,7 +373,7 @@ module.exports = {
         type: 'boolean',
         required: false,
         helpText:
-          'Whether to include a suggested rewrite for statements found inaccurate with high confidence (Fact verifier at Quick depth).',
+          'Whether to include a suggested rewrite for statements found inaccurate (Fact verifier).',
       },
       languageField(LANGUAGE_HELP_TEXT_AUTO),
       {
