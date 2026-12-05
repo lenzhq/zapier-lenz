@@ -33,6 +33,7 @@ const withReviewFindings = (obj) => {
     if (k === 'clean') {
       out.finding_count = 0;
       out.findings = [];
+      out.unchecked = [];
     }
   }
   return out;
