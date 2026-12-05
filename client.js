@@ -145,12 +145,15 @@ const lenzClient = (bundle) => {
         depth,
         wait,
         items = [],
+        context,
         suggestRewrite,
         suggest_rewrite,
         language,
         visibility,
         suppliedSources,
         supplied_sources,
+        excludeSources,
+        exclude_sources,
         webhookUrl,
         webhook_url,
         idempotencyKey,
@@ -158,11 +161,14 @@ const lenzClient = (bundle) => {
       const body = { verifier, items };
       if (depth) body.depth = depth;
       if (typeof wait === 'boolean') body.wait = wait;
+      if (typeof context === 'string' && context.trim()) body.context = context.trim();
       if (suggestRewrite || suggest_rewrite) body.suggest_rewrite = true;
       if (language) body.language = language;
       if (visibility) body.visibility = visibility;
       const sources = suppliedSources || supplied_sources;
       if (Array.isArray(sources) && sources.length) body.supplied_sources = sources;
+      const excluded = excludeSources || exclude_sources;
+      if (Array.isArray(excluded) && excluded.length) body.exclude_sources = excluded;
       const hook = webhookUrl || webhook_url;
       if (hook) body.webhook_url = hook;
       const headers = { 'Content-Type': 'application/json' };
