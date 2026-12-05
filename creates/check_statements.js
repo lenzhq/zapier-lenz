@@ -125,7 +125,7 @@ const fromSignedCheck = (bundle) => {
   return { output: shapeCheck(checkId, checkPayload) };
 };
 
-const parseItems = (z, inputData, verifier = 'fact') => {
+const parseItems = (z, inputData, verifier = 'fact', reviewId = '') => {
   const out = [];
   const itemKeys = verifier === 'citation' ? ['url', 'doi', 'cite'] : ['context', 'url', 'doi', 'cite'];
   if (Array.isArray(inputData.items)) {
@@ -135,23 +135,29 @@ const parseItems = (z, inputData, verifier = 'fact') => {
         if (s) out.push({ statement: s });
       } else if (isObject(row)) {
         const statement = typeof row.statement === 'string' ? row.statement.trim() : '';
-        if (!statement) continue;
-        const item = { statement };
-        for (const k of itemKeys) {
-          if (typeof row[k] === 'string' && row[k].trim()) {
-            item[k] = row[k].trim();
-          }
-        }
-        if (verifier !== 'citation' && row.review_index !== undefined && row.review_index !== null) {
+        let reviewIdx;
+        if (row.review_index !== undefined && row.review_index !== null) {
           const rawIdx = String(row.review_index).trim();
           if (rawIdx !== '') {
+            if (!reviewId) {
+              throw new z.errors.HaltedError('Item Review Index requires a Review ID.');
+            }
             const idx = Number(rawIdx);
             if (!/^\d+$/.test(rawIdx) || !Number.isSafeInteger(idx)) {
               throw new z.errors.HaltedError(
                 `Item Review Index must be a non-negative whole number, got "${rawIdx}".`,
               );
             }
-            item.review_index = idx;
+            reviewIdx = idx;
+          }
+        }
+        if (!statement && reviewIdx === undefined) continue;
+        const item = {};
+        if (statement) item.statement = statement;
+        if (reviewIdx !== undefined) item.review_index = reviewIdx;
+        for (const k of itemKeys) {
+          if (typeof row[k] === 'string' && row[k].trim()) {
+            item[k] = row[k].trim();
           }
         }
         const sourceText =
@@ -178,29 +184,12 @@ const parseItems = (z, inputData, verifier = 'fact') => {
   return out;
 };
 
-const parseCitationIndexes = (z, raw) => {
-  if (raw === undefined || raw === null || raw === '') return [];
-  const rawList = Array.isArray(raw) ? raw : String(raw).split(/[\n,]+/);
-  const out = [];
-  for (const entry of rawList) {
-    if (entry === undefined || entry === null) continue;
-    const s = String(entry).trim();
-    if (!s) continue;
-    const idx = Number(s);
-    if (!/^\d+$/.test(s) || !Number.isSafeInteger(idx)) {
-      throw new z.errors.HaltedError(`Citation Indexes must contain non-negative whole numbers, got "${s}".`);
-    }
-    out.push(idx);
-  }
-  return out;
-};
-
 const checkKey = (z, bundle, input, callbackUrl) => {
   const parts = [
     'check',
     callbackUrl,
     input.verifier,
-    JSON.stringify(input.items || []),
+    JSON.stringify(input.items),
     input.suggestRewrite ? '1' : '',
     input.language || '',
     input.visibility || '',
@@ -209,7 +198,6 @@ const checkKey = (z, bundle, input, callbackUrl) => {
   if (input.context) parts.push(`ctx:${input.context}`);
   if (input.exclude_sources) parts.push(`excl:${JSON.stringify(input.exclude_sources)}`);
   if (input.review_id) parts.push(`rev:${input.review_id}`);
-  if (input.citation_indexes) parts.push(`citidx:${JSON.stringify(input.citation_indexes)}`);
   return replayKey(z, bundle, parts, HOUR_MS);
 };
 
@@ -225,29 +213,16 @@ const perform = async (z, bundle) => {
 
   const verifier = inputData.verifier || 'fact';
   const reviewId = typeof inputData.review_id === 'string' ? inputData.review_id.trim() : '';
-  const citationIndexes = parseCitationIndexes(z, inputData.citation_indexes);
-  const items = parseItems(z, inputData, verifier);
+  const items = parseItems(z, inputData, verifier, reviewId);
+  if (items.length === 0) {
+    throw new z.errors.HaltedError('Provide at least one statement in Items or Statement.');
+  }
 
-  if (citationIndexes.length > 0) {
-    if (verifier !== 'citation' || !reviewId) {
-      throw new z.errors.HaltedError('Citation Indexes requires Verifier set to Citation and a Review ID.');
-    }
-    if (citationIndexes.length > 20) {
-      throw new z.errors.HaltedError(`Citation Indexes accepts at most 20 entries, got ${citationIndexes.length}.`);
-    }
-    if (items.length > 0) {
-      throw new z.errors.HaltedError('Provide either Citation Indexes or Items/Statement, not both.');
-    }
-  } else {
-    if (items.length === 0) {
-      throw new z.errors.HaltedError('Provide at least one statement in Items or Statement.');
-    }
-    const maxItems = 20;
-    if (items.length > maxItems) {
-      throw new z.errors.HaltedError(
-        `A ${verifier} check accepts at most ${maxItems} statements, got ${items.length}.`,
-      );
-    }
+  const maxItems = 20;
+  if (items.length > maxItems) {
+    throw new z.errors.HaltedError(
+      `A ${verifier} check accepts at most ${maxItems} statements, got ${items.length}.`,
+    );
   }
 
   const suggestRewrite = inputData.suggestRewrite === true || inputData.suggestRewrite === 'true';
@@ -265,7 +240,7 @@ const perform = async (z, bundle) => {
     verifier,
     wait: false,
     ...(reviewId ? { review_id: reviewId } : {}),
-    ...(citationIndexes.length > 0 ? { citation_indexes: citationIndexes } : { items }),
+    items,
     ...(sharedContext ? { context: sharedContext } : {}),
     ...(suggestRewrite ? { suggestRewrite: true } : {}),
     language: inputData.language || undefined,
@@ -348,15 +323,6 @@ module.exports = {
           'Optional Review ID of an existing review. Inherits its language, excluded sources, supplied sources, and context, and records completed findings on the review.',
       },
       {
-        key: 'citation_indexes',
-        label: 'Citation Indexes',
-        type: 'string',
-        list: true,
-        required: false,
-        helpText:
-          'Optional 0-based citation indexes from the parent review to check instead of Items (Citation verifier with Review ID only, up to 20).',
-      },
-      {
         key: 'text',
         label: 'Statement',
         type: 'text',
@@ -372,7 +338,7 @@ module.exports = {
             key: 'statement',
             label: 'Statement',
             type: 'text',
-            helpText: 'The statement to check.',
+            helpText: 'The statement to check (optional when Review ID and Review Index are set).',
           },
           {
             key: 'context',
@@ -386,7 +352,7 @@ module.exports = {
             label: 'Review Index',
             type: 'integer',
             helpText:
-              'Optional 0-based statement index in the parent review (with Review ID for Fact, Math, or Logic).',
+              'Optional 0-based statement or citation index in the parent review (with Review ID).',
           },
           {
             key: 'url',
