@@ -46,6 +46,7 @@ const EMPTY_RESULT = {
   clean: false,
   finding_count: 0,
   findings: [],
+  unchecked: [],
   issue_count: 0,
   issues: [],
   citation_issue_count: 0,
@@ -99,6 +100,7 @@ const SAMPLE = {
       failure_reason: '',
     },
   ],
+  unchecked: [],
   issue_count: 1,
   issues: [
     {
@@ -166,6 +168,16 @@ const shapeIssue = (row, pages) => ({
   searched_pages: pages.get(row.claim_index) || [],
 });
 
+const shapeUncheckedItem = (row) => {
+  const item = isObject(row) ? row : {};
+  return {
+    verifier: typeof item.verifier === 'string' ? item.verifier : '',
+    index: typeof item.index === 'number' ? item.index : 0,
+    statement: typeof item.statement === 'string' ? item.statement : '',
+    citation: typeof item.citation === 'string' ? item.citation : '',
+  };
+};
+
 // One shaper for the signed callback (`review`, view=full) and the read by id
 // (getReview): the server builds both with the same projection.
 const shapeReview = (reviewId, review) => {
@@ -178,6 +190,7 @@ const shapeReview = (reviewId, review) => {
   const pages = pagesByClaim(r.claims);
   const hasFindings = Array.isArray(r.findings);
   const findings = hasFindings ? r.findings.map(shapeFinding) : [];
+  const unchecked = Array.isArray(r.unchecked) ? r.unchecked.map(shapeUncheckedItem) : [];
   const issues = Array.isArray(r.issues)
     ? r.issues.map((row) => shapeIssue(row, pages))
     : hasFindings
@@ -233,6 +246,7 @@ const shapeReview = (reviewId, review) => {
     clean: r.outcome === 'clean',
     finding_count: findings.length,
     findings,
+    unchecked,
     issue_count: issues.length,
     issues,
     citation_issue_count: citationIssues.length,
@@ -583,6 +597,17 @@ module.exports = {
         label: 'Findings',
         list: true,
         children: FINDING_CHILDREN,
+      },
+      {
+        key: 'unchecked',
+        label: 'Unchecked Items',
+        list: true,
+        children: [
+          { key: 'verifier', label: 'Verifier' },
+          { key: 'index', label: 'Index', type: 'integer' },
+          { key: 'statement', label: 'Statement' },
+          { key: 'citation', label: 'Citation' },
+        ],
       },
       { key: 'issue_count', label: 'Issue Count', type: 'integer' },
       {

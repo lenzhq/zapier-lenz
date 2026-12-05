@@ -581,6 +581,22 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
               failure: null,
             },
           ],
+          unchecked: [
+            {
+              verifier: 'fact',
+              index: 3,
+              statement: 'Overflow statement.',
+              citation: null,
+              positions: [{ start: 100, end: 119 }],
+            },
+            {
+              verifier: 'citation',
+              index: 2,
+              statement: 'Overflow citation claim.',
+              citation: 'https://example.com/overflow',
+              positions: [{ start: 120, end: 144 }],
+            },
+          ],
         }),
       });
 
@@ -623,6 +639,10 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         doi: '10.1000/x',
         page_title: 'Mount Everest',
       });
+      expect(out.unchecked).toEqual([
+        { verifier: 'fact', index: 3, statement: 'Overflow statement.', citation: '' },
+        { verifier: 'citation', index: 2, statement: 'Overflow citation claim.', citation: 'https://example.com/overflow' },
+      ]);
     });
 
     it('extract_claims reads statements[] and populates statement, statements, claim, identified_claims, and locations', async () => {
