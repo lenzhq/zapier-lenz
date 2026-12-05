@@ -283,6 +283,81 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       expect(client.check.mock.calls[3][0].idempotencyKey).not.toBe(keyWithCtxAndExcl);
     });
 
+    it('supports review_id, items[].review_index, and citation_indexes with validation', async () => {
+      const client = mockClient();
+      await appTester(checkOp.perform, {
+        authData: AUTH,
+        inputData: {
+          verifier: 'fact',
+          review_id: '  rev_xyz  ',
+          items: [{ statement: 'Claim 1', review_index: '4' }],
+        },
+      });
+      expect(client.check).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          verifier: 'fact',
+          review_id: 'rev_xyz',
+          items: [{ statement: 'Claim 1', review_index: 4 }],
+          wait: false,
+        }),
+      );
+
+      await appTester(checkOp.perform, {
+        authData: AUTH,
+        inputData: {
+          verifier: 'citation',
+          review_id: 'rev_xyz',
+          citation_indexes: ['0', '2', '5'],
+        },
+      });
+      expect(client.check).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          verifier: 'citation',
+          review_id: 'rev_xyz',
+          citation_indexes: [0, 2, 5],
+          wait: false,
+        }),
+      );
+      expect(client.check.mock.calls[1][0].items).toBeUndefined();
+
+      const missingReview = await capture(checkOp.perform, {
+        authData: AUTH,
+        inputData: { verifier: 'citation', citation_indexes: ['0'] },
+      });
+      expect(missingReview.name).toBe('HaltedError');
+      expect(missingReview.message).toMatch(/requires Verifier set to Citation and a Review ID/);
+
+      const bothProvided = await capture(checkOp.perform, {
+        authData: AUTH,
+        inputData: {
+          verifier: 'citation',
+          review_id: 'rev_xyz',
+          citation_indexes: ['0'],
+          items: [{ statement: 'Stmt', url: 'https://example.com' }],
+        },
+      });
+      expect(bothProvided.name).toBe('HaltedError');
+      expect(bothProvided.message).toMatch(/either Citation Indexes or Items/);
+
+      const badCitIdx = await capture(checkOp.perform, {
+        authData: AUTH,
+        inputData: { verifier: 'citation', review_id: 'rev_xyz', citation_indexes: ['-1'] },
+      });
+      expect(badCitIdx.name).toBe('HaltedError');
+      expect(badCitIdx.message).toMatch(/non-negative whole numbers/);
+
+      const badRevIdx = await capture(checkOp.perform, {
+        authData: AUTH,
+        inputData: {
+          verifier: 'fact',
+          review_id: 'rev_xyz',
+          items: [{ statement: 'Stmt', review_index: '-3' }],
+        },
+      });
+      expect(badRevIdx.name).toBe('HaltedError');
+      expect(badRevIdx.message).toMatch(/Review Index must be a non-negative whole number/);
+    });
+
     it('halts when item count or exclude_sources exceeds limit and errors when check_id is missing', async () => {
       mockClient();
       const overCap = await capture(checkOp.perform, {
@@ -448,8 +523,17 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       });
       expect(calls[0].body.depth).toBeUndefined();
 
-      const res2 = await client.check({ verifier: 'fact', items: [{ statement: 'Test' }] });
+      const res2 = await client.check({
+        verifier: 'citation',
+        review_id: 'rev_xyz',
+        citation_indexes: [0, 3],
+      });
       expect(res2.check_id).toBe('chk_replayed');
+      expect(calls[1].body).toEqual({
+        verifier: 'citation',
+        review_id: 'rev_xyz',
+        citation_indexes: [0, 3],
+      });
 
       await expect(client.check({ verifier: 'fact', items: [{ statement: 'Test' }] })).rejects.toThrow();
 

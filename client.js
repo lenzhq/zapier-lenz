@@ -144,6 +144,10 @@ const lenzClient = (bundle) => {
         verifier = 'fact',
         wait,
         items = [],
+        reviewId,
+        review_id,
+        citationIndexes,
+        citation_indexes,
         context,
         suggestRewrite,
         suggest_rewrite,
@@ -157,7 +161,15 @@ const lenzClient = (bundle) => {
         webhook_url,
         idempotencyKey,
       } = input;
-      const body = { verifier, items };
+      const body = { verifier };
+      const rid = reviewId || review_id;
+      if (typeof rid === 'string' && rid.trim()) body.review_id = rid.trim();
+      const citIdxs = citationIndexes || citation_indexes;
+      if (Array.isArray(citIdxs) && citIdxs.length) {
+        body.citation_indexes = citIdxs;
+      } else {
+        body.items = items;
+      }
       if (typeof wait === 'boolean') body.wait = wait;
       if (typeof context === 'string' && context.trim()) body.context = context.trim();
       if (suggestRewrite || suggest_rewrite) body.suggest_rewrite = true;
