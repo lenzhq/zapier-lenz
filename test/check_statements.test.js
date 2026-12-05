@@ -251,14 +251,15 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       expect(client.check).toHaveBeenLastCalledWith(
         expect.objectContaining({
           verifier: 'fact',
-          depth: 'quick',
           wait: false,
           items: [{ statement: 'Single statement', context: 'Item ctx' }],
           context: 'Company: Acme Corp',
           exclude_sources: ['acme.com', 'https://acme.com/blog'],
         }),
       );
+      expect(client.check.mock.calls[1][0].depth).toBeUndefined();
       expect(client.check.mock.calls[1][0].suggestRewrite).toBeUndefined();
+      expect(checkOp.inputFields.some((f) => f.key === 'depth')).toBe(false);
       const keyWithCtxAndExcl = client.check.mock.calls[1][0].idempotencyKey;
 
       await appTester(checkOp.perform, {
@@ -423,7 +424,6 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       const client = lenzClient({ authData: AUTH });
       const res1 = await client.check({
         verifier: 'fact',
-        depth: 'quick',
         items: [{ statement: 'Test' }],
         context: 'Company: Acme Corp',
         suggestRewrite: true,
@@ -438,7 +438,6 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       expect(calls[0].url).toBe('https://lenz.io/api/v1/check');
       expect(calls[0].body).toMatchObject({
         verifier: 'fact',
-        depth: 'quick',
         context: 'Company: Acme Corp',
         suggest_rewrite: true,
         language: 'en',
@@ -447,6 +446,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         exclude_sources: ['acme.com'],
         webhook_url: CALLBACK,
       });
+      expect(calls[0].body.depth).toBeUndefined();
 
       const res2 = await client.check({ verifier: 'fact', items: [{ statement: 'Test' }] });
       expect(res2.check_id).toBe('chk_replayed');
@@ -491,10 +491,9 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
               rationale: 'Entered into force 1 August 2024.',
               suggestion: { rewrite: 'The EU AI Act entered into force on 1 August 2024.' },
               fact: {
-                depth: 'deep',
                 verification_id: 'c9b769e1',
                 url: 'https://lenz.io/c/eu-ai-act-c9b769e1',
-                searched_pages: [{ title: 'EUR-Lex', url: 'https://eur-lex.europa.eu' }],
+                sources: [{ title: 'EUR-Lex', url: 'https://eur-lex.europa.eu' }],
               },
               failure: null,
             },
@@ -544,12 +543,14 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         passed: false,
         is_issue: true,
         suggested_rewrite: 'The EU AI Act entered into force on 1 August 2024.',
+        searched_pages: [{ title: 'EUR-Lex', url: 'https://eur-lex.europa.eu' }],
       });
       expect(out.issues[0]).toMatchObject({
         claim: 'The EU AI Act entered into force in March 2024.',
         verdict: 'False',
         source: 'verification',
         verification_id: 'c9b769e1',
+        searched_pages: [{ title: 'EUR-Lex', url: 'https://eur-lex.europa.eu' }],
       });
       expect(out.citation_issues[0]).toMatchObject({
         finding: 'contradicted',

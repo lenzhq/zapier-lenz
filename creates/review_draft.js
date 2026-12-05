@@ -190,13 +190,13 @@ const shapeReview = (reviewId, review) => {
               claim: f.statement || f.claim || '',
               verdict: LEGACY_ISSUE_VERDICT[f.verdict] || f.verdict || '',
               confidence: f.confidence || '',
-              source: fact.depth === 'deep' ? 'verification' : 'assessment',
+              source: fact.url ? 'verification' : 'assessment',
               key_finding: f.rationale || '',
               rationale: f.rationale || '',
               suggested_rewrite: suggestion.rewrite || f.suggested_rewrite || '',
               url: fact.url || '',
               verification_id: fact.verification_id || '',
-              searched_pages: searchedPages(fact.searched_pages),
+              searched_pages: searchedPages(fact.sources || fact.searched_pages),
             };
           })
       : [];

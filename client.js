@@ -142,7 +142,6 @@ const lenzClient = (bundle) => {
     client.check = async (input = {}, options = {}) => {
       const {
         verifier = 'fact',
-        depth,
         wait,
         items = [],
         context,
@@ -159,7 +158,6 @@ const lenzClient = (bundle) => {
         idempotencyKey,
       } = input;
       const body = { verifier, items };
-      if (depth) body.depth = depth;
       if (typeof wait === 'boolean') body.wait = wait;
       if (typeof context === 'string' && context.trim()) body.context = context.trim();
       if (suggestRewrite || suggest_rewrite) body.suggest_rewrite = true;
