@@ -125,8 +125,9 @@ const fromSignedCheck = (bundle) => {
   return { output: shapeCheck(checkId, checkPayload) };
 };
 
-const parseItems = (inputData) => {
+const parseItems = (inputData, verifier = 'fact') => {
   const out = [];
+  const itemKeys = verifier === 'citation' ? ['url', 'doi', 'cite'] : ['context', 'url', 'doi', 'cite'];
   if (Array.isArray(inputData.items)) {
     for (const row of inputData.items) {
       if (typeof row === 'string') {
@@ -136,7 +137,7 @@ const parseItems = (inputData) => {
         const statement = typeof row.statement === 'string' ? row.statement.trim() : '';
         if (!statement) continue;
         const item = { statement };
-        for (const k of ['context', 'url', 'doi', 'cite']) {
+        for (const k of itemKeys) {
           if (typeof row[k] === 'string' && row[k].trim()) {
             item[k] = row[k].trim();
           }
@@ -165,23 +166,22 @@ const parseItems = (inputData) => {
   return out;
 };
 
-const checkKey = (z, bundle, input, callbackUrl) =>
-  replayKey(
-    z,
-    bundle,
-    [
-      'check',
-      callbackUrl,
-      input.verifier,
-      input.depth || '',
-      JSON.stringify(input.items),
-      input.suggestRewrite ? '1' : '',
-      input.language || '',
-      input.visibility || '',
-      input.supplied_sources ? JSON.stringify(input.supplied_sources) : '',
-    ],
-    HOUR_MS,
-  );
+const checkKey = (z, bundle, input, callbackUrl) => {
+  const parts = [
+    'check',
+    callbackUrl,
+    input.verifier,
+    input.depth || '',
+    JSON.stringify(input.items),
+    input.suggestRewrite ? '1' : '',
+    input.language || '',
+    input.visibility || '',
+    input.supplied_sources ? JSON.stringify(input.supplied_sources) : '',
+  ];
+  if (input.context) parts.push(`ctx:${input.context}`);
+  if (input.exclude_sources) parts.push(`excl:${JSON.stringify(input.exclude_sources)}`);
+  return replayKey(z, bundle, parts, HOUR_MS);
+};
 
 const perform = async (z, bundle) => {
   const isSample = Boolean(bundle.meta && bundle.meta.isLoadingSample);
@@ -193,14 +193,14 @@ const perform = async (z, bundle) => {
     return structuredClone(SAMPLE);
   }
 
-  const items = parseItems(inputData);
+  const verifier = inputData.verifier || 'fact';
+  const depth = verifier === 'fact' ? inputData.depth || 'quick' : undefined;
+  const items = parseItems(inputData, verifier);
   if (items.length === 0) {
     throw new z.errors.HaltedError('Provide at least one statement in Items or Statement.');
   }
 
-  const verifier = inputData.verifier || 'fact';
-  const depth = verifier === 'fact' ? inputData.depth || 'quick' : undefined;
-  const maxItems = verifier === 'citation' || (verifier === 'fact' && depth === 'deep') ? 20 : 50;
+  const maxItems = 20;
   if (items.length > maxItems) {
     throw new z.errors.HaltedError(
       `A ${verifier}${depth ? ` (${depth})` : ''} check accepts at most ${maxItems} statements, got ${items.length}.`,
@@ -208,16 +208,27 @@ const perform = async (z, bundle) => {
   }
 
   const suggestRewrite = inputData.suggestRewrite === true || inputData.suggestRewrite === 'true';
+  const sharedContext =
+    verifier !== 'citation' && typeof inputData.shared_context === 'string' ? inputData.shared_context.trim() : '';
   const supplied = mapSuppliedSources(inputData.supplied_sources);
+  const excludeSources =
+    verifier === 'fact' && Array.isArray(inputData.exclude_sources)
+      ? inputData.exclude_sources.map((s) => (typeof s === 'string' ? s.trim() : '')).filter(Boolean)
+      : [];
+  if (excludeSources.length > 20) {
+    throw new z.errors.HaltedError(`Exclude Sources accepts at most 20 entries, got ${excludeSources.length}.`);
+  }
   const input = {
     verifier,
     ...(depth ? { depth } : {}),
     wait: false,
     items,
+    ...(sharedContext ? { context: sharedContext } : {}),
     ...(suggestRewrite ? { suggestRewrite: true } : {}),
     language: inputData.language || undefined,
     visibility: inputData.visibility || undefined,
     ...(supplied.length > 0 ? { supplied_sources: supplied } : {}),
+    ...(excludeSources.length > 0 ? { exclude_sources: excludeSources } : {}),
   };
 
   const callbackUrl = z.generateCallbackUrl();
@@ -268,7 +279,7 @@ module.exports = {
   display: {
     label: 'Check Statements',
     description:
-      'Checks up to 50 statements with the fact, citation, math, or logic verifier and returns the findings.',
+      'Checks up to 20 statements with the fact, citation, math, or logic verifier and returns the findings.',
   },
   operation: {
     inputFields: [
@@ -318,7 +329,8 @@ module.exports = {
             key: 'context',
             label: 'Context',
             type: 'text',
-            helpText: 'Optional surrounding context or premises for the statement.',
+            helpText:
+              'Optional context for this statement: brief entity or scope disambiguation (up to 1,000 characters, not evidence) for Fact, or surrounding text/table context (up to 10,000 characters) for Math and Logic.',
           },
           {
             key: 'url',
@@ -351,6 +363,23 @@ module.exports = {
             helpText: 'Optional publication date of the cited source (YYYY-MM-DD, Citation verifier only).',
           },
         ],
+      },
+      {
+        key: 'shared_context',
+        label: 'Shared Context',
+        type: 'text',
+        required: false,
+        helpText:
+          'Optional shared context applied to any statement without its own item Context: brief entity or scope disambiguation (up to 1,000 characters, not evidence) for Fact, or surrounding text/table context (up to 10,000 characters) for Math and Logic.',
+      },
+      {
+        key: 'exclude_sources',
+        label: 'Exclude Sources',
+        type: 'string',
+        list: true,
+        required: false,
+        helpText:
+          'Optional HTTP(S) URLs, DOIs, or bare domains (e.g. example.com, up to 20) to exclude from search evidence when Verifier is Fact.',
       },
       {
         key: 'suggestRewrite',

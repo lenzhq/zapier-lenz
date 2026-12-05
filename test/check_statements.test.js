@@ -223,7 +223,6 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
             { statement: 'First string item' },
             {
               statement: 'Second item',
-              context: 'ctx',
               url: 'https://example.com/1',
               doi: '10.1000/1',
               cite: '42 U.S.C. 1983',
@@ -238,23 +237,52 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
           webhookUrl: CALLBACK,
         }),
       );
+      expect(client.check.mock.calls[0][0].context).toBeUndefined();
 
       await appTester(checkOp.perform, {
         authData: AUTH,
-        inputData: { text: 'Single statement', suggestRewrite: 'false' },
+        inputData: {
+          items: [{ statement: 'Single statement', context: '  Item ctx  ' }],
+          shared_context: '  Company: Acme Corp  ',
+          exclude_sources: ['  acme.com  ', '', 'https://acme.com/blog'],
+          suggestRewrite: 'false',
+        },
       });
       expect(client.check).toHaveBeenLastCalledWith(
         expect.objectContaining({
           verifier: 'fact',
           depth: 'quick',
           wait: false,
-          items: [{ statement: 'Single statement' }],
+          items: [{ statement: 'Single statement', context: 'Item ctx' }],
+          context: 'Company: Acme Corp',
+          exclude_sources: ['acme.com', 'https://acme.com/blog'],
         }),
       );
       expect(client.check.mock.calls[1][0].suggestRewrite).toBeUndefined();
+      const keyWithCtxAndExcl = client.check.mock.calls[1][0].idempotencyKey;
+
+      await appTester(checkOp.perform, {
+        authData: AUTH,
+        inputData: {
+          verifier: 'math',
+          text: 'Single statement',
+          shared_context: '  Table 1: Total = 100  ',
+          exclude_sources: ['acme.com'],
+        },
+      });
+      expect(client.check.mock.calls[2][0].context).toBe('Table 1: Total = 100');
+      expect(client.check.mock.calls[2][0].exclude_sources).toBeUndefined();
+
+      await appTester(checkOp.perform, {
+        authData: AUTH,
+        inputData: {
+          items: [{ statement: 'Single statement', context: 'Item ctx' }],
+        },
+      });
+      expect(client.check.mock.calls[3][0].idempotencyKey).not.toBe(keyWithCtxAndExcl);
     });
 
-    it('halts when item count exceeds verifier limit and errors when check_id is missing', async () => {
+    it('halts when item count or exclude_sources exceeds limit and errors when check_id is missing', async () => {
       mockClient();
       const overCap = await capture(checkOp.perform, {
         authData: AUTH,
@@ -265,6 +293,17 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       });
       expect(overCap.name).toBe('HaltedError');
       expect(overCap.message).toMatch(/at most 20 statements/);
+
+      const overExclude = await capture(checkOp.perform, {
+        authData: AUTH,
+        inputData: {
+          verifier: 'fact',
+          text: 'Single statement',
+          exclude_sources: Array.from({ length: 21 }, (_, i) => `ex${i}.com`),
+        },
+      });
+      expect(overExclude.name).toBe('HaltedError');
+      expect(overExclude.message).toMatch(/at most 20 entries/);
 
       mockClient({
         check: jest.fn().mockResolvedValue({ status: 'queued' }),
@@ -386,10 +425,12 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         verifier: 'fact',
         depth: 'quick',
         items: [{ statement: 'Test' }],
+        context: 'Company: Acme Corp',
         suggestRewrite: true,
         language: 'en',
         visibility: 'private',
         suppliedSources: [{ text: 'Src' }],
+        excludeSources: ['acme.com'],
         webhookUrl: CALLBACK,
         idempotencyKey: 'idem_1',
       });
@@ -398,10 +439,12 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       expect(calls[0].body).toMatchObject({
         verifier: 'fact',
         depth: 'quick',
+        context: 'Company: Acme Corp',
         suggest_rewrite: true,
         language: 'en',
         visibility: 'private',
         supplied_sources: [{ text: 'Src' }],
+        exclude_sources: ['acme.com'],
         webhook_url: CALLBACK,
       });
 
