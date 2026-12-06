@@ -3,6 +3,14 @@
 User-facing changes to the Lenz integration for Zapier. Build and release
 mechanics live in [README.md](README.md#building-and-pushing).
 
+## 3.1.0
+
+- Feature: **Check Statements** (`POST /api/v1/check`) — new unified action that runs one verifier (`fact`, `citation`, `math`, or `logic`) on 1 to 20 statements or statement–source pairs, with optional **Shared Context**, per-item **Context**, **Exclude Sources**, **Supplied Sources**, and **Review ID** + **Review Index** to attach follow-up checks to an existing review.
+- Feature: **Unified `findings[]` and `unchecked[]` on Review a Draft** — emits all five verifiers (`fact`, `citation`, `math`, `visual`, `logic`) in `findings[]` alongside warranty metadata (`coverage_*`), supports unified **Max Checks** (0–100, default 30), and exposes overflow statements and citations in **Unchecked Items** (`unchecked[]`). Legacy `issues[]` and `citation_issues[]` outputs remain populated for existing Zaps.
+- Feature: **Unified `statements[]` on Extract Claims** — returns `statements[]` and `statement` (**Primary Statement**) while keeping legacy `claim` populated for existing Zaps.
+- Update: **Legacy actions hidden** — Verify a Claim, Assess (Fast), Check Citations, and New Verification Completed remain registered (`hidden: true`) so existing Zaps continue running unchanged.
+- Update: copy, labels, and README aligned with unified **checks** pricing (`1 surfaced finding = 1 check`).
+
 ## 3.0.0
 
 3.0.0 removes an action and an output field, so a Zap that uses either needs a change; nothing else a Zap maps changes.
