@@ -345,9 +345,12 @@ const reviewInput = (bundle) => {
     input.suggestEdits === true ||
     input.suggestEdits === 'true';
   const legacyMaxVerifications = optionalInteger(input.maxVerifications);
+  const rawLegacyMaxCitations = optionalInteger(input.maxCitations);
   const legacyMaxCitations = citationLimit(input.maxCitations);
+  const hasLegacyDepth = typeof input.depth === 'string' && input.depth.trim() !== '';
   const hasLegacyEscalate =
-    maxChecks === undefined && (legacyMaxVerifications !== undefined || legacyMaxCitations !== undefined);
+    maxChecks === undefined &&
+    (legacyMaxVerifications !== undefined || rawLegacyMaxCitations !== undefined || hasLegacyDepth);
   const res = {
     text: input.text,
     language: input.language || undefined,

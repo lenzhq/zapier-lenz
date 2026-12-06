@@ -164,6 +164,10 @@ describe('creates.review_draft perform', () => {
       authData: AUTH,
       inputData: { text: 'Draft.', maxVerifications: '3', maxCitations: '5' },
     });
+    await appTester(review.perform, {
+      authData: AUTH,
+      inputData: { text: 'Draft.', maxVerifications: '', maxCitations: '0' },
+    });
 
     expect(client.review.mock.calls[0][0].maxChecks).toBe(30);
     expect(client.review.mock.calls[0][0].maxVerifications).toBeUndefined();
@@ -171,6 +175,9 @@ describe('creates.review_draft perform', () => {
     expect(client.review.mock.calls[2][0].maxChecks).toBe(0);
     expect(client.review.mock.calls[3][0]).toMatchObject({ maxVerifications: 3, maxCitations: 5 });
     expect(client.review.mock.calls[3][0].maxChecks).toBeUndefined();
+    expect(client.review.mock.calls[4][0].maxChecks).toBeUndefined();
+    expect(client.review.mock.calls[4][0].maxVerifications).toBeUndefined();
+    expect(client.review.mock.calls[4][0].maxCitations).toBeUndefined();
   });
 
   it('sends the same key for a replay of the same draft, a different one for another draft', async () => {
