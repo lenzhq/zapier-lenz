@@ -8,14 +8,12 @@ const APP_VERSION = require('./package.json').version;
 
 // Zapier reaches the Lenz API *through* the lenz-io SDK, and the SDK sends its
 // own hardcoded `lenz-io-node/<ver>` User-Agent. Left alone, every Zap is
-// logged server-side as a plain Node-SDK call — indistinguishable from a
-// hand-written script — so neither the APICallLog admin nor the Discord
-// #key-user-events ping can tell Zap traffic apart from anything else.
+// logged server-side as a plain Node-SDK call, indistinguishable from a
+// hand-written script.
 //
-// Lenz attributes a client from the LEADING User-Agent token
-// (lenz/api/client_detection.py maps `lenz-zapier` -> the `zapier` source), so
-// overriding it files this app under its own name while the parenthetical
-// keeps the SDK version readable for debugging.
+// Lenz attributes a client from the LEADING User-Agent token, so overriding
+// it (`lenz-zapier`) files this app under its own name while the
+// parenthetical keeps the SDK version readable for debugging.
 //
 // The SDK exposes no header option, but `fetch` is a documented constructor
 // option — wrapping it is the supported way in, with no patching of the
@@ -29,8 +27,8 @@ const USER_AGENT = `lenz-zapier/${APP_VERSION} (lenz-io-node ${SDK_VERSION})`;
 // the SDK's calls, and the two it makes itself in authentication.js (the
 // token endpoint, whose OAuth responses are the same in every version, and
 // the webhook-secret read). Webhooks follow the version of the request that
-// asked for them, so the callbacks Verify a Claim, Review a Draft and Check
-// Citations wait for arrive in this version too.
+// asked for them, so the callbacks Check Statements and Review a Draft (and
+// the hidden legacy actions) wait for arrive in this version too.
 //
 // Every action reads only this version's shapes, into the output keys and
 // values it has always given (lib/shapes.js).
@@ -75,8 +73,7 @@ const fetchAsZapier = (url, init = {}) => {
 // budget, so every second cut here is a second taken off calls that would
 // otherwise have succeeded. `/extract` is the exposed one: it accepts 50,000
 // characters, has no wall-clock deadline of its own server-side, and is
-// bounded only by the provider timeouts in lenz/constants.py
-// (ANTHROPIC_TIMEOUT 45, OPENAI_TIMEOUT 60) — so a large document really can
+// bounded only by the upstream provider timeouts — so a large document really can
 // land in the 25-30s band. An earlier draft used 25s and would have failed
 // exactly those calls, which succeed today.
 //
@@ -136,6 +133,65 @@ const lenzClient = (bundle) => {
         timeoutMs: CALL_TIMEOUT_MS,
         ...options,
       });
+  }
+
+  // POST /review with the canonical top-level `max_checks` and
+  // `suggest_edits`. lenz-io 3.6's `review()` sends only the deprecated
+  // `escalate` policy, which caps the fact checks alone and never runs the
+  // citation check unless asked separately. The legacy `escalate` options
+  // (`maxVerifications`, `maxCitations`) are still forwarded for saved Zaps
+  // that set them before Max Checks existed; Review a Draft sends one or the
+  // other, never both.
+  if (!own('review')) {
+    client.review = async (input = {}, options = {}) => {
+      const {
+        text,
+        language,
+        visibility,
+        webhookUrl,
+        maxChecks,
+        suggestEdits,
+        maxVerifications,
+        maxCitations,
+        supplied_sources,
+        suppliedSources,
+        idempotencyKey,
+      } = input;
+      const body = { text, visibility: visibility || 'private' };
+      if (language) body.language = language;
+      if (webhookUrl) body.webhook_url = webhookUrl;
+      if (maxChecks !== undefined && maxChecks !== null) body.max_checks = maxChecks;
+      if (suggestEdits) body.suggest_edits = true;
+      const escalate = {};
+      if (maxVerifications !== undefined && maxVerifications !== null) {
+        escalate.max_verifications = maxVerifications;
+      }
+      if (maxCitations) escalate.max_citations = maxCitations;
+      if (Object.keys(escalate).length > 0) body.escalate = escalate;
+      const sources = suppliedSources || supplied_sources;
+      if (Array.isArray(sources) && sources.length) body.supplied_sources = sources;
+      const headers = {};
+      const idemKey = idempotencyKey || options.idempotencyKey;
+      if (idemKey) headers['Idempotency-Key'] = idemKey;
+      try {
+        return await client.request({ method: 'POST', path: '/review', json: body, headers });
+      } catch (err) {
+        // A replay that lands while the first submit is still being created
+        // names the review it is: that is the receipt (as the SDK's own
+        // `review()` treats it).
+        if (
+          err &&
+          err.statusCode === 409 &&
+          err.body &&
+          err.body.code === 'idempotency_conflict' &&
+          typeof err.body.review_id === 'string' &&
+          err.body.review_id
+        ) {
+          return { review_id: err.body.review_id, status: err.body.status || 'queued' };
+        }
+        throw err;
+      }
+    };
   }
 
   if (!own('check')) {

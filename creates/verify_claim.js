@@ -38,7 +38,7 @@ const SAMPLE = {
   status: 'completed',
   passed: true,
   verification_id: 'ab12cd34',
-  url: 'https://lenz.io/c/the-eiffel-tower-is-330-metres-tall-ab12cd34',
+  url: 'https://lenz.io/workbench/ab12cd34',
   claim: 'SAMPLE, not a result for your claim: The Eiffel Tower is 330 metres tall.',
   verdict: 'True',
   confidence: 'high',
@@ -58,7 +58,7 @@ const SAMPLE = {
       snippet: 'The tower stands 330 metres tall including its antennas.',
       // Publication date of the source article, not of the check. '' when the
       // research step could not determine one — the API normalises its
-      // 'unknown' sentinel to '' (lenz/api/verification_payload.py:119), so
+      // 'unknown' sentinel to '', so
       // this is never null and never the literal "unknown".
       date: '2026-01-15',
       origin: 'web',
@@ -150,7 +150,7 @@ const NO_INPUT_NEEDED = {
 };
 
 // Lenz can stop a verification to ask for input rather than run the pipeline.
-// Today the only reason it does is `multi_claim` (lenz/api/public_authed.py,
+// Today the only reason it does is `multi_claim` (/verify/status,
 // /verify/status: claims: [{ claim }]). The API retired
 // `clarification_required` (candidates: [string]) on 2026-09-12 and
 // `duplicate_found` (similar_claims: [{ verification_id, claim, verdict,
@@ -379,7 +379,7 @@ const asCancelled = (failure) => ({
 });
 
 // Both the callback and getStatus() build `result` with the same server
-// function (build_verification_detail in lenz/api/verification_payload.py), so
+// function on the server, so
 // one shaper serves both paths.
 const shapeCompleted = (taskId, result) => ({
       task_id: taskId,
@@ -401,7 +401,7 @@ const shapeCompleted = (taskId, result) => ({
       // /review all send `suggested_rewrite`, and this key can never be renamed.
       suggested_rewrite: result.suggested_rewrite || '',
       // All five keys, not just title and url. The API always sends all five
-      // (lenz/api/verification_payload.py:124-133) and uses '' rather than
+      // on the server and uses '' rather than
       // null for a missing one, so the `|| ''` here is belt-and-braces for an
       // older server. snippet is the quotable half of a citation — dropping it
       // meant a Zap could link a source but never quote it.
@@ -439,7 +439,7 @@ const shapeCompleted = (taskId, result) => ({
 // not parse prose.
 //
 // `error` is always present on a failed status: every failed branch on the
-// server goes through one builder (`_failed` in lenz/api/public_authed.py,
+// server goes through one failure builder,
 // "so the body cannot vary with poll timing"), and that builder has no
 // `failure_detail`. The SDK's TaskStatus type still lists `failure_detail`
 // as a back-compat key; the server it describes never sends it.
@@ -523,7 +523,7 @@ module.exports = {
     // sit here; both moved to help text, which is where Zapier asks for extra
     // detail and the only place Markdown is documented to render.
     description:
-      'Runs the full verification pipeline on one claim — research, debate, and panel review — and returns a sourced verdict with score and citations. Takes about 90 seconds.',
+      'Runs the four-stage verification pipeline on one claim — framing, research, panel review, and conclusion — and returns a sourced verdict with score and citations. Takes about 90 seconds.',
     hidden: true,
   },
   operation: {
@@ -546,11 +546,11 @@ module.exports = {
       languageField(LANGUAGE_HELP_TEXT_AUTO),
       {
         // Half price, and that is the reason to offer it at all:
-        // VERIFY_DEPTH_COSTS in lenz/billing.py is {standard: 10, low: 5}.
+        // Both `standard` and `low` cost 1 check per claim.
         //
         // What `low` actually cuts, from the server's own tables — do not
         // describe it as "same reasoning, less evidence", which is the phrase
-        // lenz/constants.py uses and then immediately qualifies:
+        // Depth sets the search reading budget:
         //   RESEARCH_DEPTH_PROFILES[low] = max_queries 3 (vs unbounded),
         //     extraction_ceiling 12 (vs 48), grounded_discovery False.
         //   DEBATE_DEPTH_PROFILES[low]   = rebuttals False — the debate stops
@@ -580,11 +580,11 @@ module.exports = {
         // value" — it is a legacy key the editor no longer reads, but omitting
         // it fails `zapier validate` and blocks the push. Not a copy-paste slip.
         choices: [
-          { value: 'standard', sample: 'standard', label: 'Standard — full research (10 credits)' },
-          { value: 'low', sample: 'low', label: 'Low — fewer sources, half the credits (5)' },
+          { value: 'standard', sample: 'standard', label: 'Standard — full research (1 check)' },
+          { value: 'low', sample: 'low', label: 'Low — lighter search pass (1 check)' },
         ],
         helpText:
-          'How much work the check does. Leave blank for Standard. **Low costs 5 credits instead of 10**: it runs at most 3 searches against a 12-page reading limit instead of searching until it has enough, and its debate stops after the opening arguments from both sides rather than letting them answer each other. Same models at every step, and the panel and conclusion are identical. You are charged for the depth you request: a Low request that Lenz can answer from an existing Standard verdict still costs 5, and the Depth output then reads "standard" because it describes the evidence behind the verdict, not the request.',
+          'How much research the check does. Leave blank for Standard. Standard searches until it has enough external sources (up to 48 pages); Low runs at most 3 searches against a 12-page reading limit. Both run the same four-stage pipeline (framing, research, panel review, conclusion) and cost 1 check per claim. The Depth output echoes the depth the verdict was produced with: a Low request answered from an existing Standard verdict reads "standard".',
       },
       {
         key: 'visibility',

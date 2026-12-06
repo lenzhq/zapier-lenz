@@ -7743,13 +7743,13 @@
     "account__me_usage_oauth": {
       "__error": {
         "name": "AppError",
-        "message": "{\"message\":\"Verify a Claim needs this Lenz connection to have a webhook signing secret, and it doesn't. Reconnect your Lenz account (Connect a new account) and try this step again. (Assess and Extract Claims work without it.)\",\"code\":\"WebhookSecretMissing\",\"status\":422}"
+        "message": "{\"message\":\"Verify a Claim needs this Lenz connection to have a webhook signing secret, and it doesn't. Reconnect your Lenz account (Connect a new account) and try this step again. (Extract Claims works without it.)\",\"code\":\"WebhookSecretMissing\",\"status\":422}"
       }
     },
     "citecheck__402_no_credits": {
       "__error": {
         "name": "HaltedError",
-        "message": "No remaining credits for citation checks. This call costs 1 credit and you have 100 left. Retrying won't help — top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
+        "message": "No remaining credits for citation checks. This call costs 1 check and you have 100 left. Retrying won't help — top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
       }
     },
     "citecheck__422_webhook_secret_missing": {
@@ -7799,13 +7799,13 @@
     "errors__payment_required_assess": {
       "__error": {
         "name": "HaltedError",
-        "message": "No remaining /assess units. This call costs 1 credit and you have 0 left. Retrying won't help — top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
+        "message": "No remaining /assess units. This call costs 1 check and you have 0 left. Retrying won't help — top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
       }
     },
     "errors__payment_required_verify": {
       "__error": {
         "name": "HaltedError",
-        "message": "No remaining claim checks. This call costs 10 credits and you have 0 left. Retrying won't help — top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
+        "message": "No remaining claim checks. This call costs 10 checks and you have 0 left. Retrying won't help — top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
       }
     },
     "errors__rate_limited_extract": {
@@ -7823,13 +7823,13 @@
     "review__402_no_credits": {
       "__error": {
         "name": "HaltedError",
-        "message": "No remaining credits to assess the draft. This call costs 1 credit and you have 100 left. Retrying won't help — top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
+        "message": "No remaining credits to assess the draft. This call costs 1 check and you have 100 left. Retrying won't help — top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
       }
     },
     "review__402_no_credits_exhausted": {
       "__error": {
         "name": "HaltedError",
-        "message": "No remaining credits to assess the draft. This call costs 1 credit and you have 0 left. Retrying won't help — top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
+        "message": "No remaining credits to assess the draft. This call costs 1 check and you have 0 left. Retrying won't help — top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
       }
     },
     "review__422_webhook_secret_missing": {

@@ -10,7 +10,7 @@ const { mapLenzError } = require('../lib/errors');
 
 const APP_VERSION = require('../package.json').version;
 
-// Mirrors lenz/api/client_detection.py:parse_client — Lenz attributes a client
+// Lenz attributes a client
 // from the leading User-Agent token, splitting name/version on the first "/".
 // Keeping a copy here means a UA change that would silently re-file Zap
 // traffic as node_sdk fails in this repo, not weeks later in a Discord ping.
@@ -242,8 +242,7 @@ describe('retry budget fits inside Zapier’s run budget', () => {
 // feeds `mapLenzError` hand-built errors, so nothing there proves a REAL
 // response becomes the right Zapier outcome. These run the real SDK against a
 // stubbed fetch whose bodies are the ones the server builds in the 2026-10-11
-// shape the app asks for (lenz/api/quota_errors.py `quota_exceeded`,
-// lenz/api/service_errors.py `service_unavailable`). The outcomes pinned here
+// shape the app asks for (`quota_exceeded`, `service_unavailable`). The outcomes pinned here
 // decide a user's Zap: a 402 must HALT (no error-rate count, so a spent
 // balance never auto-disables the Zap) and a typed 503 must THROTTLE with the
 // server's wait. If a future SDK renamed a field, the hand-built tests would
@@ -312,7 +311,7 @@ describe('real wire errors reach the right Zapier outcome', () => {
     const out = await outcomeOf((c) => c.usage());
 
     expect(out).toBeInstanceOf(zStub.errors.HaltedError);
-    expect(out.message).toContain('This call costs 10 credits and you have 4 left.');
+    expect(out.message).toContain('This call costs 10 checks and you have 4 left.');
     expect(out.message).toContain('https://lenz.io/plans?wall=w1');
     expect(out.message).toContain('wait for the reset at 2026-11-01T00:00:00Z');
   });
@@ -324,7 +323,7 @@ describe('real wire errors reach the right Zapier outcome', () => {
     const out = await outcomeOf((c) => c.usage());
 
     expect(out).toBeInstanceOf(zStub.errors.HaltedError);
-    expect(out.message).toContain('This call costs 10 credits.');
+    expect(out.message).toContain('This call costs 10 checks.');
     expect(out.message).not.toMatch(/left\./);
     expect(out.message).toContain('wait for the monthly reset');
   });
@@ -339,7 +338,7 @@ describe('real wire errors reach the right Zapier outcome', () => {
     });
 
     expect(out).toBeInstanceOf(zStub.errors.HaltedError);
-    expect(out.message).toContain('This call costs 3 credits and you have 2 left.');
+    expect(out.message).toContain('This call costs 3 checks and you have 2 left.');
   });
 
   it('402 on a call that costs nothing: halts without sizing a top-up', async () => {

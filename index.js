@@ -34,12 +34,12 @@ module.exports = {
   searches: {},
 
   creates: {
+    [reviewDraft.key]: reviewDraft,
+    [extractClaims.key]: extractClaims,
+    [checkStatements.key]: checkStatements,
     [verifyClaim.key]: verifyClaim,
     [assess.key]: assess,
-    [extractClaims.key]: extractClaims,
-    [reviewDraft.key]: reviewDraft,
     [checkCitations.key]: checkCitations,
-    [checkStatements.key]: checkStatements,
   },
 
   resources: {},

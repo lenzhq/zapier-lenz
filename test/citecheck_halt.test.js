@@ -11,7 +11,7 @@
 //
 // The fixtures are the two shapes of the API's own bodies (test/fixtures/
 // short_balance, built from the recorded failed-check bodies and the server's
-// wording in lenz/review/citations.py and lenz/api/failure_block.py).
+// error wording).
 
 const fs = require('fs');
 const path = require('path');

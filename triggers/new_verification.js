@@ -19,7 +19,7 @@ const asOutputItem = (item) => {
 };
 
 // The API defaults to 20 per page and caps at 100
-// (`page_size = min(max(page_size, 1), 100)` in lenz/api/public_authed.py).
+// (`page_size` is capped at 100 by GET /verifications).
 // Zapier polls this trigger every 1-15 minutes and only ever reads page 1, so
 // at the default any interval producing more than 20 completions silently
 // LOSES the oldest ones — they scroll off page 1 before the next poll and the
@@ -103,7 +103,7 @@ module.exports = {
       suggested_rewrite: '',
       created_at: '2026-07-14T12:00:00Z',
       modified_at: null,
-      url: 'https://lenz.io/c/the-eiffel-tower-is-330-metres-tall-ab12cd34',
+      url: 'https://lenz.io/workbench/ab12cd34',
       language: 'en',
     },
     outputFields: [

@@ -236,7 +236,7 @@ const mintWebhookSecret = async (z, accessToken) => {
   if (response.status !== 200 || typeof secret !== 'string' || !secret) {
     throw new z.errors.Error(
       `Lenz did not return a webhook signing secret (HTTP ${response.status}). ` +
-        'Verify a Claim needs it to receive its result. Try connecting again.',
+        'Check Statements and Review a Draft need it to receive their results. Try connecting again.',
       'WebhookSecretMintFailed',
       response.status || 502,
     );

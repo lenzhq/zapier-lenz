@@ -15,6 +15,7 @@ const {
   suppliedSourcesField,
   mapSuppliedSources,
   FINDING_CHILDREN,
+  EMPTY_COVERAGE,
   shapeFinding,
 } = require('../lib/shapes');
 const { NO_FAILURE, isTerminal, outputStatus, jobFailure } = require('../lib/jobs');
@@ -23,7 +24,6 @@ const ACTION_LABEL = 'Check Statements';
 
 const EMPTY_RESULT = {
   verifier: 'fact',
-  depth: '',
   outcome: '',
   clean: false,
   finding_count: 0,
@@ -39,7 +39,6 @@ const EMPTY_RESULT = {
 const SAMPLE = {
   check_id: '89a1bc23',
   verifier: 'fact',
-  depth: '',
   status: 'completed',
   outcome: 'issues_found',
   clean: false,
@@ -63,6 +62,8 @@ const SAMPLE = {
       searched_pages: [
         { title: 'Sample page title shown while testing in the Zap editor', url: 'https://example.org/sample-page' },
       ],
+      suggested_edits: [],
+      ...EMPTY_COVERAGE,
       cited_reference: '',
       cited_url: '',
       cited_doi: '',
@@ -88,7 +89,6 @@ const shapeCheck = (checkId, check) => {
   return {
     check_id: c.check_id || checkId,
     verifier: c.verifier || 'fact',
-    depth: c.depth || '',
     status,
     outcome: c.outcome || '',
     clean: c.outcome === 'clean',
@@ -267,7 +267,6 @@ const perform = async (z, bundle) => {
         ...NO_FAILURE,
         check_id: accepted.check_id,
         verifier: accepted.verifier || verifier,
-        depth: accepted.depth || '',
         status: accepted.status || 'queued',
       };
     })
@@ -307,10 +306,10 @@ module.exports = {
         type: 'string',
         required: false,
         choices: [
-          { value: 'fact', sample: 'fact', label: 'Fact — check factual accuracy' },
-          { value: 'citation', sample: 'citation', label: 'Citation — check whether cited sources support statements (1 credit each)' },
-          { value: 'math', sample: 'math', label: 'Math — check arithmetic, percentages, totals, and units (free)' },
-          { value: 'logic', sample: 'logic', label: 'Logic — check internal logical consistency (free)' },
+          { value: 'fact', sample: 'fact', label: 'Fact — check factual accuracy against independent sources (1 check per statement)' },
+          { value: 'citation', sample: 'citation', label: 'Citation — check whether cited sources support statements (1 check per checked citation)' },
+          { value: 'math', sample: 'math', label: 'Math — check arithmetic, percentages, totals, and units (0 checks when clean, 1 per issue found)' },
+          { value: 'logic', sample: 'logic', label: 'Logic — check internal logical consistency (0 checks when clean, 1 per issue found)' },
         ],
         helpText: 'Which verifier to run on the submitted statements. Leave blank for Fact.',
       },
@@ -421,7 +420,8 @@ module.exports = {
           { value: 'private', sample: 'private', label: 'Private — only you can see it' },
           { value: 'unlisted', sample: 'unlisted', label: 'Unlisted — anyone with the link' },
         ],
-        helpText: 'Who can open deep fact checks created by this check. Leave blank for Private.',
+        helpText:
+          'Who can open the full reports this check creates on lenz.io. Leave blank for Private. Unlisted makes them readable by anyone with the link, never listed publicly.',
       },
       suppliedSourcesField(),
     ],
@@ -431,7 +431,6 @@ module.exports = {
     outputFields: [
       { key: 'check_id', label: 'Check ID' },
       { key: 'verifier', label: 'Verifier' },
-      { key: 'depth', label: 'Depth' },
       { key: 'status', label: 'Status' },
       { key: 'outcome', label: 'Outcome' },
       { key: 'clean', label: 'Clean', type: 'boolean' },
@@ -443,7 +442,7 @@ module.exports = {
         list: true,
         children: FINDING_CHILDREN,
       },
-      { key: 'credits_charged', label: 'Credits Charged', type: 'integer' },
+      { key: 'credits_charged', label: 'Checks Charged', type: 'integer' },
       { key: 'language', label: 'Language' },
       { key: 'created_at', label: 'Created At', type: 'datetime' },
       { key: 'completed_at', label: 'Completed At', type: 'datetime' },
