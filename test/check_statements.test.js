@@ -678,5 +678,94 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         },
       ]);
     });
+
+    it('shapeFinding forwards fact.coverage warranty fields and suggestion.edits, and omits retired depth from Check Statements output', async () => {
+      mockClient({
+        getCheck: jest.fn().mockResolvedValue({
+          check_id: CHECK_ID,
+          verifier: 'fact',
+          status: 'completed',
+          outcome: 'issues_found',
+          language: 'en',
+          credits: { charged: 1 },
+          findings: [
+            {
+              index: 0,
+              verifier: 'fact',
+              statement: 'The EU AI Act entered into force in March 2024.',
+              status: 'completed',
+              verdict: 'Inaccurate',
+              confidence: 'high',
+              is_issue: true,
+              rationale: 'Entered into force on 1 August 2024.',
+              suggestion: {
+                rewrite: 'The EU AI Act entered into force on 1 August 2024.',
+                edits: [{ start: 33, end: 43, text: 'March 2024', replacement: 'on 1 August 2024' }],
+              },
+              fact: {
+                url: 'https://lenz.io/workbench/c9b769e1',
+                sources: [{ title: 'EUR-Lex', url: 'https://eur-lex.europa.eu/eli/reg/2024/1689/oj' }],
+                coverage: {
+                  status: 'covered',
+                  reasons: [],
+                  certificate_id: 'cert_01',
+                  certificate_url: 'https://lenz.io/certificates/cert_01',
+                  as_of: '2026-12-06T08:00:00Z',
+                  currency: 'EUR',
+                  cap: 10000,
+                  aggregate: 500000,
+                  terms_version: '2026-10-11',
+                },
+              },
+            },
+            {
+              index: 1,
+              verifier: 'fact',
+              statement: 'Uncovered statement.',
+              status: 'completed',
+              verdict: 'Mixed',
+              confidence: 'medium',
+              is_issue: true,
+              rationale: 'Mixed evidence.',
+              fact: {
+                sources: [],
+                coverage: {
+                  status: 'uncovered',
+                  reasons: ['plan', 'verdict'],
+                },
+              },
+            },
+          ],
+        }),
+      });
+
+      const out = await appTester(checkOp.performResume, {
+        authData: AUTH,
+        outputData: { check_id: CHECK_ID, verifier: 'fact', status: 'queued' },
+      });
+
+      expect(out).not.toHaveProperty('depth');
+      expect(checkOp.outputFields.some((f) => f.key === 'depth')).toBe(false);
+      expect(checkOp.outputFields.find((f) => f.key === 'credits_charged')).toMatchObject({ label: 'Checks Charged' });
+      expect(out.findings[0]).toMatchObject({
+        url: 'https://lenz.io/workbench/c9b769e1',
+        suggested_edits: [{ start: 33, end: 43, text: 'March 2024', replacement: 'on 1 August 2024' }],
+        coverage_status: 'covered',
+        coverage_reasons: '',
+        coverage_certificate_id: 'cert_01',
+        coverage_certificate_url: 'https://lenz.io/certificates/cert_01',
+        coverage_as_of: '2026-12-06T08:00:00Z',
+        coverage_currency: 'EUR',
+        coverage_cap: 10000,
+        coverage_aggregate: 500000,
+      });
+      expect(out.findings[1]).toMatchObject({
+        suggested_edits: [],
+        coverage_status: 'uncovered',
+        coverage_reasons: 'plan, verdict',
+        coverage_certificate_id: '',
+        coverage_cap: 0,
+      });
+    });
   });
 });

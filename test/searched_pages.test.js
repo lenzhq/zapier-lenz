@@ -136,7 +136,7 @@ describe('creates.assess searched_pages', () => {
     const field = claims.children.find((f) => f.key === 'searched_pages');
     expect(field).toEqual({
       key: 'searched_pages',
-      label: 'Pages the Reviewers Looked At',
+      label: 'Sources',
       list: true,
       children: [
         { key: 'title', label: 'Title' },
@@ -229,7 +229,7 @@ describe('creates.review_draft searched_pages', () => {
   it('declares the field on Issues and samples it', () => {
     const issues = review.outputFields.find((f) => f.key === 'issues');
     const field = issues.children.find((f) => f.key === 'searched_pages');
-    expect(field).toMatchObject({ label: 'Pages the Reviewers Looked At', list: true });
+    expect(field).toMatchObject({ label: 'Sources', list: true });
     expect(field.children.map((c) => c.key)).toEqual(['title', 'url']);
     expect(Object.keys(review.sample.issues[0].searched_pages[0]).sort()).toEqual(['title', 'url']);
   });

@@ -157,7 +157,7 @@ const haltIfShortBalance = (z, citecheckId, check) => {
   if (failure.code !== SHORT_BALANCE) return;
   const said = failure.hint || failure.detail || 'The Lenz balance ran out after this citation check was accepted.';
   throw new z.errors.HaltedError(
-    `${said} Add credits or upgrade at ${PLANS_URL}. This step will not retry on its own: the Zap checks again on its next trigger. ` +
+    `${said} Add checks or upgrade at ${PLANS_URL}. This step will not retry on its own: the Zap checks again on its next trigger. ` +
       `(Citation Check ${check.citecheck_id || citecheckId})`,
   );
 };
@@ -248,8 +248,7 @@ const citecheckInput = (bundle) => {
 // Replay-stable (lib/replay-key.js): every checked citation costs a credit,
 // so a replayed submit must return the first check. The callback URL is in
 // the key for the reason given in creates/review_draft.js: the server binds
-// the key to a body that includes `webhook_url` (check_idempotency_body in
-// lenz/api/citecheck.py).
+// the key to a body that includes `webhook_url`.
 const citecheckKey = (z, bundle, input, callbackUrl) =>
   replayKey(
     z,
@@ -341,7 +340,7 @@ module.exports = {
         required: false,
         placeholder: '20',
         helpText:
-          'Leave blank, or enter 0 or a negative number, to check up to 20 citations, the most one check takes; a larger number counts as 20. Enter a smaller number to check only the first ones in the draft. A link used twice counts twice. If the draft has more citations than this number, Citation Limit Reached is true and the rest are not checked. Each checked citation costs 1 credit; one Lenz could not read is not charged.',
+          'Leave blank, or enter 0 or a negative number, to check up to 20 citations, the most one check takes; a larger number counts as 20. Enter a smaller number to check only the first ones in the draft. A link used twice counts twice. If the draft has more citations than this number, Citation Limit Reached is true and the rest are not checked. Each checked citation costs 1 check; one Lenz could not read is not charged.',
       },
       languageField(),
     ],
@@ -359,7 +358,7 @@ module.exports = {
       { key: 'citation_issues', label: 'Citation Issues', list: true, children: CITATION_ISSUE_CHILDREN },
       { key: 'citations', label: 'Citations', list: true, children: CITATION_CHILDREN },
       { key: 'citation_limit_reached', label: 'Citation Limit Reached', type: 'boolean' },
-      { key: 'credits_charged', label: 'Credits Charged', type: 'integer' },
+      { key: 'credits_charged', label: 'Checks Charged', type: 'integer' },
       { key: 'created_at', label: 'Created At', type: 'datetime' },
       { key: 'completed_at', label: 'Completed At', type: 'datetime' },
       { key: 'message', label: 'Message' },

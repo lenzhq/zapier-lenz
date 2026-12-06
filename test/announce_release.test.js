@@ -1,7 +1,7 @@
 /* globals describe, it, expect, beforeAll, afterAll */
 
 // scripts/announce-release.sh: posts the release note and non-engineering
-// summary to #key-system-events when a version is promoted. Nothing is ever
+// summary to the release webhook when a version is promoted. Nothing is ever
 // sent from a test: the dry run prints, and the real path runs against a fake
 // `curl` (and fake `claude`) that records what it was given.
 
@@ -102,7 +102,7 @@ describe('scripts/announce-release.sh', () => {
     clean();
     const out = run([VERSION], { KEY_SYSTEM_EVENTS_WEBHOOK_URL: WEBHOOK, ANNOUNCE_NO_LLM: '0' });
     expect(out.status).toBe(0);
-    expect(out.stdout).toContain(`Posted to #key-system-events: ${NOTE(VERSION)}`);
+    expect(out.stdout).toContain(`Posted release announcement: ${NOTE(VERSION)}`);
     expect(out.stdout + out.stderr).not.toContain(WEBHOOK);
     const args = fs.readFileSync(`${log}.args`, 'utf-8');
     expect(args).not.toContain('discord.com');

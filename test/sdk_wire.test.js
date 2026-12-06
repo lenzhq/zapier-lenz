@@ -175,4 +175,59 @@ describe('the file calls', () => {
     expect(form.get('file').name).toBe('report.pdf');
     expect(form.get('file').type).toBe('application/pdf');
   });
+
+  it('Review a Draft sends top-level max_checks and suggest_edits on JSON and multipart requests, and recovers on 409 idempotency_conflict', async () => {
+    await appTester(App.creates.review_draft.operation.perform, {
+      authData: AUTH,
+      inputData: { text: 'Revenue grew 12% in 2024.', max_checks: '40', suggest_edits: 'true' },
+    });
+    expect(sent.review).toMatchObject({
+      text: 'Revenue grew 12% in 2024.',
+      max_checks: 40,
+      suggest_edits: true,
+      visibility: 'private',
+    });
+    expect(sent.review).not.toHaveProperty('escalate');
+
+    // Saved Zap with legacy escalate knobs still sends escalate JSON.
+    await appTester(App.creates.review_draft.operation.perform, {
+      authData: AUTH,
+      inputData: { text: 'Revenue grew 12% in 2024.', maxVerifications: '2', maxCitations: '4' },
+    });
+    expect(sent.review.escalate).toEqual({ max_verifications: 2, max_citations: 4 });
+    expect(sent.review).not.toHaveProperty('max_checks');
+
+    // Multipart /review/file sends top-level max_checks and suggest_edits form fields.
+    let form;
+    globalThis.fetch = async (_url, init = {}) => {
+      form = init.body;
+      return new Response(JSON.stringify({ review_id: 'rev_mp', status: 'queued' }), {
+        status: 202,
+        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
+      });
+    };
+    const client = lenzClient({ authData: AUTH });
+    await client.reviewFile(
+      {
+        file: Buffer.from('%PDF-1.4 x'),
+        filename: 'report.pdf',
+        contentType: 'application/pdf',
+        maxChecks: 30,
+        suggestEdits: true,
+      },
+      { timeoutMs: 5000 },
+    );
+    expect(form.get('max_checks')).toBe('30');
+    expect(form.get('suggest_edits')).toBe('true');
+    expect(form.get('escalate')).toBeNull();
+
+    // 409 idempotency_conflict naming review_id resolves to the receipt.
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ code: 'idempotency_conflict', review_id: 'rev_existing', status: 'verifying' }), {
+        status: 409,
+        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
+      });
+    const receipt = await client.review({ text: 'Replay.', idempotencyKey: 'idem_1' });
+    expect(receipt).toEqual({ review_id: 'rev_existing', status: 'verifying' });
+  });
 });

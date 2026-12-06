@@ -282,7 +282,7 @@ describe('creates.verify_claim', () => {
   });
 
   // Depth and Visibility (#18). Depth is the one that saves money:
-  // VERIFY_DEPTH_COSTS in lenz/billing.py is {standard: 10, low: 5}.
+  // Verify a Claim depth options (`standard` and `low`).
   describe('depth and visibility', () => {
     const SUBMIT = {
       authData: { access_token: 'lenz_good' },
@@ -377,36 +377,29 @@ describe('creates.verify_claim', () => {
     });
 
     // The help text promises half price. If that number is ever edited to
-    // match the SDK's stale "same quota cost" docstring, this fails.
-    it('tells the user Low is cheaper, which is the only reason to offer it', () => {
+    it('explains the two search profiles, the 1-check cost, and the depth echo', () => {
       const depthField = App.creates.verify_claim.operation.inputFields.find(
         (f) => f.key === 'depth',
       );
       expect(depthField.choices.map((c) => c.value)).toEqual(['standard', 'low']);
-      expect(depthField.helpText).toMatch(/5 credits instead of 10/i);
-      // And the charge/echo split, without which it reads as a billing bug.
-      expect(depthField.helpText).toMatch(/charged for the depth you request/i);
+      expect(depthField.helpText).toMatch(/1 check/i);
+      expect(depthField.helpText).toMatch(/echoes the depth the verdict was produced with/i);
     });
 
-    // Low is NOT "same reasoning, less evidence". That is the phrase
-    // lenz/constants.py uses and then qualifies in the next breath:
-    // DEBATE_DEPTH_PROFILES[low] is {rebuttals: False}, so the debate stops
-    // after the openings — a reasoning step, not an evidence one. The first
-    // draft of this help text promised identical reasoning and was wrong.
-    it('says the debate is shorter at Low, instead of promising equal reasoning', () => {
+    it('describes the four-stage pipeline without the retired debate stage', () => {
       const helpText = App.creates.verify_claim.operation.inputFields.find(
         (f) => f.key === 'depth',
       ).helpText;
-      expect(helpText).toMatch(/debate/i);
-      expect(helpText).toMatch(/opening/i);
-      expect(helpText).not.toMatch(/same reasoning|identical reasoning/i);
+      expect(helpText).toMatch(/framing, research, panel review, conclusion/i);
+      expect(helpText).not.toMatch(/debate/i);
+      expect(helpText).toMatch(/12-page reading limit/i);
     });
   });
 
   // Lenz stops for input for THREE reasons, each carrying data the user needs
   // to act. Until 1.4.0 every one of them got the same "rephrase and re-run"
   // message and the data was dropped. Shapes here mirror the server
-  // (lenz/api/public_authed.py, /verify/status) exactly.
+  // (/verify/status) exactly.
   describe('needs_input, keyed on reason', () => {
     const RESUME = { authData: { access_token: 'lenz_good' }, outputData: { task_id: 'task_123' } };
     const NEEDS_INPUT_KEYS = [
@@ -1473,7 +1466,7 @@ describe('creates.extract_claims', () => {
       try {
         const bundle = {
           authData: { access_token: 'lenz_good' },
-          inputData: { file: 'https://example.com/interview.wav', depth: 'low' },
+          inputData: { file: 'https://example.com/interview.wav', max_checks: '50', suggest_edits: 'true' },
         };
         const result = await appTester(App.creates.review_draft.operation.perform, bundle);
 
@@ -1482,7 +1475,8 @@ describe('creates.extract_claims', () => {
           expect.objectContaining({
             filename: 'interview.wav',
             contentType: 'audio/wav',
-            depth: 'low',
+            maxChecks: 50,
+            suggestEdits: true,
             idempotencyKey: expect.any(String),
           }),
           expect.objectContaining({
@@ -1714,7 +1708,7 @@ describe('creates.extract_claims', () => {
 
   // `identified_claims` is the COMPLETE ordered list when more than one claim
   // was found and `[]` when only one was: `texts if len(texts) > 1 else []`
-  // in lenz/extraction.py. A one-element list is unreachable, so a sample
+  // on POST /api/v1/extract. A one-element list is unreachable, so a sample
   // carrying one teaches a shape no live run produces.
   it('never samples an unreachable one-element identified_claims', () => {
     const { identified_claims: list } = App.creates.extract_claims.operation.sample;
@@ -1740,7 +1734,7 @@ describe('creates.extract_claims', () => {
 describe('language is a closed set on every action', () => {
   const ACTIONS = ['verify_claim', 'assess', 'extract_claims'];
 
-  // Copied from SUPPORTED_LANGUAGES in lenz/languages.py, which that module
+  // Matches SUPPORTED_LANGUAGES on the Lenz API, which
   // names as its source of truth — `en` first, then roughly descending
   // expected API demand. Spelled out here rather than imported from
   // lib/languages.js, because a test that reads the same constant it is
@@ -1815,7 +1809,7 @@ describe('language is a closed set on every action', () => {
 
   // The point of the field is the OUTPUT language; reading it as a
   // description of the input is the obvious misreading, and picking it that
-  // way silently changes the answer's language. lenz/languages.py principle 1:
+  // way silently changes the answer's language:
   // "We never detect, validate, or warn about the input language."
   it.each(ACTIONS)('%s says the field sets the response, not the input', (action) => {
     expect(languageFieldOf(action).helpText).toMatch(/does not describe your/i);
@@ -1946,7 +1940,7 @@ describe('every performResume branch emits every key the sample promises', () =>
 
 // #22 — fields the API always sends that this action used to drop on the
 // floor. Every one of these is unconditionally present in
-// build_verification_detail (lenz/api/verification_payload.py:163-207), so
+// the verification detail endpoint, so
 // there is no branch where asking for them is speculative.
 describe('the completed verdict carries what the API actually sends', () => {
   const COMPLETED = {

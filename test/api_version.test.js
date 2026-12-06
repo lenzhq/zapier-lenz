@@ -260,7 +260,7 @@ describe('values the API carries differently from the output', () => {
       (e) => e,
     );
     expect(err.name).toBe('HaltedError');
-    expect(err.message).toContain('This call costs 9 credits and you have 7 left.');
+    expect(err.message).toContain('This call costs 9 checks and you have 7 left.');
   });
 
   it('a verify refusal does not read `remaining` (checks, not credits) as the balance', async () => {
@@ -274,7 +274,7 @@ describe('values the API carries differently from the output', () => {
       () => null,
       (e) => e,
     );
-    expect(err.message).toContain('This call costs 10 credits.');
+    expect(err.message).toContain('This call costs 10 checks.');
     expect(err.message).not.toContain('left');
   });
 

@@ -65,7 +65,7 @@ const throttleDelay = (err) => JSON.parse(err.message).delay;
 const review = App.creates.review_draft.operation;
 const REVIEW_ID = 'rev12345';
 
-// Trimmed from a recorded review (lenz/tests/fixtures/review_completed_located.json).
+// Trimmed from a recorded review fixture.
 const REVIEW = {
   review_id: REVIEW_ID,
   view: 'full',
@@ -135,11 +135,11 @@ const resumeReview = (rawRequest) => ({
 });
 
 describe('creates.review_draft perform', () => {
-  it('submits with the callback URL and parks the review id', async () => {
+  it('submits with the callback URL, max_checks, and suggest_edits, and parks the review id', async () => {
     const client = mockClient();
     const out = await appTester(review.perform, {
       authData: AUTH,
-      inputData: { text: 'Draft.', maxVerifications: '3', depth: 'low', maxCitations: '5', language: 'de' },
+      inputData: { text: 'Draft.', max_checks: '50', suggest_edits: 'true', language: 'de' },
     });
 
     expect(out).toMatchObject({ review_id: REVIEW_ID, status: 'queued', issue_count: 0, issues: [], error: '' });
@@ -147,23 +147,30 @@ describe('creates.review_draft perform', () => {
       expect.objectContaining({
         text: 'Draft.',
         webhookUrl: CALLBACK,
-        maxVerifications: 3,
-        maxCitations: 5,
-        depth: 'low',
+        maxChecks: 50,
+        suggestEdits: true,
         language: 'de',
         idempotencyKey: expect.stringMatching(/^[0-9a-f]{64}$/),
       }),
     );
   });
 
-  it('leaves blank options to the server, and 0 citations means none', async () => {
+  it('defaults blank max_checks to 30 and clamps values over 100, while preserving legacy saved-Zap escalate inputs', async () => {
     const client = mockClient();
-    await appTester(review.perform, { authData: AUTH, inputData: { text: 'Draft.', maxVerifications: '', maxCitations: '0' } });
+    await appTester(review.perform, { authData: AUTH, inputData: { text: 'Draft.', max_checks: '' } });
+    await appTester(review.perform, { authData: AUTH, inputData: { text: 'Draft.', max_checks: '250' } });
+    await appTester(review.perform, { authData: AUTH, inputData: { text: 'Draft.', max_checks: '0' } });
+    await appTester(review.perform, {
+      authData: AUTH,
+      inputData: { text: 'Draft.', maxVerifications: '3', maxCitations: '5' },
+    });
 
-    const sent = client.review.mock.calls[0][0];
-    expect(sent.maxVerifications).toBeUndefined();
-    expect(sent.maxCitations).toBeUndefined();
-    expect(sent.depth).toBeUndefined();
+    expect(client.review.mock.calls[0][0].maxChecks).toBe(30);
+    expect(client.review.mock.calls[0][0].maxVerifications).toBeUndefined();
+    expect(client.review.mock.calls[1][0].maxChecks).toBe(100);
+    expect(client.review.mock.calls[2][0].maxChecks).toBe(0);
+    expect(client.review.mock.calls[3][0]).toMatchObject({ maxVerifications: 3, maxCitations: 5 });
+    expect(client.review.mock.calls[3][0].maxChecks).toBeUndefined();
   });
 
   it('sends the same key for a replay of the same draft, a different one for another draft', async () => {
@@ -865,8 +872,8 @@ describe('Review a Draft: file upload support', () => {
         authData: AUTH,
         inputData: {
           file: 'https://example.com/statement.pdf',
-          depth: 'low',
-          maxVerifications: '3',
+          max_checks: '45',
+          suggest_edits: 'true',
           visibility: 'private',
         },
       };
@@ -877,8 +884,8 @@ describe('Review a Draft: file upload support', () => {
         expect.objectContaining({
           filename: 'statement.pdf',
           contentType: 'application/pdf',
-          depth: 'low',
-          maxVerifications: 3,
+          maxChecks: 45,
+          suggestEdits: true,
           visibility: 'private',
           idempotencyKey: expect.any(String),
         }),

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Posts a release note with a readable summary of changes to Discord
-# #key-system-events when a version of the app is promoted on Zapier:
+# the release-events webhook when a version of the app is promoted on Zapier:
 #
 #   🟢 `zapier-lenz 2.3.1` promoted on Zapier — https://zapier.com/apps/lenz/integrations
 #
 # Run it by hand after `zapier promote` (a promote is a CLI action on a
 # developer's machine, so no workflow can see it). The webhook is the
-# #key-system-events webhook URL (Discord channel settings, Integrations); the
+# Discord release webhook URL (Discord channel settings, Integrations); the
 # SDK repos hold it as a repo secret, which cannot be read back, so get it from
 # Discord. Enter it without leaving it in shell history:
 #
@@ -239,8 +239,8 @@ process.stdout.write(JSON.stringify(body));
 
 if printf 'url = "%s"\n' "${WEBHOOK}" | curl -q -K - --globoff --max-time 15 -fsS \
     -H "Content-Type: application/json" -X POST -d "${PAYLOAD}" >/dev/null 2>&1; then
-    echo "Posted to #key-system-events: ${MESSAGE}"
+    echo "Posted release announcement: ${MESSAGE}"
 else
-    echo "The post to #key-system-events failed (curl exit $?); nothing was announced." >&2
+    echo "The release announcement post failed (curl exit $?); nothing was announced." >&2
     exit 1
 fi

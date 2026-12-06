@@ -17,14 +17,25 @@ const {
   suppliedSourcesField,
   mapSuppliedSources,
   FINDING_CHILDREN,
+  EMPTY_COVERAGE,
   shapeFinding,
 } = require('../lib/shapes');
 const { shapeCitationIssue, CITATION_ISSUE_CHILDREN } = require('../lib/citations');
-const { NO_FAILURE, isTerminal, outputStatus, jobFailure, optionalInteger, citationLimit } = require('../lib/jobs');
+const {
+  NO_FAILURE,
+  isTerminal,
+  outputStatus,
+  jobFailure,
+  optionalInteger,
+  citationLimit,
+  checksLimit,
+  DEFAULT_MAX_CHECKS,
+} = require('../lib/jobs');
 
-// Review a Draft: POST /review reads a whole draft, quick-checks every claim
-// in it, deep-checks the ones that look wrong or uncertain, and (when asked)
-// checks its citations. It takes two to four minutes, far past Zapier's ~30 s
+// Review a Draft: POST /review (or /review/file) runs all five verifiers across
+// a draft (`fact`, `citation`, `math`, `visual` on PDF/DOCX uploads, `logic`)
+// up to `max_checks` (default 30) and returns `findings[]`, `unchecked[]`, and
+// optional span edits. It takes two to four minutes, far past Zapier's ~30 s
 // step limit, so it is a callback action: perform submits with a Zapier
 // callback URL as `webhook_url`, and performResume reads the signed
 // `review.completed` / `review.failed` body Lenz posts there, which carries
@@ -88,10 +99,12 @@ const SAMPLE = {
         'Sample rationale shown while testing in the Zap editor. The regulation was published on 12 July 2024 and entered into force on 1 August 2024.',
       suggested_rewrite: 'The EU AI Act entered into force on 1 August 2024.',
       verification_id: 'c9b769e1',
-      url: 'https://lenz.io/c/eu-ai-act-entry-into-force-march-2024-c9b769e1',
+      url: 'https://lenz.io/workbench/c9b769e1',
       searched_pages: [
         { title: 'Sample page title shown while testing in the Zap editor', url: 'https://example.org/sample-page' },
       ],
+      suggested_edits: [],
+      ...EMPTY_COVERAGE,
       cited_reference: '',
       cited_url: '',
       cited_doi: '',
@@ -113,7 +126,7 @@ const SAMPLE = {
       rationale:
         'Sample rationale shown while testing in the Zap editor. The regulation was published on 12 July 2024 and entered into force on 1 August 2024.',
       suggested_rewrite: 'The EU AI Act entered into force on 1 August 2024.',
-      url: 'https://lenz.io/c/eu-ai-act-entry-into-force-march-2024-c9b769e1',
+      url: 'https://lenz.io/workbench/c9b769e1',
       verification_id: 'c9b769e1',
       searched_pages: [
         { title: 'Sample page title shown while testing in the Zap editor', url: 'https://example.org/sample-page' },
@@ -129,7 +142,7 @@ const SAMPLE = {
   deep_checks: 2,
   unchecked_claims: 0,
   input_truncated: false,
-  credits_charged: 14,
+  credits_charged: 4,
   language: 'en',
   created_at: '2026-09-27T19:20:11Z',
   completed_at: '2026-09-27T19:23:02Z',
@@ -277,7 +290,7 @@ const shapeReview = (reviewId, review) => {
       typeof summary.unchecked_statements === 'number'
         ? summary.unchecked_statements
         : (r.failures || []).filter((f) => f.stage !== 'verification').length,
-    // Past 50,000 characters the draft is cut, not refused.
+    // Past 150,000 characters (50,000 for URLs) the draft is cut, not refused.
     input_truncated: summary.input_truncated === true,
     credits_charged: (r.credits && r.credits.charged) ?? 0,
     language: r.language || '',
@@ -299,7 +312,7 @@ const shapeReview = (reviewId, review) => {
 // Only `review.completed` / `review.failed` finish the step. A review's own
 // deep checks are told to post to the review's `webhook_url` too, and while
 // their `verification.*` events are suppressed, a warranty-covered one still
-// sends `certificate.timestamped` there (lenz/webhooks/lifecycle.py). Zapier
+// sends `certificate.timestamped` there. Zapier
 // resumes on the FIRST post to the callback URL and only once, so that event
 // must not be read as the review's result: it falls back to reading the
 // review by id.
@@ -325,14 +338,33 @@ const fromSignedReview = (bundle) => {
 const reviewInput = (bundle) => {
   const input = bundle.inputData || {};
   const supplied = mapSuppliedSources(input.supplied_sources);
+  const maxChecks = checksLimit(input.max_checks ?? input.maxChecks);
+  const suggestEdits =
+    input.suggest_edits === true ||
+    input.suggest_edits === 'true' ||
+    input.suggestEdits === true ||
+    input.suggestEdits === 'true';
+  const legacyMaxVerifications = optionalInteger(input.maxVerifications);
+  const legacyMaxCitations = citationLimit(input.maxCitations);
+  const hasLegacyEscalate =
+    maxChecks === undefined && (legacyMaxVerifications !== undefined || legacyMaxCitations !== undefined);
   const res = {
     text: input.text,
     language: input.language || undefined,
-    depth: input.depth || undefined,
-    // 0 is a real setting here (quick checks only), unlike blank.
-    maxVerifications: optionalInteger(input.maxVerifications),
-    // 0 and blank both mean "do not check citations".
-    maxCitations: citationLimit(input.maxCitations),
+    // When Max Checks is left blank on a new Zap (no legacy escalate inputs
+    // set), send the canonical default (`30`) explicitly so POST /review and
+    // /review/file enable unified budget checking across all verifiers
+    // including citations. Saved Zaps that still carry `maxVerifications` or
+    // `maxCitations` preserve their legacy `escalate` behaviour.
+    ...(hasLegacyEscalate
+      ? {
+          maxVerifications: legacyMaxVerifications,
+          maxCitations: legacyMaxCitations,
+        }
+      : {
+          maxChecks: maxChecks !== undefined ? maxChecks : DEFAULT_MAX_CHECKS,
+        }),
+    ...(suggestEdits ? { suggestEdits: true } : {}),
     visibility: input.visibility || undefined,
   };
   if (supplied.length > 0) {
@@ -346,8 +378,7 @@ const reviewInput = (bundle) => {
 // the first review back, not start (and charge for) a second one.
 //
 // The callback URL is part of the key, and has to be: the server binds the
-// key to the whole body, `webhook_url` included (review_idempotency_body in
-// lenz/api/review.py). A new run of the same draft carries a new callback
+// key to the whole body, `webhook_url` included. A new run of the same draft carries a new callback
 // URL; under the same key it would be refused (422 idempotency_body_mismatch),
 // and even if it were not, the review it returned would have called back to
 // the FIRST run's URL, leaving this one waiting for a callback that never
@@ -359,7 +390,8 @@ const reviewKey = (z, bundle, input, callbackUrl) => {
     callbackUrl,
     input.file_sha256 || input.text,
     input.language,
-    input.depth,
+    input.maxChecks,
+    input.suggestEdits ? '1' : '',
     input.maxVerifications,
     input.maxCitations,
     input.visibility,
@@ -439,7 +471,8 @@ const perform = async (z, bundle) => {
           webhookUrl: callbackUrl,
           idempotencyKey,
           language: input.language,
-          depth: input.depth,
+          maxChecks: input.maxChecks,
+          suggestEdits: input.suggestEdits,
           maxVerifications: input.maxVerifications,
           maxCitations: input.maxCitations,
           visibility: input.visibility,
@@ -504,7 +537,7 @@ module.exports = {
   display: {
     label: 'Review a Draft',
     description:
-      'Checks every factual claim in a draft, researches the ones that look wrong or uncertain, and returns the problems with suggested fixes. Takes two to four minutes.',
+      'Reviews a draft or file across factual statements, citations, figures, and internal logic, and returns findings, unchecked items, and suggested fixes. Takes two to four minutes.',
   },
   operation: {
     inputFields: [
@@ -514,7 +547,7 @@ module.exports = {
         type: 'text',
         required: false,
         helpText:
-          'The text to review, such as an AI-written answer, an article or an email (up to 50,000 characters; longer text is cut and the Input Truncated output says so), or one public http(s) URL to a web page, Google Doc, PDF (.pdf), YouTube video, image (.png, .jpg, .jpeg, .webp), or audio recording (.mp3, .m4a, .wav, .ogg, .webm). Clicking Test shows an example review so you can map the output fields; a turned-on Zap reviews this draft. Provide either Text or File, not both.',
+          'The text to review, such as AI-generated content, a client deliverable, or a research report (up to 150,000 characters; up to 50,000 characters when fetching a URL; longer text is cut and the Input Truncated output says so), or one public http(s) URL to a web page, Google Doc, PDF (.pdf), YouTube video, image (.png, .jpg, .jpeg, .webp), or audio recording (.mp3, .m4a, .wav, .ogg, .webm). Clicking Test shows an example review so you can map the output fields; a turned-on Zap reviews this draft. Provide either Text or File, not both.',
       },
       {
         key: 'file',
@@ -522,7 +555,7 @@ module.exports = {
         type: 'file',
         required: false,
         helpText:
-          'A document, image, or audio file to review (.docx, .pdf up to 300 pages, .png, .jpg, .webp, .mp3, .m4a, .wav, .ogg, .webm up to 10 MB) passed from a previous step or as a public HTTPS link. Provide either Text or File, not both.',
+          'A document, image, or audio file to review (.docx, .pdf up to 300 pages, .png, .jpg, .webp, .mp3, .m4a, .wav, .ogg, .webm up to 10 MB) passed from a previous step or as a public HTTPS link. PDF and DOCX uploads also check figures, charts, and tables against the text. Provide either Text or File, not both.',
       },
       {
         key: 'start_page',
@@ -542,32 +575,21 @@ module.exports = {
       },
       languageField(),
       {
-        key: 'maxVerifications',
-        label: 'Deep Checks',
+        key: 'max_checks',
+        label: 'Max Checks',
         type: 'integer',
         required: false,
+        placeholder: '30',
         helpText:
-          'The most claims to research in depth, from 0 to 20. Leave blank for 5. Every claim is quick-checked first (1 credit each, up to 20 claims); the ones that look wrong or uncertain are then deep-checked at 10 credits each, or 5 at Low depth. 0 runs the quick checks only. With the defaults a review costs at most 70 credits, and the Credits Charged output says what it actually cost.',
+          'Maximum number of checks to run across all five verifiers (fact, citation, math, visual on PDF/DOCX uploads, and logic), from 0 to 100. Leave blank for 30; numbers above 100 count as 100. Fact and checked citation findings cost 1 check each; clean math, visual, and logic checks pass silently at 0 checks and cost 1 check only when an issue is surfaced. Any extracted statements or citations beyond this budget are listed in Unchecked Items so a follow-up Check Statements step can run them. Checks Charged reports what the review spent.',
       },
       {
-        key: 'depth',
-        label: 'Deep Check Depth',
-        type: 'string',
+        key: 'suggest_edits',
+        label: 'Suggest Edits',
+        type: 'boolean',
         required: false,
-        choices: [
-          { value: 'standard', sample: 'standard', label: 'Standard — full research (10 credits each)' },
-        ],
-        helpText: 'How much research each deep check does. Leave blank for Standard.',
-      },
-      {
-        key: 'maxCitations',
-        // Off unless asked, unlike Check Citations: here blank skips them.
-        label: 'Maximum Citations to Check',
-        type: 'integer',
-        required: false,
-        placeholder: '0',
         helpText:
-          'Also check that the sources the draft links to say what it claims they say. Leave blank or 0 to skip. Enter a number to check up to that many, the first ones in the draft: 20 at most, and a larger number counts as 20. A draft with more citations than that has the rest left unchecked; a link used twice counts twice. 1 credit per checked citation. For a citation check on its own, use Check Citations.',
+          'When true, findings with a suggested rewrite also include minimal character-offset replacements in the draft (Findings -> Suggested Edits, written in the output language) at no extra check cost.',
       },
       {
         key: 'visibility',
@@ -579,7 +601,7 @@ module.exports = {
           { value: 'unlisted', sample: 'unlisted', label: 'Unlisted — anyone with the link' },
         ],
         helpText:
-          'Who can open the deep checks this review creates. Leave blank for Private. Unlisted makes their lenz.io pages readable by anyone with the link, never listed publicly.',
+          'Who can open this review and any full reports it creates on lenz.io. Leave blank for Private. Unlisted makes their Workbench links readable by anyone with the link, never listed publicly.',
       },
       suppliedSourcesField(),
     ],
@@ -626,7 +648,7 @@ module.exports = {
           { key: 'verification_id', label: 'Verification ID' },
           {
             key: 'searched_pages',
-            label: 'Pages the Reviewers Looked At',
+            label: 'Sources',
             list: true,
             children: [
               { key: 'title', label: 'Title' },
@@ -644,7 +666,7 @@ module.exports = {
       { key: 'deep_checks', label: 'Deep Checks Run', type: 'integer' },
       { key: 'unchecked_claims', label: 'Claims Not Checked', type: 'integer' },
       { key: 'input_truncated', label: 'Input Truncated', type: 'boolean' },
-      { key: 'credits_charged', label: 'Credits Charged', type: 'integer' },
+      { key: 'credits_charged', label: 'Checks Charged', type: 'integer' },
       { key: 'language', label: 'Language' },
       { key: 'created_at', label: 'Created At', type: 'datetime' },
       { key: 'completed_at', label: 'Completed At', type: 'datetime' },

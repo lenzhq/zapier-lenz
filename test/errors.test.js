@@ -107,7 +107,7 @@ describe('quota (402) → HaltedError', () => {
       inputData: { text: 'The Great Wall is visible from space.' },
     });
 
-    expect(err.message).toContain('costs 10 credits');
+    expect(err.message).toContain('costs 10 checks');
     expect(err.message).toContain('you have 4 left');
   });
 
@@ -166,7 +166,7 @@ describe('quota (402) → HaltedError', () => {
       inputData: { text: 'anything' },
     });
 
-    expect(err.message).toContain('costs 10 credits');
+    expect(err.message).toContain('costs 10 checks');
     expect(err.message).not.toContain('left');
   });
 

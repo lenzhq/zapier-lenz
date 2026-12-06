@@ -13,7 +13,7 @@ const { replayKey, HOUR_MS } = require('../lib/replay-key');
 // that says `ok` teaches a filter on "Status = ok" which then matches nothing
 // on a live run, dropping every extraction with nothing to indicate why.
 //
-// The contract is `ExtractOut` in lenz/api/public_authed.py. Field by field,
+// The contract is `ExtractOut` on POST /api/v1/extract. Field by field,
 // because three of these shipped as values the API cannot produce:
 //
 //   status             `ready` (claims found) | `not_a_claim` (none) |
@@ -279,7 +279,7 @@ module.exports = {
     // labels. This description is the only place a user building a Filter on
     // Status can learn what to compare against.
     description:
-      'Pulls the verifiable factual claims out of a block of text, an uploaded file, or out of a public web page, Google Doc, PDF, YouTube video, image, or audio URL, without checking them. Status is "ready" when claims were found, "not_a_claim" when none were, or "no_match" when a Focus excluded all of them.',
+      'Extracts the verifiable statements from text, an uploaded file, or a public web page, Google Doc, PDF, YouTube video, image, or audio URL, without checking them. Costs 1 check when at least one statement is extracted and not cached (0 checks when none are found or cached). Status is "ready" when statements were found, "not_a_claim" when none were, or "no_match" when a Focus excluded all of them.',
   },
   operation: {
     inputFields: [
@@ -289,7 +289,7 @@ module.exports = {
         type: 'text',
         required: false,
         helpText:
-          "The text to pull claims from, or a single public web page, Google Doc, PDF, YouTube video, image, or audio URL. Lenz reads the page, a Google Doc, a PDF (.pdf), a YouTube video's transcript, an image (.png, .jpg, .jpeg, .webp), or an audio recording (.mp3, .m4a, .wav, .ogg, .webm), and extracts the claims from its first 50,000 characters; pages behind a login can't be read. A Zap step has 30 seconds and a page read can take longer, so for a long page send its text instead. Provide either Text or File, not both.",
+          "The text to extract statements from (up to 50,000 characters), or a single public web page, Google Doc, PDF, YouTube video, image, or audio URL. Lenz reads the page, a Google Doc, a PDF (.pdf), a YouTube video's transcript, an image (.png, .jpg, .jpeg, .webp), or an audio recording (.mp3, .m4a, .wav, .ogg, .webm), and extracts the statements from its first 50,000 characters; pages behind a login can't be read. A Zap step has 30 seconds and a page read can take longer, so for a long page send its text instead. Provide either Text or File, not both.",
       },
       {
         key: 'file',
@@ -297,7 +297,7 @@ module.exports = {
         type: 'file',
         required: false,
         helpText:
-          'A file (.docx, .pdf up to 300 pages, .png, .jpg, .webp, .mp3, .m4a, .wav, .ogg, or .webm, up to 10 MB) to extract claims from instead of Text. Provide either Text or File, not both.',
+          'A file (.docx, .pdf up to 300 pages, .png, .jpg, .webp, .mp3, .m4a, .wav, .ogg, or .webm, up to 10 MB) to extract statements from instead of Text. Provide either Text or File, not both.',
       },
       {
         key: 'start_page',
@@ -322,7 +322,7 @@ module.exports = {
         type: 'string',
         required: false,
         helpText:
-          'Optional hint that narrows the result to the claims it describes, e.g. "pricing and headcount". At most 300 characters, and it costs nothing extra. It only SELECTS from the claims Lenz already found — it cannot add a claim, reword one, or change what counts as a claim. When nothing matches, Status comes back as "no_match" with an empty list; the unfocused claims are never substituted.',
+          'Optional hint that narrows the result to the statements it describes, e.g. "pricing and headcount". At most 300 characters, at no extra check cost. It only SELECTS from the statements Lenz already found — it cannot add a statement, reword one, or change what counts as a statement. When nothing matches, Status comes back as "no_match" with an empty list; the unfocused statements are never substituted.',
       },
     ],
     perform,

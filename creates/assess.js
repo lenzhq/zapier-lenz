@@ -76,7 +76,7 @@ const SAMPLE = {
       verdict: 'True',
       confidence: 'high',
       passed: true,
-      verification_url: 'https://lenz.io/c/eiffel-tower-height-ab12cd34',
+      verification_url: 'https://lenz.io/workbench/ab12cd34',
       language: 'en',
       rationale:
         'Sample reviewer note shown while testing in the Zap editor — a live, turned-on Zap returns the real reasoning for your claim.',
@@ -131,7 +131,7 @@ const shapeRow = (c) => ({
   passed: passedFrom(c.verdict),
   // Null on all but one path. The API only fills this when the verdict
   // came from an existing full verification it can serve to this caller
-  // (lenz/api/public_authed.py:1559) — a fresh panel result has no page to
+  // — a fresh panel result has no page to
   // link. So a Zap must handle it being empty; it is not a bug.
   verification_url: c.verification_url || null,
   // The language this verdict is written in, echoed per claim.
@@ -337,7 +337,7 @@ module.exports = {
         type: 'text',
         required: true,
         helpText:
-          'The claim to check. If it contains several claims, each is assessed separately. Up to 10,000 characters; longer input is cut off without warning, so send a long document to Extract Claims first. Clicking Test checks this claim for real and uses 1 credit per claim assessed, like a turned-on Zap.',
+          'The claim to check. If it contains several claims, each is assessed separately. Up to 10,000 characters; longer input is cut off without warning, so send a long document to Extract Claims first. Clicking Test checks this claim and uses 1 check per claim assessed, like a turned-on Zap.',
       },
       languageField(LANGUAGE_HELP_TEXT_AUTO),
     ],
@@ -385,7 +385,7 @@ module.exports = {
           { key: 'dissent', label: 'Reviewer Dissent (deprecated, always empty)' },
           {
             key: 'searched_pages',
-            label: 'Pages the Reviewers Looked At',
+            label: 'Sources',
             list: true,
             children: [
               { key: 'title', label: 'Title' },
