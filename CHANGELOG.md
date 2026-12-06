@@ -3,7 +3,9 @@
 User-facing changes to the Lenz integration for Zapier. Build and release
 mechanics live in [README.md](README.md#building-and-pushing).
 
-## 3.1.0
+## 4.0.0
+
+4.0.0 replaces the separate `maxVerifications`, `depth`, and `maxCitations` inputs on **Review a Draft** with a single unified **Max Checks** (`max_checks`) budget. Existing Zaps on 3.0.0 continue running unchanged.
 
 - Feature: **Check Statements** (`POST /api/v1/check`) — new unified action that runs one verifier (`fact`, `citation`, `math`, or `logic`) on 1 to 20 statements or statement–source pairs, with optional **Shared Context**, per-item **Context**, **Exclude Sources**, **Supplied Sources**, and **Review ID** + **Review Index** to attach follow-up checks to an existing review.
 - Feature: **Unified `findings[]` and `unchecked[]` on Review a Draft** — emits all five verifiers (`fact`, `citation`, `math`, `visual`, `logic`) in `findings[]` alongside warranty metadata (`coverage_*`), supports unified **Max Checks** (0–100, default 30), and exposes overflow statements and citations in **Unchecked Items** (`unchecked[]`). Legacy `issues[]` and `citation_issues[]` outputs remain populated for existing Zaps.
