@@ -15,8 +15,11 @@ const {
   suppliedSourcesField,
   mapSuppliedSources,
   FINDING_CHILDREN,
+  WARNING_CHILDREN,
   EMPTY_COVERAGE,
   shapeFinding,
+  statCount,
+  shapeWarnings,
 } = require('../lib/shapes');
 const { NO_FAILURE, isTerminal, outputStatus, jobFailure } = require('../lib/jobs');
 
@@ -29,6 +32,9 @@ const EMPTY_RESULT = {
   finding_count: 0,
   issue_count: 0,
   findings: [],
+  sources: 0,
+  domains: 0,
+  warnings: [],
   credits_charged: 0,
   language: '',
   created_at: '',
@@ -72,6 +78,9 @@ const SAMPLE = {
       failure_reason: '',
     },
   ],
+  sources: 5,
+  domains: 3,
+  warnings: [],
   credits_charged: 1,
   language: 'en',
   created_at: '2026-09-27T19:20:11Z',
@@ -83,6 +92,7 @@ const SAMPLE = {
 const shapeCheck = (checkId, check) => {
   const c = check || {};
   const findings = Array.isArray(c.findings) ? c.findings.map(shapeFinding) : [];
+  const warnings = shapeWarnings(c.warnings);
   const issueCount = findings.filter((f) => f.is_issue === true).length;
   const apiStatus = c.status || 'queued';
   const status = outputStatus(apiStatus);
@@ -95,6 +105,9 @@ const shapeCheck = (checkId, check) => {
     finding_count: findings.length,
     issue_count: issueCount,
     findings,
+    sources: statCount(c.stats, 'sources'),
+    domains: statCount(c.stats, 'domains'),
+    warnings,
     credits_charged: (c.credits && c.credits.charged) ?? 0,
     language: c.language || '',
     created_at: c.created_at || '',
@@ -441,6 +454,14 @@ module.exports = {
         label: 'Findings',
         list: true,
         children: FINDING_CHILDREN,
+      },
+      { key: 'sources', label: 'Sources Read', type: 'integer' },
+      { key: 'domains', label: 'Domains Read', type: 'integer' },
+      {
+        key: 'warnings',
+        label: 'Warnings',
+        list: true,
+        children: WARNING_CHILDREN,
       },
       { key: 'credits_charged', label: 'Checks Charged', type: 'integer' },
       { key: 'language', label: 'Language' },

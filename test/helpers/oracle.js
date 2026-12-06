@@ -35,6 +35,11 @@ const withReviewFindings = (obj) => {
       out.findings = [];
       out.unchecked = [];
     }
+    if (k === 'input_truncated') {
+      out.sources = 0;
+      out.domains = 0;
+      out.warnings = [];
+    }
   }
   return out;
 };

@@ -17,8 +17,11 @@ const {
   suppliedSourcesField,
   mapSuppliedSources,
   FINDING_CHILDREN,
+  WARNING_CHILDREN,
   EMPTY_COVERAGE,
   shapeFinding,
+  statCount,
+  shapeWarnings,
 } = require('../lib/shapes');
 const { shapeCitationIssue, CITATION_ISSUE_CHILDREN } = require('../lib/citations');
 const {
@@ -69,6 +72,9 @@ const EMPTY_RESULT = {
   deep_checks: 0,
   unchecked_claims: 0,
   input_truncated: false,
+  sources: 0,
+  domains: 0,
+  warnings: [],
   credits_charged: 0,
   language: '',
   created_at: '',
@@ -142,6 +148,9 @@ const SAMPLE = {
   deep_checks: 2,
   unchecked_claims: 0,
   input_truncated: false,
+  sources: 14,
+  domains: 6,
+  warnings: [],
   credits_charged: 4,
   language: 'en',
   created_at: '2026-09-27T19:20:11Z',
@@ -204,6 +213,8 @@ const shapeReview = (reviewId, review) => {
   const hasFindings = Array.isArray(r.findings);
   const findings = hasFindings ? r.findings.map(shapeFinding) : [];
   const unchecked = Array.isArray(r.unchecked) ? r.unchecked.map(shapeUncheckedItem) : [];
+  const warnings = shapeWarnings(r.warnings);
+  const citationWarning = warnings.find((w) => w.verifier === 'citation' && w.code);
   const issues = Array.isArray(r.issues)
     ? r.issues.map((row) => shapeIssue(row, pages))
     : hasFindings
@@ -273,7 +284,7 @@ const shapeReview = (reviewId, review) => {
     // or insufficient_credits. The review still completes without them, and
     // its outcome then says nothing about citations, so Clean alone cannot
     // tell a draft whose citations passed from one whose were never read.
-    citations_skipped: summary.citations_skipped || '',
+    citations_skipped: citationWarning ? citationWarning.code : summary.citations_skipped || '',
     // Quick checks that completed (`verifiers.fact.quick_completed` already
     // includes rows that were subsequently deep-checked).
     claims_checked: factCounts
@@ -291,7 +302,10 @@ const shapeReview = (reviewId, review) => {
         ? summary.unchecked_statements
         : (r.failures || []).filter((f) => f.stage !== 'verification').length,
     // Past 150,000 characters (50,000 for URLs) the draft is cut, not refused.
-    input_truncated: summary.input_truncated === true,
+    input_truncated: warnings.some((w) => w.code === 'input_truncated') || summary.input_truncated === true,
+    sources: statCount(r.stats, 'sources'),
+    domains: statCount(r.stats, 'domains'),
+    warnings,
     credits_charged: (r.credits && r.credits.charged) ?? 0,
     language: r.language || '',
     created_at: r.created_at || '',
@@ -669,6 +683,14 @@ module.exports = {
       { key: 'deep_checks', label: 'Deep Checks Run', type: 'integer' },
       { key: 'unchecked_claims', label: 'Claims Not Checked', type: 'integer' },
       { key: 'input_truncated', label: 'Input Truncated', type: 'boolean' },
+      { key: 'sources', label: 'Sources Read', type: 'integer' },
+      { key: 'domains', label: 'Domains Read', type: 'integer' },
+      {
+        key: 'warnings',
+        label: 'Warnings',
+        list: true,
+        children: WARNING_CHILDREN,
+      },
       { key: 'credits_charged', label: 'Checks Charged', type: 'integer' },
       { key: 'language', label: 'Language' },
       { key: 'created_at', label: 'Created At', type: 'datetime' },
