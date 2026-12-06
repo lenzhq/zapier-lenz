@@ -121,6 +121,16 @@ describe('scripts/announce-release.sh', () => {
     expect(parsed.embeds[0].description).toContain('- **File uploads:** Extract Claims and Review a Draft');
   });
 
+  it('accepts an optional explicit git range argument for overriding the previous tag', () => {
+    clean();
+    const out = run([VERSION, 'HEAD~1..HEAD'], { ANNOUNCE_DRY_RUN: '1' });
+    expect(out.status).toBe(0);
+    const lines = out.stdout.trim().split('\n');
+    expect(lines[0]).toBe(NOTE(VERSION));
+    expect(lines.length).toBeGreaterThan(1);
+    expect(sent()).toBe(false);
+  });
+
   it('exits non-zero, says it failed and does not leak the webhook when the post fails', () => {
     clean();
     const out = run([VERSION], { KEY_SYSTEM_EVENTS_WEBHOOK_URL: WEBHOOK, FAKE_CURL_EXIT: '22' });

@@ -25,8 +25,9 @@
 set -euo pipefail
 
 VERSION="${1:-}"
+RANGE="${2:-}"
 if ! [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "usage: bash scripts/announce-release.sh <major.minor.patch>" >&2
+    echo "usage: bash scripts/announce-release.sh <major.minor.patch> [range]" >&2
     exit 2
 fi
 
@@ -53,7 +54,7 @@ NOTES="$(node -e '
 const fs = require("fs");
 const path = require("path");
 const { execFileSync, spawnSync } = require("child_process");
-const [root, version, useLlmFlag] = process.argv.slice(1);
+const [root, version, explicitRange, useLlmFlag] = process.argv.slice(1);
 const useLlm = useLlmFlag === "1";
 
 function gitOut(args) {
@@ -68,27 +69,81 @@ function gitOut(args) {
   }
 }
 
+function parseVer(raw) {
+  const m = String(raw || "").trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/);
+  if (!m) return null;
+  return {
+    major: Number(m[1]),
+    minor: Number(m[2]),
+    patch: Number(m[3]),
+    pre: m[4] || "",
+  };
+}
+
+function cmpVer(a, b) {
+  if (a.major !== b.major) return a.major - b.major;
+  if (a.minor !== b.minor) return a.minor - b.minor;
+  if (a.patch !== b.patch) return a.patch - b.patch;
+  if (!a.pre && b.pre) return 1;
+  if (a.pre && !b.pre) return -1;
+  return a.pre.localeCompare(b.pre);
+}
+
+let range = explicitRange;
+let prev = "";
+if (range && range.includes("..")) {
+  prev = range.split("..")[0].trim();
+} else if (!range) {
+  prev = gitOut(["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*.[0-9]*.[0-9]*", "HEAD^"]);
+  if (prev) range = `${prev}..HEAD`;
+}
+
+const curVer = parseVer(version);
+const prevVer = prev ? parseVer(prev) : null;
+
 let changelogSection = "";
 const changelogPath = path.join(root, "CHANGELOG.md");
 if (fs.existsSync(changelogPath)) {
   const lines = fs.readFileSync(changelogPath, "utf8").split(/\r?\n/);
-  const pat = new RegExp(`^##+\\s+\\[?v?${version.replace(/\./g, "\\.")}\\]?(?:\\s|-|$)`);
+  const hdrPat = /^##+\s+\[?v?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)\]?(?:\s|-|$)/;
+  const sections = [];
   let collecting = false;
-  const buf = [];
+  let buf = [];
   for (const line of lines) {
-    if (!collecting) {
-      if (pat.test(line)) collecting = true;
-    } else {
-      if (/^##\s+/.test(line)) break;
+    const m = line.match(hdrPat);
+    if (m) {
+      if (collecting && buf.length) sections.push(buf.join("\n").trim());
+      const secVer = parseVer(m[1]);
+      if (secVer && curVer) {
+        collecting = prevVer
+          ? cmpVer(prevVer, secVer) < 0 && cmpVer(secVer, curVer) <= 0
+          : cmpVer(secVer, curVer) === 0;
+      } else {
+        collecting = m[1] === version;
+      }
+      buf = [];
+    } else if (/^##\s+/.test(line)) {
+      if (collecting && buf.length) sections.push(buf.join("\n").trim());
+      collecting = false;
+      buf = [];
+    } else if (collecting) {
       buf.push(line);
     }
   }
-  changelogSection = buf.join("\n").trim();
+  if (collecting && buf.length) sections.push(buf.join("\n").trim());
+  changelogSection = sections.filter(Boolean).join("\n\n").trim();
 }
 
-const prev = gitOut(["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*.[0-9]*.[0-9]*", "HEAD^"]);
-const range = prev ? `${prev}..HEAD` : "HEAD";
-const rawSubjects = gitOut(["log", "--no-merges", "--max-count=25", "--pretty=%s", range]);
+if (!changelogSection && range && fs.existsSync(changelogPath)) {
+  const diffOut = gitOut(["diff", range, "--", "CHANGELOG.md"]);
+  const added = diffOut
+    .split(/\r?\n/)
+    .filter((l) => l.startsWith("+") && !l.startsWith("+++") && /^\+(?:###\s+|- |\* |  )/.test(l))
+    .map((l) => l.slice(1));
+  changelogSection = added.join("\n").trim();
+}
+
+const rawSubjects = gitOut(["log", "--no-merges", "--max-count=50", "--pretty=%s", range || "HEAD"]);
 
 function cleanBullets(text) {
   const lines = text
@@ -205,7 +260,7 @@ async function main() {
 }
 
 main();
-' "${ROOT}" "${VERSION}" "${USE_LLM}")"
+' "${ROOT}" "${VERSION}" "${RANGE}" "${USE_LLM}")"
 
 if [ "${ANNOUNCE_DRY_RUN:-}" = "1" ]; then
     echo "${MESSAGE}"
