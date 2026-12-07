@@ -786,7 +786,7 @@ describe('creates.assess', () => {
       expect(result.status).toBe('ok');
       expect(result.claims[0].claim).toMatch(/^SAMPLE, not a result for your claim/);
       expect(result.message).toMatch(/did not get a result within Zapier's 30 seconds/);
-      expect(result.message).toMatch(/may still finish and use credits/);
+      expect(result.message).toMatch(/may still finish and use checks/);
     });
 
     it('does the same when it was the response body read that was aborted', async () => {
