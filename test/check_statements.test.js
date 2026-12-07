@@ -931,5 +931,168 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       }
       expect(running).toMatchObject({ sources: 0, domains: 0, warnings: [] });
     });
+
+    it('review_draft exposes result, findings[].triage, stats.triage counts, and stats.completed while preserving legacy fields', async () => {
+      mockClient({
+        getReview: jest.fn().mockResolvedValue({
+          review_id: 'rev_triage',
+          status: 'completed',
+          result: 'needs_review',
+          outcome: 'issues_found',
+          stats: {
+            completed: 3,
+            triage: { fix: 0, review: 2, ok: 1, not_checked: 1 },
+            sources: 10,
+            domains: 4,
+          },
+          findings: [
+            {
+              index: 0,
+              verifier: 'fact',
+              statement: 'Uncorroborated claim.',
+              status: 'completed',
+              verdict: 'No Public Record',
+              confidence: 'low',
+              triage: 'review',
+              rationale: 'No public sources confirm or refute this.',
+            },
+            {
+              index: 1,
+              verifier: 'citation',
+              statement: 'Partially supported citation.',
+              status: 'completed',
+              verdict: 'Partly supported',
+              confidence: 'medium',
+              triage: 'review',
+              is_issue: false,
+              rationale: 'Detail differs.',
+              citation: {
+                reason: 'partly_supported',
+                cited: { reference: 'https://example.org/a', url: 'https://example.org/a', doi: null },
+                source: { title: 'Example A' },
+              },
+            },
+            {
+              index: 2,
+              verifier: 'fact',
+              statement: 'Verified claim.',
+              status: 'completed',
+              verdict: 'Accurate',
+              confidence: 'high',
+              triage: 'ok',
+              rationale: 'Confirmed.',
+            },
+          ],
+          warnings: [],
+        }),
+      });
+
+      const out = await appTester(reviewOp.performResume, {
+        authData: AUTH,
+        outputData: { review_id: 'rev_triage' },
+      });
+      expect(out).toMatchObject({
+        review_id: 'rev_triage',
+        status: 'completed',
+        result: 'needs_review',
+        outcome: 'issues_found',
+        clean: false,
+        triage_fix: 0,
+        triage_review: 2,
+        triage_ok: 1,
+        triage_not_checked: 1,
+        completed_count: 3,
+        sources: 10,
+        domains: 4,
+        issue_count: 1,
+        citation_issue_count: 0,
+      });
+      expect(out.findings.map((f) => [f.triage, f.is_issue])).toEqual([
+        ['review', true],
+        ['review', false],
+        ['ok', false],
+      ]);
+
+      // result === 'clean' sets clean: true even when outcome is omitted
+      mockClient({
+        getReview: jest.fn().mockResolvedValue({
+          review_id: 'rev_clean',
+          status: 'completed',
+          result: 'clean',
+          stats: { completed: 1, triage: { fix: 0, review: 0, ok: 1, not_checked: 0 }, sources: 2, domains: 2 },
+          findings: [],
+        }),
+      });
+      const cleanOut = await appTester(reviewOp.performResume, {
+        authData: AUTH,
+        outputData: { review_id: 'rev_clean' },
+      });
+      expect(cleanOut).toMatchObject({
+        result: 'clean',
+        outcome: '',
+        clean: true,
+        triage_ok: 1,
+        completed_count: 1,
+      });
+    });
+
+    it('check_statements exposes result, findings[].triage, stats.triage counts, and stats.completed', async () => {
+      mockClient({
+        getCheck: jest.fn().mockResolvedValue({
+          ...CHECK_COMPLETED,
+          result: 'issues_found',
+          outcome: 'issues_found',
+          stats: {
+            completed: 2,
+            triage: { fix: 1, review: 0, ok: 1, not_checked: 0 },
+            sources: 7,
+            domains: 4,
+          },
+          findings: [
+            {
+              index: 0,
+              verifier: 'fact',
+              statement: 'Wrong claim.',
+              status: 'completed',
+              verdict: 'Inaccurate',
+              confidence: 'high',
+              triage: 'fix',
+              rationale: 'Contradicted by primary record.',
+            },
+            {
+              index: 1,
+              verifier: 'fact',
+              statement: 'Right claim.',
+              status: 'completed',
+              verdict: 'Accurate',
+              confidence: 'high',
+              triage: 'ok',
+              rationale: 'Confirmed.',
+            },
+          ],
+        }),
+      });
+      const out = await appTester(checkOp.performResume, {
+        authData: AUTH,
+        outputData: { check_id: CHECK_ID, verifier: 'fact', status: 'queued' },
+      });
+      expect(out).toMatchObject({
+        result: 'issues_found',
+        outcome: 'issues_found',
+        clean: false,
+        issue_count: 1,
+        triage_fix: 1,
+        triage_review: 0,
+        triage_ok: 1,
+        triage_not_checked: 0,
+        completed_count: 2,
+        sources: 7,
+        domains: 4,
+      });
+      expect(out.findings.map((f) => [f.triage, f.is_issue])).toEqual([
+        ['fix', true],
+        ['ok', false],
+      ]);
+    });
   });
 });

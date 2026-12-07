@@ -30,6 +30,9 @@ const withReviewFindings = (obj) => {
   const out = {};
   for (const [k, v] of Object.entries(obj)) {
     out[k] = v;
+    if (k === 'outcome') {
+      out.result = '';
+    }
     if (k === 'clean') {
       out.finding_count = 0;
       out.findings = [];
@@ -38,6 +41,11 @@ const withReviewFindings = (obj) => {
     if (k === 'input_truncated') {
       out.sources = 0;
       out.domains = 0;
+      out.triage_fix = 0;
+      out.triage_review = 0;
+      out.triage_ok = 0;
+      out.triage_not_checked = 0;
+      out.completed_count = 0;
       out.warnings = [];
     }
   }

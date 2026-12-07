@@ -17,8 +17,11 @@ const {
   FINDING_CHILDREN,
   WARNING_CHILDREN,
   EMPTY_COVERAGE,
+  EMPTY_TRIAGE_COUNTS,
+  TRIAGE_COUNT_FIELDS,
   shapeFinding,
   statCount,
+  triageCounts,
   shapeWarnings,
 } = require('../lib/shapes');
 const { NO_FAILURE, isTerminal, outputStatus, jobFailure } = require('../lib/jobs');
@@ -28,12 +31,14 @@ const ACTION_LABEL = 'Check Statements';
 const EMPTY_RESULT = {
   verifier: 'fact',
   outcome: '',
+  result: '',
   clean: false,
   finding_count: 0,
   issue_count: 0,
   findings: [],
   sources: 0,
   domains: 0,
+  ...EMPTY_TRIAGE_COUNTS,
   warnings: [],
   credits_charged: 0,
   language: '',
@@ -47,6 +52,7 @@ const SAMPLE = {
   verifier: 'fact',
   status: 'completed',
   outcome: 'issues_found',
+  result: 'issues_found',
   clean: false,
   finding_count: 1,
   issue_count: 1,
@@ -59,6 +65,7 @@ const SAMPLE = {
       verdict: 'Inaccurate',
       confidence: 'high',
       passed: false,
+      triage: 'fix',
       is_issue: true,
       rationale:
         'Sample rationale shown while testing in the Zap editor. The regulation was published on 12 July 2024 and entered into force on 1 August 2024.',
@@ -80,6 +87,11 @@ const SAMPLE = {
   ],
   sources: 5,
   domains: 3,
+  triage_fix: 1,
+  triage_review: 0,
+  triage_ok: 0,
+  triage_not_checked: 0,
+  completed_count: 1,
   warnings: [],
   credits_charged: 1,
   language: 'en',
@@ -96,17 +108,20 @@ const shapeCheck = (checkId, check) => {
   const issueCount = findings.filter((f) => f.is_issue === true).length;
   const apiStatus = c.status || 'queued';
   const status = outputStatus(apiStatus);
+  const result = typeof c.result === 'string' ? c.result : '';
   return {
     check_id: c.check_id || checkId,
     verifier: c.verifier || 'fact',
     status,
     outcome: c.outcome || '',
-    clean: c.outcome === 'clean',
+    result,
+    clean: result ? result === 'clean' : c.outcome === 'clean',
     finding_count: findings.length,
     issue_count: issueCount,
     findings,
     sources: statCount(c.stats, 'sources'),
     domains: statCount(c.stats, 'domains'),
+    ...triageCounts(c.stats),
     warnings,
     credits_charged: (c.credits && c.credits.charged) ?? 0,
     language: c.language || '',
@@ -446,6 +461,7 @@ module.exports = {
       { key: 'verifier', label: 'Verifier' },
       { key: 'status', label: 'Status' },
       { key: 'outcome', label: 'Outcome' },
+      { key: 'result', label: 'Result' },
       { key: 'clean', label: 'Clean', type: 'boolean' },
       { key: 'finding_count', label: 'Finding Count', type: 'integer' },
       { key: 'issue_count', label: 'Issue Count', type: 'integer' },
@@ -457,6 +473,7 @@ module.exports = {
       },
       { key: 'sources', label: 'Sources Read', type: 'integer' },
       { key: 'domains', label: 'Domains Read', type: 'integer' },
+      ...TRIAGE_COUNT_FIELDS,
       {
         key: 'warnings',
         label: 'Warnings',

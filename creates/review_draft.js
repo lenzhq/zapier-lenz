@@ -19,8 +19,12 @@ const {
   FINDING_CHILDREN,
   WARNING_CHILDREN,
   EMPTY_COVERAGE,
+  EMPTY_TRIAGE_COUNTS,
+  TRIAGE_COUNT_FIELDS,
+  isFindingIssue,
   shapeFinding,
   statCount,
+  triageCounts,
   shapeWarnings,
 } = require('../lib/shapes');
 const { shapeCitationIssue, CITATION_ISSUE_CHILDREN } = require('../lib/citations');
@@ -57,6 +61,7 @@ const LEGACY_ISSUE_VERDICT = {
 // on a live run whichever way the review ends (see test/schema.test.js).
 const EMPTY_RESULT = {
   outcome: '',
+  result: '',
   clean: false,
   finding_count: 0,
   findings: [],
@@ -74,6 +79,7 @@ const EMPTY_RESULT = {
   input_truncated: false,
   sources: 0,
   domains: 0,
+  ...EMPTY_TRIAGE_COUNTS,
   warnings: [],
   credits_charged: 0,
   language: '',
@@ -89,6 +95,7 @@ const SAMPLE = {
   review_id: '442b6aa9',
   status: 'completed',
   outcome: 'issues_found',
+  result: 'issues_found',
   clean: false,
   finding_count: 1,
   findings: [
@@ -100,6 +107,7 @@ const SAMPLE = {
       verdict: 'Inaccurate',
       confidence: 'high',
       passed: false,
+      triage: 'fix',
       is_issue: true,
       rationale:
         'Sample rationale shown while testing in the Zap editor. The regulation was published on 12 July 2024 and entered into force on 1 August 2024.',
@@ -150,6 +158,11 @@ const SAMPLE = {
   input_truncated: false,
   sources: 14,
   domains: 6,
+  triage_fix: 1,
+  triage_review: 0,
+  triage_ok: 3,
+  triage_not_checked: 0,
+  completed_count: 4,
   warnings: [],
   credits_charged: 4,
   language: 'en',
@@ -219,7 +232,7 @@ const shapeReview = (reviewId, review) => {
     ? r.issues.map((row) => shapeIssue(row, pages))
     : hasFindings
       ? r.findings
-          .filter((f) => isObject(f) && f.verifier !== 'citation' && f.is_issue === true)
+          .filter((f) => isObject(f) && f.verifier !== 'citation' && isFindingIssue(f))
           .map((f) => {
             const fact = isObject(f.fact) ? f.fact : {};
             const suggestion = isObject(f.suggestion) ? f.suggestion : {};
@@ -241,7 +254,7 @@ const shapeReview = (reviewId, review) => {
     ? r.citation_issues.map(shapeCitationIssue)
     : hasFindings
       ? r.findings
-          .filter((f) => isObject(f) && f.verifier === 'citation' && f.is_issue === true)
+          .filter((f) => isObject(f) && f.verifier === 'citation' && isFindingIssue(f))
           .map((f) => {
             const citation = isObject(f.citation) ? f.citation : {};
             const cited = isObject(citation.cited) ? citation.cited : {};
@@ -262,12 +275,15 @@ const shapeReview = (reviewId, review) => {
       : [];
   const apiStatus = r.status || 'queued';
   const status = outputStatus(apiStatus);
+  const result = typeof r.result === 'string' ? r.result : '';
   return {
     review_id: r.review_id || reviewId,
     status,
-    // clean | issues_found | incomplete | unchecked, once the review ends.
+    // clean | issues_found | incomplete | unchecked, once the review ends (deprecated in favor of result).
     outcome: r.outcome || '',
-    clean: r.outcome === 'clean',
+    // clean | needs_review | issues_found | incomplete | unchecked, once the review ends.
+    result,
+    clean: result ? result === 'clean' : r.outcome === 'clean',
     finding_count: findings.length,
     findings,
     unchecked,
@@ -305,6 +321,7 @@ const shapeReview = (reviewId, review) => {
     input_truncated: warnings.some((w) => w.code === 'input_truncated') || summary.input_truncated === true,
     sources: statCount(r.stats, 'sources'),
     domains: statCount(r.stats, 'domains'),
+    ...triageCounts(r.stats),
     warnings,
     credits_charged: (r.credits && r.credits.charged) ?? 0,
     language: r.language || '',
@@ -629,6 +646,7 @@ module.exports = {
       { key: 'review_id', label: 'Review ID' },
       { key: 'status', label: 'Status' },
       { key: 'outcome', label: 'Outcome' },
+      { key: 'result', label: 'Result' },
       { key: 'clean', label: 'Clean', type: 'boolean' },
       { key: 'finding_count', label: 'Finding Count', type: 'integer' },
       {
@@ -685,6 +703,7 @@ module.exports = {
       { key: 'input_truncated', label: 'Input Truncated', type: 'boolean' },
       { key: 'sources', label: 'Sources Read', type: 'integer' },
       { key: 'domains', label: 'Domains Read', type: 'integer' },
+      ...TRIAGE_COUNT_FIELDS,
       {
         key: 'warnings',
         label: 'Warnings',
