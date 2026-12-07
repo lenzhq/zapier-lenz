@@ -767,5 +767,169 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         coverage_cap: 0,
       });
     });
+
+    it('review_draft shapes stats.{sources,domains} and warnings[], deriving input_truncated and citations_skipped with summary fallback', async () => {
+      mockClient({
+        getReview: jest.fn().mockResolvedValue({
+          review_id: 'rev_stats_1',
+          status: 'completed',
+          outcome: 'clean',
+          summary: {
+            verifiers: {
+              fact: { quick_completed: 4, deep_completed: 1 },
+              citation: { checked: 0, unchecked: 0, failed: 0 },
+            },
+            citations_skipped: null,
+            input_truncated: false,
+          },
+          stats: { sources: 18, domains: 7 },
+          warnings: [
+            {
+              code: 'input_truncated',
+              verifier: null,
+              message: 'The text was over the length limit, so only the first part was checked.',
+            },
+            {
+              code: 'insufficient_credits',
+              verifier: 'citation',
+              message: "Citations weren't checked because your account has too few checks left.",
+            },
+            null,
+            { code: null, verifier: null, message: null },
+          ],
+          credits: { charged: 4 },
+          findings: [],
+        }),
+      });
+
+      const out1 = await appTester(reviewOp.performResume, {
+        authData: AUTH,
+        outputData: { review_id: 'rev_stats_1' },
+      });
+      expect(out1).toMatchObject({
+        sources: 18,
+        domains: 7,
+        input_truncated: true,
+        citations_skipped: 'insufficient_credits',
+        claims_checked: 4,
+        deep_checks: 1,
+        citations_checked: 0,
+        citations_unchecked: 0,
+      });
+      expect(out1.warnings).toEqual([
+        {
+          code: 'input_truncated',
+          verifier: '',
+          message: 'The text was over the length limit, so only the first part was checked.',
+        },
+        {
+          code: 'insufficient_credits',
+          verifier: 'citation',
+          message: "Citations weren't checked because your account has too few checks left.",
+        },
+        { code: '', verifier: '', message: '' },
+      ]);
+
+      // Zero data retention case: stats.domains is null while stats.sources is present.
+      mockClient({
+        getReview: jest.fn().mockResolvedValue({
+          review_id: 'rev_stats_no_domains',
+          status: 'completed',
+          outcome: 'clean',
+          summary: { input_truncated: true, citations_skipped: 'url_input' },
+          stats: { sources: 12, domains: null },
+          findings: [],
+        }),
+      });
+      const outNoDomains = await appTester(reviewOp.performResume, {
+        authData: AUTH,
+        outputData: { review_id: 'rev_stats_no_domains' },
+      });
+      expect(outNoDomains).toMatchObject({
+        sources: 12,
+        domains: 0,
+        warnings: [],
+        input_truncated: true,
+        citations_skipped: 'url_input',
+      });
+
+      // Missing stats falls back to 0 / 0 and empty warnings.
+      mockClient({
+        getReview: jest.fn().mockResolvedValue({
+          review_id: 'rev_stats_missing',
+          status: 'completed',
+          outcome: 'clean',
+          summary: {},
+          findings: [],
+        }),
+      });
+      const outMissing = await appTester(reviewOp.performResume, {
+        authData: AUTH,
+        outputData: { review_id: 'rev_stats_missing' },
+      });
+      expect(outMissing).toMatchObject({
+        sources: 0,
+        domains: 0,
+        warnings: [],
+        input_truncated: false,
+        citations_skipped: '',
+      });
+    });
+
+    it('check_statements shapes stats.{sources,domains} and warnings[] and emits all declared keys on every branch', async () => {
+      mockClient({
+        getCheck: jest.fn().mockResolvedValue({
+          ...CHECK_COMPLETED,
+          stats: { sources: 9, domains: 4 },
+          warnings: [
+            { code: 'input_truncated', verifier: null, message: 'Input was truncated.' },
+          ],
+        }),
+      });
+      const outStats = await appTester(checkOp.performResume, {
+        authData: AUTH,
+        outputData: { check_id: CHECK_ID, verifier: 'fact', status: 'queued' },
+      });
+      expect(outStats).toMatchObject({
+        sources: 9,
+        domains: 4,
+        warnings: [{ code: 'input_truncated', verifier: '', message: 'Input was truncated.' }],
+      });
+
+      // Zero data retention case (domains: null) and missing stats fallback.
+      mockClient({
+        getCheck: jest.fn().mockResolvedValue({
+          ...CHECK_COMPLETED,
+          stats: { sources: 6, domains: null },
+          warnings: [],
+        }),
+      });
+      const outNoDomains = await appTester(checkOp.performResume, {
+        authData: AUTH,
+        outputData: { check_id: CHECK_ID, verifier: 'fact', status: 'queued' },
+      });
+      expect(outNoDomains).toMatchObject({ sources: 6, domains: 0, warnings: [] });
+
+      mockClient({
+        getCheck: jest.fn().mockResolvedValue({
+          check_id: CHECK_ID,
+          verifier: 'fact',
+          status: 'running',
+        }),
+      });
+      const declaredKeys = checkOp.outputFields.map((f) => f.key).sort();
+      const parked = await appTester(checkOp.perform, { authData: AUTH, inputData: { text: 'Claim.' } });
+      const running = await appTester(checkOp.performResume, resumeCheck(undefined));
+      const failed = await appTester(
+        checkOp.performResume,
+        resumeCheck(
+          callback(checkEvent({ event: 'check.failed', status: 'failed', check: { ...CHECK_COMPLETED, status: 'failed', failure: null } })),
+        ),
+      );
+      for (const out of [parked, outStats, running, failed]) {
+        expect(Object.keys(out).sort()).toEqual(declaredKeys);
+      }
+      expect(running).toMatchObject({ sources: 0, domains: 0, warnings: [] });
+    });
   });
 });
