@@ -176,7 +176,7 @@ const assessKey = (z, bundle) =>
 // the stored result; a different text, or a new hour, is a new check.
 const EDITOR_TIMEOUT_MESSAGE =
   "This test did not get a result within Zapier's 30 seconds, so this is a sample, not a result for " +
-  'your claim. The check may still finish and use credits. Click Test again within the hour to get ' +
+  'your claim. The check may still finish and use checks. Click Test again within the hour to get ' +
   'its stored answer, or try a shorter text (a different text is a new check).';
 
 const EDITOR_TIMED_OUT = Symbol('editor test ran out of the call budget');

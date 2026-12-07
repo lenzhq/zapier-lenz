@@ -680,7 +680,7 @@ module.exports = {
       { key: 'citations_unchecked', label: 'Citations Not Checked', type: 'integer' },
       { key: 'citations_skipped', label: 'Citations Skipped Because' },
       { key: 'claims_checked', label: 'Claims Checked', type: 'integer' },
-      { key: 'deep_checks', label: 'Deep Checks Run', type: 'integer' },
+      { key: 'deep_checks', label: 'Full Checks Run', type: 'integer' },
       { key: 'unchecked_claims', label: 'Claims Not Checked', type: 'integer' },
       { key: 'input_truncated', label: 'Input Truncated', type: 'boolean' },
       { key: 'sources', label: 'Sources Read', type: 'integer' },

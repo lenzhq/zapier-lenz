@@ -56,11 +56,11 @@ New Zaps build on three actions, matching the Lenz API (`POST /api/v1/review`, `
 
 ## Checks and pricing
 
-Every account draws from one pool of **checks** (`1 surfaced finding = 1 check`):
+Every account draws from one pool of **checks** (`1 action = 1 check`):
 
 - **Fact check** (`Review a Draft` fact findings and `Check Statements` with `fact`): **1 check** per statement checked. Full four-stage escalations inside `/review` and `/check` are prepaid (**0 extra checks**).
 - **Citation check** (`Review a Draft` citation findings and `Check Statements` with `citation`): **1 check** per checked citation. Sources Lenz could not fetch or read and cached judgments are refunded (**0 checks**).
-- **Internal verifiers (`math`, `visual`, `logic`)**: **0 checks** when clean — clean checks pass silently without emitting a finding — and **1 check** only when an issue (`is_issue: true`) is surfaced.
+- **Internal verifiers (`math`, `visual`, `logic`)**: inside **Review a Draft**, **0 checks** when clean — clean checks pass silently without emitting a finding — and **1 check** only when an issue (`is_issue: true`) is surfaced; standalone **Check Statements** (`math` or `logic`) costs **1 check** per completed item.
 - **Extract Claims**: **1 check** per uncached call that returns at least one statement; **0 checks** when no checkable statements are found or on a cache hit (bounded by a 1,000 calls/day limit). Extraction inside **Review a Draft** carries no separate extraction charge.
 - **Per-account verdict cache**: **0 checks** (cache hits return near-instantly). Fact-check verdicts are cached strictly per account — never shared across customers — for **24 hours** by default, and **1 hour** for time-sensitive statements.
 
