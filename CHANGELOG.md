@@ -5,8 +5,8 @@ mechanics live in [README.md](README.md#building-and-pushing).
 
 ## 4.1.0
 
-- Feature: Expose canonical , ,  (, , triage counts), and  on **Review a Draft** and **Check Statements** outputs.
-- Refactor: Canonical actions now send only canonical  fields (, ) with zero deprecated API usage.
+- Feature: Expose canonical `result`, `findings[].triage`, `stats` (`sources`, `domains`, triage counts), and `warnings` on **Review a Draft** and **Check Statements** outputs.
+- Refactor: Canonical actions now send only canonical `/api/v1/` fields (`max_checks`, `suggest_edits`) with zero deprecated API usage.
 - Copy: Align checks terminology and review output labels with Lenz glossary.
 
 ## 4.0.0
