@@ -33,8 +33,6 @@ const {
   isTerminal,
   outputStatus,
   jobFailure,
-  optionalInteger,
-  citationLimit,
   checksLimit,
   DEFAULT_MAX_CHECKS,
 } = require('../lib/jobs');
@@ -172,37 +170,6 @@ const SAMPLE = {
   ...NO_FAILURE,
 };
 
-// `searched_pages` is the pages the reviewers looked at for the claim. An issue
-// row carries none; the review's `claims[]` does, on the claim's `assessment`,
-// so each issue reads the pages of the claim with its `claim_index`.
-const pagesByClaim = (claims) => {
-  const byIndex = new Map();
-  for (const c of Array.isArray(claims) ? claims : []) {
-    if (isObject(c) && isObject(c.assessment)) byIndex.set(c.index, searchedPages(c.assessment.searched_pages));
-  }
-  return byIndex;
-};
-
-// The issue rows (`issues[]`): only the claims Lenz found a problem with. A
-// row comes from the quick check (`source: assessment`) or from a deep check
-// (`source: verification`, with a key finding and a lenz.io page). The
-// suggested rewrite is the findings' correction of the claim and has NOT
-// been verified itself.
-//
-// `searched_pages` is read from the issue's claim (see pagesByClaim).
-const shapeIssue = (row, pages) => ({
-  claim: row.claim || '',
-  verdict: row.verdict || '',
-  confidence: row.confidence || '',
-  source: row.source || '',
-  key_finding: row.key_finding || '',
-  rationale: row.rationale || '',
-  suggested_rewrite: row.suggested_rewrite || '',
-  url: row.url || '',
-  verification_id: row.verification_id || '',
-  searched_pages: pages.get(row.claim_index) || [],
-});
-
 const shapeUncheckedItem = (row) => {
   const item = isObject(row) ? row : {};
   return {
@@ -214,76 +181,67 @@ const shapeUncheckedItem = (row) => {
 };
 
 // One shaper for the signed callback (`review`, view=full) and the read by id
-// (getReview): the server builds both with the same projection.
+// (getReview): the server builds both with the same projection. Reads only
+// canonical fields (`result`, `findings`, `unchecked`, `stats`, `warnings`,
+// `credits`, `failure`) and derives backwards-compatible output keys from them.
 const shapeReview = (reviewId, review) => {
   const r = review || {};
-  const summary = r.summary || {};
-  const citationCounts = summary.citation_checks || {};
-  const verifiers = isObject(summary.verifiers) ? summary.verifiers : null;
-  const factCounts = verifiers && isObject(verifiers.fact) ? verifiers.fact : null;
-  const citVerifierCounts = verifiers && isObject(verifiers.citation) ? verifiers.citation : null;
-  const pages = pagesByClaim(r.claims);
-  const hasFindings = Array.isArray(r.findings);
-  const findings = hasFindings ? r.findings.map(shapeFinding) : [];
+  const rawFindings = Array.isArray(r.findings) ? r.findings.filter(isObject) : [];
+  const findings = rawFindings.map(shapeFinding);
   const unchecked = Array.isArray(r.unchecked) ? r.unchecked.map(shapeUncheckedItem) : [];
   const warnings = shapeWarnings(r.warnings);
-  const citationWarning = warnings.find((w) => w.verifier === 'citation' && w.code);
-  const issues = Array.isArray(r.issues)
-    ? r.issues.map((row) => shapeIssue(row, pages))
-    : hasFindings
-      ? r.findings
-          .filter((f) => isObject(f) && f.verifier !== 'citation' && isFindingIssue(f))
-          .map((f) => {
-            const fact = isObject(f.fact) ? f.fact : {};
-            const suggestion = isObject(f.suggestion) ? f.suggestion : {};
-            return {
-              claim: f.statement || f.claim || '',
-              verdict: LEGACY_ISSUE_VERDICT[f.verdict] || f.verdict || '',
-              confidence: f.confidence || '',
-              source: fact.url ? 'verification' : 'assessment',
-              key_finding: f.rationale || '',
-              rationale: f.rationale || '',
-              suggested_rewrite: suggestion.rewrite || f.suggested_rewrite || '',
-              url: fact.url || '',
-              verification_id: fact.verification_id || '',
-              searched_pages: searchedPages(fact.sources || fact.searched_pages),
-            };
-          })
-      : [];
-  const citationIssues = Array.isArray(r.citation_issues)
-    ? r.citation_issues.map(shapeCitationIssue)
-    : hasFindings
-      ? r.findings
-          .filter((f) => isObject(f) && f.verifier === 'citation' && isFindingIssue(f))
-          .map((f) => {
-            const citation = isObject(f.citation) ? f.citation : {};
-            const cited = isObject(citation.cited) ? citation.cited : {};
-            const source = isObject(citation.source) ? citation.source : {};
-            return shapeCitationIssue({
-              reference: cited.reference || '',
-              cited_url: cited.url || '',
-              doi: cited.doi || '',
-              statement: f.statement || '',
-              finding:
-                citation.reason ||
-                (typeof f.verdict === 'string' && f.verdict ? f.verdict.toLowerCase().replace(/\s+/g, '_') : ''),
-              rationale: f.rationale || '',
-              snippet: citation.snippet || '',
-              page_title: source.title || '',
-            });
-          })
-      : [];
+  const citationSkipWarning = warnings.find(
+    (w) => w.verifier === 'citation' && w.code && w.code !== 'limit_exceeded',
+  );
+  const issues = rawFindings
+    .filter((f) => f.verifier !== 'citation' && isFindingIssue(f))
+    .map((f) => {
+      const fact = isObject(f.fact) ? f.fact : {};
+      const suggestion = isObject(f.suggestion) ? f.suggestion : {};
+      return {
+        claim: f.statement || '',
+        verdict: LEGACY_ISSUE_VERDICT[f.verdict] || f.verdict || '',
+        confidence: f.confidence || '',
+        source: fact.url ? 'verification' : 'assessment',
+        key_finding: f.rationale || '',
+        rationale: f.rationale || '',
+        suggested_rewrite: suggestion.rewrite || '',
+        url: fact.url || '',
+        verification_id: fact.verification_id || '',
+        searched_pages: searchedPages(fact.sources),
+      };
+    });
+  const citationIssues = rawFindings
+    .filter((f) => f.verifier === 'citation' && isFindingIssue(f))
+    .map((f) => {
+      const citation = isObject(f.citation) ? f.citation : {};
+      const cited = isObject(citation.cited) ? citation.cited : {};
+      const source = isObject(citation.source) ? citation.source : {};
+      return shapeCitationIssue({
+        reference: cited.reference || '',
+        cited_url: cited.url || '',
+        doi: cited.doi || '',
+        statement: f.statement || '',
+        finding:
+          citation.reason ||
+          (typeof f.verdict === 'string' && f.verdict ? f.verdict.toLowerCase().replace(/\s+/g, '_') : ''),
+        rationale: f.rationale || '',
+        snippet: citation.snippet || '',
+        page_title: source.title || '',
+      });
+    });
   const apiStatus = r.status || 'queued';
   const status = outputStatus(apiStatus);
   const result = typeof r.result === 'string' ? r.result : '';
+  const outcome = result === 'needs_review' ? 'issues_found' : result;
   return {
     review_id: r.review_id || reviewId,
     status,
-    // clean | issues_found | incomplete | unchecked, once the review ends (deprecated in favor of result).
-    outcome: r.outcome || '',
+    // Derived from canonical `result` for backwards compatibility with saved Zaps.
+    outcome,
     // clean | needs_review | issues_found | incomplete | unchecked, once the review ends.
     result,
-    clean: result ? result === 'clean' : r.outcome === 'clean',
+    clean: result === 'clean',
     finding_count: findings.length,
     findings,
     unchecked,
@@ -291,34 +249,31 @@ const shapeReview = (reviewId, review) => {
     issues,
     citation_issue_count: citationIssues.length,
     citation_issues: citationIssues,
-    citations_checked: citVerifierCounts ? (citVerifierCounts.checked ?? 0) : (citationCounts.checked ?? 0),
+    citations_checked: rawFindings.filter(
+      (f) => f.verifier === 'citation' && f.status === 'completed' && f.triage !== 'not_checked',
+    ).length,
     // Unreadable or failed citations are refunded; they are not issues.
-    citations_unchecked: citVerifierCounts
-      ? (citVerifierCounts.unchecked ?? 0) + (citVerifierCounts.failed ?? 0)
-      : (citationCounts.unchecked ?? 0) + (citationCounts.failed ?? 0),
+    citations_unchecked: rawFindings.filter(
+      (f) => f.verifier === 'citation' && (f.status === 'failed' || f.triage === 'not_checked'),
+    ).length,
     // Why citations were asked for and NOT checked: url_input, switched_off
     // or insufficient_credits. The review still completes without them, and
-    // its outcome then says nothing about citations, so Clean alone cannot
+    // its result then says nothing about citations, so Clean alone cannot
     // tell a draft whose citations passed from one whose were never read.
-    citations_skipped: citationWarning ? citationWarning.code : summary.citations_skipped || '',
-    // Quick checks that completed (`verifiers.fact.quick_completed` already
-    // includes rows that were subsequently deep-checked).
-    claims_checked: factCounts
-      ? (factCounts.quick_completed ?? 0)
-      : ((summary.assessments && summary.assessments.completed) ?? 0),
-    deep_checks: factCounts
-      ? (factCounts.deep_completed ?? 0)
-      : ((summary.verifications && summary.verifications.completed) ?? 0),
-    // Claims whose quick check failed, so Lenz has no verdict on them: a
-    // review with these and no issues is `incomplete`, not clean.
-    // `failures[]` also holds claims whose DEEP check failed after a quick
-    // verdict (stage `verification`); those were checked.
+    citations_skipped: citationSkipWarning ? citationSkipWarning.code : '',
+    claims_checked: rawFindings.filter((f) => f.verifier === 'fact' && f.status === 'completed').length,
+    deep_checks: rawFindings.filter(
+      (f) =>
+        f.verifier === 'fact' &&
+        f.status === 'completed' &&
+        isObject(f.fact) &&
+        Boolean(f.fact.verification_id || f.fact.url),
+    ).length,
     unchecked_claims:
-      typeof summary.unchecked_statements === 'number'
-        ? summary.unchecked_statements
-        : (r.failures || []).filter((f) => f.stage !== 'verification').length,
+      unchecked.filter((u) => u.verifier === 'fact').length +
+      rawFindings.filter((f) => f.verifier === 'fact' && f.status === 'failed').length,
     // Past 150,000 characters (50,000 for URLs) the draft is cut, not refused.
-    input_truncated: warnings.some((w) => w.code === 'input_truncated') || summary.input_truncated === true,
+    input_truncated: warnings.some((w) => w.code === 'input_truncated'),
     sources: statCount(r.stats, 'sources'),
     domains: statCount(r.stats, 'domains'),
     ...triageCounts(r.stats),
@@ -375,29 +330,14 @@ const reviewInput = (bundle) => {
     input.suggest_edits === 'true' ||
     input.suggestEdits === true ||
     input.suggestEdits === 'true';
-  const legacyMaxVerifications = optionalInteger(input.maxVerifications);
-  const rawLegacyMaxCitations = optionalInteger(input.maxCitations);
-  const legacyMaxCitations = citationLimit(input.maxCitations);
-  const hasLegacyDepth = typeof input.depth === 'string' && input.depth.trim() !== '';
-  const hasLegacyEscalate =
-    maxChecks === undefined &&
-    (legacyMaxVerifications !== undefined || rawLegacyMaxCitations !== undefined || hasLegacyDepth);
+  // Always send the canonical top-level `max_checks` (default 30) and never
+  // the deprecated `escalate` / `max_citations` keys. Saved Zaps carrying
+  // legacy `maxCitations: 0` are NOT mapped to `max_checks: 0` (which would
+  // disable fact checks too).
   const res = {
     text: input.text,
     language: input.language || undefined,
-    // When Max Checks is left blank on a new Zap (no legacy escalate inputs
-    // set), send the canonical default (`30`) explicitly so POST /review and
-    // /review/file enable unified budget checking across all verifiers
-    // including citations. Saved Zaps that still carry `maxVerifications` or
-    // `maxCitations` preserve their legacy `escalate` behaviour.
-    ...(hasLegacyEscalate
-      ? {
-          maxVerifications: legacyMaxVerifications,
-          maxCitations: legacyMaxCitations,
-        }
-      : {
-          maxChecks: maxChecks !== undefined ? maxChecks : DEFAULT_MAX_CHECKS,
-        }),
+    maxChecks: maxChecks !== undefined ? maxChecks : DEFAULT_MAX_CHECKS,
     ...(suggestEdits ? { suggestEdits: true } : {}),
     visibility: input.visibility || undefined,
   };
@@ -426,8 +366,6 @@ const reviewKey = (z, bundle, input, callbackUrl) => {
     input.language,
     input.maxChecks,
     input.suggestEdits ? '1' : '',
-    input.maxVerifications,
-    input.maxCitations,
     input.visibility,
     input.supplied_sources ? JSON.stringify(input.supplied_sources) : '',
   ];
@@ -507,8 +445,6 @@ const perform = async (z, bundle) => {
           language: input.language,
           maxChecks: input.maxChecks,
           suggestEdits: input.suggestEdits,
-          maxVerifications: input.maxVerifications,
-          maxCitations: input.maxCitations,
           visibility: input.visibility,
           suppliedSources: input.supplied_sources,
           ...(pageRange.startPage !== undefined ? { startPage: pageRange.startPage } : {}),

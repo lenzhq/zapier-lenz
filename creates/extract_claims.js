@@ -56,39 +56,26 @@ const SAMPLE = {
 };
 
 const shapeExtraction = (result) => {
-  const hasStatements = Array.isArray(result.statements);
-  const rawList = hasStatements
-    ? result.statements
-    : Array.isArray(result.claims)
-      ? result.claims
-      : [];
+  const rawList = Array.isArray(result.statements) ? result.statements : [];
   const items = rawList.filter(isObject);
-  const texts = items.map((c) => c.statement || c.claim || '');
+  const texts = items.map((c) => (typeof c.statement === 'string' ? c.statement : ''));
   const located = items.length > 0 && items.every((c) => Array.isArray(c.positions));
   const out = {
     status: result.status === NO_CHECKABLE_CLAIM ? 'not_a_claim' : result.status,
+    statement: texts[0] ?? '',
+    statements: items.map((s, i) => ({
+      statement: texts[i],
+      positions: s.positions ?? null,
+    })),
     claim: texts[0] ?? '',
     identified_claims: texts.length > 1 ? texts : [],
     candidate_claims: [],
-    ...result,
+    presumed_intent: typeof result.presumed_intent === 'string' ? result.presumed_intent : '',
+    original_input: typeof result.original_input === 'string' ? result.original_input : '',
+    ...(result.language !== undefined ? { language: result.language } : {}),
   };
-  delete out.claims;
-  delete out.domain;
-  delete out.key_entities;
-  if (hasStatements) {
-    out.statement = texts[0] ?? '';
-    out.statements = items.map((s, i) => ({
-      statement: texts[i],
-      positions: s.positions ?? null,
-    }));
-  }
-  out.status = result.status === NO_CHECKABLE_CLAIM ? 'not_a_claim' : result.status;
   out.locations = located
-    ? items.map((c, i) =>
-        hasStatements
-          ? { statement: texts[i], claim: texts[i], positions: c.positions }
-          : { claim: texts[i], positions: c.positions },
-      )
+    ? items.map((c, i) => ({ statement: texts[i], claim: texts[i], positions: c.positions }))
     : null;
   return out;
 };

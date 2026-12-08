@@ -136,5 +136,43 @@
   "failure": null,
   "more_claims": [],
   "more_claim_locations": [],
-  "more_citations": []
+  "more_citations": [],
+  "result": "issues_found",
+  "stats": {
+    "triage": {
+      "fix": 1,
+      "review": 0,
+      "ok": 0,
+      "not_checked": 0
+    },
+    "completed": 1,
+    "failed": 0,
+    "unchecked": 0,
+    "sources": 0,
+    "domains": 0
+  },
+  "warnings": [],
+  "findings": [
+    {
+      "index": 0,
+      "verifier": "fact",
+      "statement": "The Eiffel Tower is in Berlin.",
+      "status": "completed",
+      "verdict": "Inaccurate",
+      "confidence": "high",
+      "triage": "fix",
+      "rationale": "Finding for The Eiffel Tower is in Berlin.",
+      "suggestion": {
+        "rewrite": "Fixed: The Eiffel Tower is in Berlin.",
+        "edits": null
+      },
+      "fact": {
+        "verification_id": "4877b151",
+        "url": "https://lenz.io/c/the-earth-is-round-4877b151",
+        "sources": []
+      },
+      "failure": null
+    }
+  ],
+  "unchecked": []
 }

@@ -65,55 +65,98 @@ const throttleDelay = (err) => JSON.parse(err.message).delay;
 const review = App.creates.review_draft.operation;
 const REVIEW_ID = 'rev12345';
 
-// Trimmed from a recorded review fixture.
+// Canonical 2026-10-11 review fixture (no deprecated summary/issues/claims/outcome keys).
 const REVIEW = {
   review_id: REVIEW_ID,
   view: 'full',
   status: 'completed',
-  outcome: 'issues_found',
+  result: 'issues_found',
   created_at: '2026-09-27T19:20:11Z',
   completed_at: '2026-09-27T19:23:02Z',
   language: 'en',
-  summary: {
-    claims_selected: 4,
-    input_truncated: false,
-    assessments: { completed: 4, failed: 0 },
-    verifications: { planned: 2, completed: 2, failed: 0 },
-    issues: 1,
+  stats: {
+    completed: 5,
+    failed: 0,
+    unchecked: 0,
+    triage: { fix: 2, review: 0, ok: 3, not_checked: 0 },
+    sources: 14,
+    domains: 6,
   },
+  warnings: [],
+  unchecked: [],
   credits: { charged: 14 },
-  issues: [
+  findings: [
     {
-      claim_index: 0,
-      claim: 'The EU AI Act entered into force in March 2024.',
-      verified_claim: null,
-      verdict: 'False',
+      index: 0,
+      verifier: 'fact',
+      statement: 'The EU AI Act entered into force in March 2024.',
+      status: 'completed',
+      verdict: 'Inaccurate',
       confidence: 'high',
-      source: 'verification',
-      verification_id: 'c9b769e1',
-      verification_url: 'https://lenz.io/api/v1/verifications/c9b769e1',
-      url: 'https://lenz.io/c/eu-ai-act-c9b769e1',
-      key_finding: 'It entered into force on 1 August 2024.',
+      triage: 'fix',
       rationale: 'Published 12 July 2024; in force 1 August 2024.',
-      suggested_rewrite: 'The EU AI Act entered into force on 1 August 2024.',
+      suggestion: { rewrite: 'The EU AI Act entered into force on 1 August 2024.' },
+      fact: {
+        verification_id: 'c9b769e1',
+        url: 'https://lenz.io/c/eu-ai-act-c9b769e1',
+        sources: [],
+      },
+      failure: null,
+    },
+    {
+      index: 1,
+      verifier: 'fact',
+      statement: 'Verified claim 2.',
+      status: 'completed',
+      verdict: 'Accurate',
+      confidence: 'high',
+      triage: 'ok',
+      rationale: 'Confirmed.',
+      fact: { verification_id: 'v2', url: 'https://lenz.io/c/v2', sources: [] },
+      failure: null,
+    },
+    {
+      index: 2,
+      verifier: 'fact',
+      statement: 'Verified claim 3.',
+      status: 'completed',
+      verdict: 'Accurate',
+      confidence: 'high',
+      triage: 'ok',
+      rationale: 'Confirmed.',
+      fact: { sources: [] },
+      failure: null,
+    },
+    {
+      index: 3,
+      verifier: 'fact',
+      statement: 'Verified claim 4.',
+      status: 'completed',
+      verdict: 'Accurate',
+      confidence: 'high',
+      triage: 'ok',
+      rationale: 'Confirmed.',
+      fact: { sources: [] },
+      failure: null,
+    },
+    {
+      index: 0,
+      verifier: 'citation',
+      statement: 'A said B.',
+      status: 'completed',
+      verdict: 'Contradicted',
+      confidence: 'high',
+      triage: 'fix',
+      rationale: 'The page says C.',
+      citation: {
+        reason: 'contradicted',
+        snippet: 'A said C.',
+        cited: { reference: 'https://example.org/a', url: 'https://example.org/a', doi: null },
+        source: { title: 'A' },
+      },
       failure: null,
     },
   ],
-  failures: [],
-  citation_issues: [
-    {
-      citation_index: 0,
-      reference: 'https://example.org/a',
-      cited_url: 'https://example.org/a',
-      doi: null,
-      statement: 'A said B.',
-      finding: 'contradicted',
-      snippet: 'A said C.',
-      rationale: 'The page says C.',
-      page_title: 'A',
-    },
-  ],
-  claims: [],
 };
 
 const reviewEvent = (over = {}) => ({
@@ -155,7 +198,7 @@ describe('creates.review_draft perform', () => {
     );
   });
 
-  it('defaults blank max_checks to 30 and clamps values over 100, while preserving legacy saved-Zap escalate inputs', async () => {
+  it('defaults blank max_checks to 30 and clamps values over 100, never sending deprecated escalate/maxCitations', async () => {
     const client = mockClient();
     await appTester(review.perform, { authData: AUTH, inputData: { text: 'Draft.', max_checks: '' } });
     await appTester(review.perform, { authData: AUTH, inputData: { text: 'Draft.', max_checks: '250' } });
@@ -173,9 +216,11 @@ describe('creates.review_draft perform', () => {
     expect(client.review.mock.calls[0][0].maxVerifications).toBeUndefined();
     expect(client.review.mock.calls[1][0].maxChecks).toBe(100);
     expect(client.review.mock.calls[2][0].maxChecks).toBe(0);
-    expect(client.review.mock.calls[3][0]).toMatchObject({ maxVerifications: 3, maxCitations: 5 });
-    expect(client.review.mock.calls[3][0].maxChecks).toBeUndefined();
-    expect(client.review.mock.calls[4][0].maxChecks).toBeUndefined();
+    // Legacy escalate knobs are ignored; maxCitations: 0 is NOT mapped to max_checks: 0.
+    expect(client.review.mock.calls[3][0].maxChecks).toBe(30);
+    expect(client.review.mock.calls[3][0].maxVerifications).toBeUndefined();
+    expect(client.review.mock.calls[3][0].maxCitations).toBeUndefined();
+    expect(client.review.mock.calls[4][0].maxChecks).toBe(30);
     expect(client.review.mock.calls[4][0].maxVerifications).toBeUndefined();
     expect(client.review.mock.calls[4][0].maxCitations).toBeUndefined();
   });
@@ -291,7 +336,7 @@ describe('creates.review_draft performResume', () => {
       verdict: 'False',
       confidence: 'high',
       source: 'verification',
-      key_finding: 'It entered into force on 1 August 2024.',
+      key_finding: 'Published 12 July 2024; in force 1 August 2024.',
       rationale: 'Published 12 July 2024; in force 1 August 2024.',
       suggested_rewrite: 'The EU AI Act entered into force on 1 August 2024.',
       url: 'https://lenz.io/c/eu-ai-act-c9b769e1',
@@ -303,7 +348,7 @@ describe('creates.review_draft performResume', () => {
 
   it('a clean review reads as clean', async () => {
     mockClient();
-    const clean = { ...REVIEW, outcome: 'clean', issues: [], citation_issues: [] };
+    const clean = { ...REVIEW, result: 'clean', findings: [] };
     const out = await appTester(review.performResume, resumeReview(callback(reviewEvent({ review: clean }))));
 
     expect(out).toMatchObject({ clean: true, issue_count: 0, issues: [] });
@@ -665,20 +710,21 @@ describe('every branch returns exactly the declared output keys', () => {
 });
 
 describe('Review a Draft edges', () => {
-  it('0 deep checks is sent as 0 (quick checks only), not left to the default', async () => {
+  it('legacy maxVerifications/maxCitations inputs are ignored and default maxChecks (30) is sent', async () => {
     const client = mockClient();
     await appTester(review.perform, { authData: AUTH, inputData: { text: 'x', maxVerifications: '0', visibility: 'unlisted' } });
 
     const sent = client.review.mock.calls[0][0];
-    expect(sent.maxVerifications).toBe(0);
+    expect(sent.maxChecks).toBe(30);
+    expect(sent.maxVerifications).toBeUndefined();
     expect(sent.visibility).toBe('unlisted');
   });
 
   it('a value that is not a number is left to the server default', async () => {
     const client = mockClient();
-    await appTester(review.perform, { authData: AUTH, inputData: { text: 'x', maxVerifications: 'abc' } });
+    await appTester(review.perform, { authData: AUTH, inputData: { text: 'x', max_checks: 'abc' } });
 
-    expect(client.review.mock.calls[0][0].maxVerifications).toBeUndefined();
+    expect(client.review.mock.calls[0][0].maxChecks).toBe(30);
   });
 
   it('reads by id when the callback review has no status', async () => {
@@ -690,7 +736,7 @@ describe('Review a Draft edges', () => {
 
   it('a failed review with no failure block still reads as failed', async () => {
     mockClient();
-    const failed = { ...REVIEW, status: 'failed', outcome: null, issues: [], citation_issues: [], failure: null };
+    const failed = { ...REVIEW, status: 'failed', result: null, findings: [], failure: null };
     const out = await appTester(
       review.performResume,
       resumeReview(callback(reviewEvent({ event: 'review.failed', status: 'failed', review: failed }))),
@@ -703,15 +749,13 @@ describe('Review a Draft edges', () => {
     mockClient();
     const skipped = {
       ...REVIEW,
-      summary: {
-        ...REVIEW.summary,
-        assessments: { completed: 3, failed: 1 },
-        citations_skipped: 'insufficient_credits',
-        citation_checks: { checked: 0, unchecked: 0, failed: 0 },
-      },
-      failures: [
-        { claim_index: 2, stage: 'assessment' },
-        { claim_index: 3, stage: 'verification' },
+      result: 'incomplete',
+      warnings: [{ code: 'insufficient_credits', verifier: 'citation', message: 'Not enough checks.' }],
+      findings: [
+        { index: 0, verifier: 'fact', statement: 'C1', status: 'completed', verdict: 'Accurate', confidence: 'high', triage: 'ok', fact: { sources: [] } },
+        { index: 1, verifier: 'fact', statement: 'C2', status: 'completed', verdict: 'Accurate', confidence: 'high', triage: 'ok', fact: { sources: [] } },
+        { index: 2, verifier: 'fact', statement: 'C3', status: 'completed', verdict: 'Accurate', confidence: 'high', triage: 'ok', fact: { sources: [] } },
+        { index: 3, verifier: 'fact', statement: 'C4', status: 'failed', verdict: null, confidence: null, triage: 'not_checked', failure: { code: 'upstream_unavailable', detail: 'Down.' } },
       ],
     };
     const out = await appTester(review.performResume, resumeReview(callback(reviewEvent({ review: skipped }))));
@@ -797,12 +841,13 @@ describe('a citation limit above the 20 one run takes counts as 20', () => {
     expect(client.citecheck.mock.calls.map(([input]) => input.maxCitations)).toEqual([20, 20, undefined, undefined]);
   });
 
-  it('Review a Draft: 100 is sent as 20, 5 as 5, blank skips citations', async () => {
+  it('Review a Draft: legacy maxCitations is ignored and canonical maxChecks (30) is always sent', async () => {
     const client = mockClient();
-    for (const value of ['100', '5', '']) {
+    for (const value of ['100', '5', '0', '']) {
       await appTester(review.perform, { authData: AUTH, inputData: { text: 'x', maxCitations: value } });
     }
-    expect(client.review.mock.calls.map(([input]) => input.maxCitations)).toEqual([20, 5, undefined]);
+    expect(client.review.mock.calls.map(([input]) => input.maxChecks)).toEqual([30, 30, 30, 30]);
+    expect(client.review.mock.calls.map(([input]) => input.maxCitations)).toEqual([undefined, undefined, undefined, undefined]);
   });
 });
 

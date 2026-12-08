@@ -105,17 +105,18 @@ const shapeCheck = (checkId, check) => {
   const c = check || {};
   const findings = Array.isArray(c.findings) ? c.findings.map(shapeFinding) : [];
   const warnings = shapeWarnings(c.warnings);
-  const issueCount = findings.filter((f) => f.is_issue === true).length;
+  const issueCount = findings.filter((f) => f.triage === 'fix' || f.triage === 'review').length;
   const apiStatus = c.status || 'queued';
   const status = outputStatus(apiStatus);
   const result = typeof c.result === 'string' ? c.result : '';
+  const outcome = result === 'needs_review' ? 'issues_found' : result;
   return {
     check_id: c.check_id || checkId,
     verifier: c.verifier || 'fact',
     status,
-    outcome: c.outcome || '',
+    outcome,
     result,
-    clean: result ? result === 'clean' : c.outcome === 'clean',
+    clean: result === 'clean',
     finding_count: findings.length,
     issue_count: issueCount,
     findings,

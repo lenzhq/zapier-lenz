@@ -141,5 +141,57 @@
   "failure": null,
   "more_claims": [],
   "more_claim_locations": [],
-  "more_citations": []
+  "more_citations": [],
+  "result": "issues_found",
+  "stats": {
+    "triage": {
+      "fix": 1,
+      "review": 0,
+      "ok": 1,
+      "not_checked": 0
+    },
+    "completed": 2,
+    "failed": 0,
+    "unchecked": 0,
+    "sources": 0,
+    "domains": 0
+  },
+  "warnings": [],
+  "findings": [
+    {
+      "index": 0,
+      "verifier": "fact",
+      "statement": "The EU AI Act took effect in March 2024.",
+      "status": "completed",
+      "verdict": "Accurate",
+      "confidence": "high",
+      "triage": "ok",
+      "rationale": null,
+      "suggestion": null,
+      "fact": {
+        "verification_id": null,
+        "url": null,
+        "sources": []
+      },
+      "failure": null
+    },
+    {
+      "index": 1,
+      "verifier": "fact",
+      "statement": "The Eiffel Tower is in Berlin.",
+      "status": "completed",
+      "verdict": "Inaccurate",
+      "confidence": "high",
+      "triage": "fix",
+      "rationale": null,
+      "suggestion": null,
+      "fact": {
+        "verification_id": null,
+        "url": null,
+        "sources": []
+      },
+      "failure": null
+    }
+  ],
+  "unchecked": []
 }

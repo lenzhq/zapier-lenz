@@ -192,5 +192,86 @@
   "failure": null,
   "more_claims": [],
   "more_claim_locations": [],
-  "more_citations": []
+  "more_citations": [],
+  "result": "clean",
+  "stats": {
+    "triage": {
+      "fix": 0,
+      "review": 0,
+      "ok": 3,
+      "not_checked": 0
+    },
+    "completed": 3,
+    "failed": 0,
+    "unchecked": 0,
+    "sources": 0,
+    "domains": 0
+  },
+  "warnings": [],
+  "findings": [
+    {
+      "index": 0,
+      "verifier": "fact",
+      "statement": "The EU AI Act took effect in March 2024.",
+      "status": "completed",
+      "verdict": "Accurate",
+      "confidence": "high",
+      "triage": "ok",
+      "rationale": null,
+      "suggestion": null,
+      "fact": {
+        "verification_id": null,
+        "url": null,
+        "sources": []
+      },
+      "failure": null
+    },
+    {
+      "index": 0,
+      "verifier": "citation",
+      "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
+      "status": "completed",
+      "verdict": null,
+      "confidence": null,
+      "triage": "ok",
+      "rationale": null,
+      "citation": {
+        "reason": null,
+        "snippet": null,
+        "cited": {
+          "reference": "a report from the ministry",
+          "url": "https://example.gov/report-2024",
+          "doi": null
+        },
+        "source": {
+          "title": null
+        }
+      },
+      "failure": null
+    },
+    {
+      "index": 1,
+      "verifier": "citation",
+      "statement": "The agency said so in a statement.",
+      "status": "completed",
+      "verdict": null,
+      "confidence": null,
+      "triage": "ok",
+      "rationale": null,
+      "citation": {
+        "reason": null,
+        "snippet": null,
+        "cited": {
+          "reference": "a statement",
+          "url": "https://example.org/statement",
+          "doi": null
+        },
+        "source": {
+          "title": null
+        }
+      },
+      "failure": null
+    }
+  ],
+  "unchecked": []
 }

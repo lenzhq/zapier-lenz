@@ -53,9 +53,8 @@ const mockClient = (over = {}) => {
 const CHECK_COMPLETED = {
   check_id: CHECK_ID,
   verifier: 'fact',
-  depth: 'quick',
   status: 'completed',
-  outcome: 'issues_found',
+  result: 'issues_found',
   created_at: '2026-10-11T10:00:00Z',
   completed_at: '2026-10-11T10:00:12Z',
   language: 'en',
@@ -68,14 +67,13 @@ const CHECK_COMPLETED = {
       status: 'completed',
       verdict: 'Inaccurate',
       confidence: 'high',
-      is_issue: true,
+      triage: 'fix',
       rationale: 'Entered into force 1 August 2024.',
       suggestion: { rewrite: 'The EU AI Act entered into force on 1 August 2024.' },
       fact: {
-        depth: 'deep',
         verification_id: 'ver_1',
         url: 'https://lenz.io/c/eu-ai-act-ver_1',
-        searched_pages: [{ title: 'EUR-Lex', url: 'https://eur-lex.europa.eu/eli/reg/2024/1689/oj' }],
+        sources: [{ title: 'EUR-Lex', url: 'https://eur-lex.europa.eu/eli/reg/2024/1689/oj' }],
       },
       failure: null,
     },
@@ -86,10 +84,10 @@ const CHECK_COMPLETED = {
       status: 'completed',
       verdict: 'Accurate',
       confidence: 'high',
-      is_issue: false,
+      triage: 'ok',
       rationale: 'Located on the Champ de Mars in Paris.',
       suggestion: null,
-      fact: { depth: 'quick', searched_pages: [] },
+      fact: { sources: [] },
       failure: null,
     },
     {
@@ -99,7 +97,7 @@ const CHECK_COMPLETED = {
       status: 'failed',
       verdict: null,
       confidence: null,
-      is_issue: false,
+      triage: 'not_checked',
       rationale: null,
       failure: {
         code: 'no_checkable_claim',
@@ -531,19 +529,16 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         getReview: jest.fn().mockResolvedValue({
           review_id: 'rev_2026',
           status: 'completed',
-          outcome: 'issues_found',
-          summary: {
-            verifiers: {
-              fact: { quick_completed: 3, deep_completed: 1 },
-              citation: { checked: 2, unchecked: 1, failed: 1 },
-            },
-            findings_total: 2,
-            issues_found: 2,
-            unchecked_statements: 2,
-            unchecked_citations: 2,
-            citations_skipped: null,
-            input_truncated: false,
+          result: 'issues_found',
+          stats: {
+            completed: 2,
+            failed: 0,
+            unchecked: 2,
+            triage: { fix: 2, review: 0, ok: 0, not_checked: 0 },
+            sources: 6,
+            domains: 3,
           },
+          warnings: [],
           credits: { charged: 15 },
           findings: [
             {
@@ -553,7 +548,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
               status: 'completed',
               verdict: 'Inaccurate',
               confidence: 'high',
-              is_issue: true,
+              triage: 'fix',
               rationale: 'Entered into force 1 August 2024.',
               suggestion: { rewrite: 'The EU AI Act entered into force on 1 August 2024.' },
               fact: {
@@ -570,7 +565,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
               status: 'completed',
               verdict: 'Contradicted',
               confidence: 'high',
-              is_issue: true,
+              triage: 'fix',
               rationale: 'Source says 8,848.86m.',
               citation: {
                 reason: 'contradicted',
@@ -607,16 +602,17 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       expect(out).toMatchObject({
         review_id: 'rev_2026',
         status: 'completed',
+        result: 'issues_found',
         outcome: 'issues_found',
         clean: false,
         finding_count: 2,
         issue_count: 1,
         citation_issue_count: 1,
-        claims_checked: 3,
+        claims_checked: 1,
         deep_checks: 1,
-        citations_checked: 2,
-        citations_unchecked: 2,
-        unchecked_claims: 2,
+        citations_checked: 1,
+        citations_unchecked: 0,
+        unchecked_claims: 1,
         credits_charged: 15,
       });
       expect(out.findings[0]).toMatchObject({
@@ -768,21 +764,13 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       });
     });
 
-    it('review_draft shapes stats.{sources,domains} and warnings[], deriving input_truncated and citations_skipped with summary fallback', async () => {
+    it('review_draft shapes stats.{sources,domains} and warnings[], deriving input_truncated and citations_skipped strictly from warnings', async () => {
       mockClient({
         getReview: jest.fn().mockResolvedValue({
           review_id: 'rev_stats_1',
           status: 'completed',
-          outcome: 'clean',
-          summary: {
-            verifiers: {
-              fact: { quick_completed: 4, deep_completed: 1 },
-              citation: { checked: 0, unchecked: 0, failed: 0 },
-            },
-            citations_skipped: null,
-            input_truncated: false,
-          },
-          stats: { sources: 18, domains: 7 },
+          result: 'clean',
+          stats: { sources: 18, domains: 7, completed: 2, triage: { fix: 0, review: 0, ok: 2, not_checked: 0 } },
           warnings: [
             {
               code: 'input_truncated',
@@ -797,8 +785,29 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
             null,
             { code: null, verifier: null, message: null },
           ],
-          credits: { charged: 4 },
-          findings: [],
+          credits: { charged: 2 },
+          findings: [
+            {
+              index: 0,
+              verifier: 'fact',
+              statement: 'Claim 1.',
+              status: 'completed',
+              verdict: 'Accurate',
+              confidence: 'high',
+              triage: 'ok',
+              fact: { verification_id: 'v1', url: 'https://lenz.io/workbench/v1', sources: [] },
+            },
+            {
+              index: 1,
+              verifier: 'fact',
+              statement: 'Claim 2.',
+              status: 'completed',
+              verdict: 'Accurate',
+              confidence: 'high',
+              triage: 'ok',
+              fact: { sources: [] },
+            },
+          ],
         }),
       });
 
@@ -811,7 +820,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         domains: 7,
         input_truncated: true,
         citations_skipped: 'insufficient_credits',
-        claims_checked: 4,
+        claims_checked: 2,
         deep_checks: 1,
         citations_checked: 0,
         citations_unchecked: 0,
@@ -835,9 +844,12 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         getReview: jest.fn().mockResolvedValue({
           review_id: 'rev_stats_no_domains',
           status: 'completed',
-          outcome: 'clean',
-          summary: { input_truncated: true, citations_skipped: 'url_input' },
+          result: 'clean',
           stats: { sources: 12, domains: null },
+          warnings: [
+            { code: 'input_truncated', verifier: null, message: 'Truncated.' },
+            { code: 'url_input', verifier: 'citation', message: 'Skipped on URL input.' },
+          ],
           findings: [],
         }),
       });
@@ -848,7 +860,6 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       expect(outNoDomains).toMatchObject({
         sources: 12,
         domains: 0,
-        warnings: [],
         input_truncated: true,
         citations_skipped: 'url_input',
       });
@@ -858,8 +869,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         getReview: jest.fn().mockResolvedValue({
           review_id: 'rev_stats_missing',
           status: 'completed',
-          outcome: 'clean',
-          summary: {},
+          result: 'clean',
           findings: [],
         }),
       });
@@ -1005,15 +1015,15 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         sources: 10,
         domains: 4,
         issue_count: 1,
-        citation_issue_count: 0,
+        citation_issue_count: 1,
       });
       expect(out.findings.map((f) => [f.triage, f.is_issue])).toEqual([
         ['review', true],
-        ['review', false],
+        ['review', true],
         ['ok', false],
       ]);
 
-      // result === 'clean' sets clean: true even when outcome is omitted
+      // result === 'clean' sets clean: true and derives outcome: 'clean' even when outcome is omitted
       mockClient({
         getReview: jest.fn().mockResolvedValue({
           review_id: 'rev_clean',
@@ -1029,7 +1039,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       });
       expect(cleanOut).toMatchObject({
         result: 'clean',
-        outcome: '',
+        outcome: 'clean',
         clean: true,
         triage_ok: 1,
         completed_count: 1,

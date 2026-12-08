@@ -13,5 +13,17 @@
     }
   ],
   "presumed_intent": "Verify reported figures",
-  "original_input": "https://example.com/an-article"
+  "original_input": "https://example.com/an-article",
+  "statements": [
+    {
+      "statement": "Alpha rose 5% in 2024.",
+      "positions": [
+        {
+          "start": null,
+          "end": null,
+          "text": "Alpha rose 5% in 2024."
+        }
+      ]
+    }
+  ]
 }

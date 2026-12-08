@@ -13,5 +13,17 @@
     }
   ],
   "presumed_intent": "Verify reported figures",
-  "original_input": "Alpha rose 5% in 2024. Beta fell 3% last year."
+  "original_input": "Alpha rose 5% in 2024. Beta fell 3% last year.",
+  "statements": [
+    {
+      "statement": "Alpha rose 5% in 2024.",
+      "positions": [
+        {
+          "start": 3,
+          "end": 25,
+          "text": "Alpha rose 5% in 2024."
+        }
+      ]
+    }
+  ]
 }

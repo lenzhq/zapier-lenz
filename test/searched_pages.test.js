@@ -152,35 +152,30 @@ describe('creates.review_draft searched_pages', () => {
   const SECRET = 'whsec_test';
   const AUTH = { access_token: 'lat_good', webhook_secret: SECRET };
 
-  const issue = (claimIndex) => ({
-    claim_index: claimIndex,
-    claim: `Claim ${claimIndex}`,
-    verdict: 'False',
+  const finding = (index, sources) => ({
+    index,
+    verifier: 'fact',
+    statement: `Claim ${index}`,
+    status: 'completed',
+    verdict: 'Inaccurate',
     confidence: 'high',
-    source: 'assessment',
-    verification_id: null,
-    url: null,
-    key_finding: null,
+    triage: 'fix',
     rationale: 'Reviewers disagree.',
-    suggested_rewrite: null,
-    failure: null,
+    fact: sources === undefined ? {} : { sources },
   });
-
-  const claim = (index, pages) => ({ index, claim: `Claim ${index}`, assessment: { status: 'completed', searched_pages: pages } });
 
   const REVIEW = {
     review_id: 'rev12345',
     status: 'completed',
-    outcome: 'issues_found',
-    summary: { assessments: { completed: 3, failed: 0 }, verifications: { completed: 0 } },
+    result: 'issues_found',
+    stats: { completed: 3, failed: 0, unchecked: 0, triage: { fix: 3, review: 0, ok: 0, not_checked: 0 } },
     credits: { charged: 3 },
-    issues: [issue(2), issue(0), issue(7)],
-    failures: [],
-    citation_issues: [],
-    claims: [
-      claim(0, [PAGE, { title: 'Bad', url: 'https://u:p@example.org' }]),
-      claim(1, [{ title: 'Other', url: 'https://example.org/o' }]),
-      claim(2, undefined),
+    warnings: [],
+    unchecked: [],
+    findings: [
+      finding(2, undefined),
+      finding(0, [PAGE, { title: 'Bad', url: 'https://u:p@example.org' }]),
+      finding(7, undefined),
     ],
   };
 
@@ -198,30 +193,32 @@ describe('creates.review_draft searched_pages', () => {
     return { content, headers: { 'Http-Content-Type': 'application/json', 'Http-X-Lenz-Signature': sig } };
   };
 
-  it('joins each issue to its claim by claim_index (signed callback)', async () => {
+  it('reads fact.sources on each finding into issues[].searched_pages (signed callback)', async () => {
     LenzClient.mockImplementation(() => ({ getReview: jest.fn() }));
     const out = await appTester(review.performResume, {
       authData: AUTH,
       outputData: { review_id: 'rev12345' },
       rawRequest: signed(REVIEW),
     });
-    // The issue order is the API's; each issue reads ITS claim's pages.
     expect(out.issues.map((i) => i.searched_pages)).toEqual([
-      [], // claim 2: the claim carries no key
-      [PAGE], // claim 0: the unsafe entry is filtered out
-      [], // claim 7: no such claim
+      [],
+      [PAGE], // unsafe entry is filtered out
+      [],
     ]);
   });
 
-  it('joins on a review read by id too', async () => {
+  it('reads fact.sources on a review read by id too', async () => {
     LenzClient.mockImplementation(() => ({ getReview: jest.fn().mockResolvedValue(REVIEW) }));
     const out = await appTester(review.performResume, { authData: AUTH, outputData: { review_id: 'rev12345' } });
     expect(out.issues[1].searched_pages).toEqual([PAGE]);
   });
 
-  it('is [] on every issue when the review has no claims list (an older API)', async () => {
-    const old = { ...REVIEW, claims: undefined };
-    LenzClient.mockImplementation(() => ({ getReview: jest.fn().mockResolvedValue(old) }));
+  it('is [] on every issue when findings have no fact.sources', async () => {
+    const noSources = {
+      ...REVIEW,
+      findings: REVIEW.findings.map((f) => ({ ...f, fact: {} })),
+    };
+    LenzClient.mockImplementation(() => ({ getReview: jest.fn().mockResolvedValue(noSources) }));
     const out = await appTester(review.performResume, { authData: AUTH, outputData: { review_id: 'rev12345' } });
     expect(out.issues.map((i) => i.searched_pages)).toEqual([[], [], []]);
   });

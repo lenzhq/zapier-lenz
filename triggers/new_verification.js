@@ -85,7 +85,7 @@ module.exports = {
   noun: 'Verification',
   display: {
     label: 'New Verification Completed',
-    description: 'Triggers when a verification finishes.',
+    description: 'Deprecated: use Check Statements or Review a Draft instead. Triggers when a verification finishes.',
     hidden: true,
   },
   operation: {
