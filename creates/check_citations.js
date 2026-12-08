@@ -315,7 +315,7 @@ module.exports = {
   display: {
     label: 'Check Citations',
     description:
-      'Reads each source a draft links to and checks that it says what the draft claims it says.',
+      'Deprecated: use Check Statements (Citation verifier) or Review a Draft instead. Reads each source a draft links to and checks that it says what the draft claims it says.',
     hidden: true,
   },
   operation: {

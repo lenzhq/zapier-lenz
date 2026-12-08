@@ -138,10 +138,7 @@ const lenzClient = (bundle) => {
   // POST /review with the canonical top-level `max_checks` and
   // `suggest_edits`. lenz-io 3.6's `review()` sends only the deprecated
   // `escalate` policy, which caps the fact checks alone and never runs the
-  // citation check unless asked separately. The legacy `escalate` options
-  // (`maxVerifications`, `maxCitations`) are still forwarded for saved Zaps
-  // that set them before Max Checks existed; Review a Draft sends one or the
-  // other, never both.
+  // citation check unless asked separately.
   if (!own('review')) {
     client.review = async (input = {}, options = {}) => {
       const {
@@ -151,8 +148,6 @@ const lenzClient = (bundle) => {
         webhookUrl,
         maxChecks,
         suggestEdits,
-        maxVerifications,
-        maxCitations,
         supplied_sources,
         suppliedSources,
         idempotencyKey,
@@ -162,12 +157,6 @@ const lenzClient = (bundle) => {
       if (webhookUrl) body.webhook_url = webhookUrl;
       if (maxChecks !== undefined && maxChecks !== null) body.max_checks = maxChecks;
       if (suggestEdits) body.suggest_edits = true;
-      const escalate = {};
-      if (maxVerifications !== undefined && maxVerifications !== null) {
-        escalate.max_verifications = maxVerifications;
-      }
-      if (maxCitations) escalate.max_citations = maxCitations;
-      if (Object.keys(escalate).length > 0) body.escalate = escalate;
       const sources = suppliedSources || supplied_sources;
       if (Array.isArray(sources) && sources.length) body.supplied_sources = sources;
       const headers = {};

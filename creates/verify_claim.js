@@ -523,7 +523,7 @@ module.exports = {
     // sit here; both moved to help text, which is where Zapier asks for extra
     // detail and the only place Markdown is documented to render.
     description:
-      'Runs the four-stage verification pipeline on one claim — framing, research, panel review, and conclusion — and returns a sourced verdict with score and citations. Takes about 90 seconds.',
+      'Deprecated: use Check Statements instead. Runs the four-stage verification pipeline on one claim — framing, research, panel review, and conclusion — and returns a sourced verdict with score and citations. Takes about 90 seconds.',
     hidden: true,
   },
   operation: {

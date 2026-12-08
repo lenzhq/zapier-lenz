@@ -189,13 +189,14 @@ describe('the file calls', () => {
     });
     expect(sent.review).not.toHaveProperty('escalate');
 
-    // Saved Zap with legacy escalate knobs still sends escalate JSON.
+    // Saved Zap with legacy escalate knobs sends canonical max_checks (default 30) and never escalate or max_citations.
     await appTester(App.creates.review_draft.operation.perform, {
       authData: AUTH,
-      inputData: { text: 'Revenue grew 12% in 2024.', maxVerifications: '2', maxCitations: '4' },
+      inputData: { text: 'Revenue grew 12% in 2024.', maxVerifications: '2', maxCitations: '0' },
     });
-    expect(sent.review.escalate).toEqual({ max_verifications: 2, max_citations: 4 });
-    expect(sent.review).not.toHaveProperty('max_checks');
+    expect(sent.review.max_checks).toBe(30);
+    expect(sent.review).not.toHaveProperty('escalate');
+    expect(sent.review).not.toHaveProperty('max_citations');
 
     // Multipart /review/file sends top-level max_checks and suggest_edits form fields.
     let form;

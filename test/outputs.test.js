@@ -458,27 +458,33 @@ describe('Review a Draft and Check Citations', () => {
     const body = {
       review_id: 'rev12345',
       status: 'completed',
-      outcome: 'issues_found',
-      summary: { claims_selected: 1, issues: 1, assessments: { completed: 1, failed: 0 }, verifications: { completed: 1, failed: 0 } },
-      issues: [
+      result: 'needs_review',
+      stats: { completed: 1, failed: 0, unchecked: 0, triage: { fix: 0, review: 1, ok: 0, not_checked: 0 }, sources: 4, domains: 2 },
+      warnings: [],
+      unchecked: [],
+      findings: [
         {
-          claim: 'The Smalltown council approved the new bridge budget in May 2019.',
+          index: 0,
+          verifier: 'fact',
+          statement: 'The Smalltown council approved the new bridge budget in May 2019.',
+          status: 'completed',
           verdict: 'No Public Record',
           confidence: 'medium',
-          source: 'verification',
-          key_finding: 'Lenz found no public record of this council decision.',
+          triage: 'review',
           rationale: null,
-          suggested_rewrite: null,
-          url: 'https://lenz.io/c/smalltown-council-bridge-budget-may-2019-3c9a41d0',
-          verification_id: '3c9a41d0',
+          suggestion: null,
+          fact: {
+            url: 'https://lenz.io/c/smalltown-council-bridge-budget-may-2019-3c9a41d0',
+            verification_id: '3c9a41d0',
+            sources: [],
+          },
+          failure: null,
         },
       ],
-      failures: [],
-      citation_issues: [],
     };
     mockClient({ getReview: jest.fn().mockResolvedValue(body) });
     const out = await appTester(review.performResume, { authData: {}, outputData: { review_id: body.review_id } });
-    expect(out).toMatchObject({ outcome: 'issues_found', clean: false, issue_count: 1, unchecked_claims: 0 });
+    expect(out).toMatchObject({ result: 'needs_review', outcome: 'issues_found', clean: false, issue_count: 1, unchecked_claims: 0 });
     expect(out.issues[0]).toMatchObject({ verdict: 'No Public Record', confidence: 'medium', suggested_rewrite: '', rationale: '' });
   });
 

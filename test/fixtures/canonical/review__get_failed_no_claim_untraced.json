@@ -58,5 +58,22 @@
   },
   "more_claims": null,
   "more_claim_locations": null,
-  "more_citations": null
+  "more_citations": null,
+  "result": null,
+  "stats": {
+    "triage": {
+      "fix": 0,
+      "review": 0,
+      "ok": 0,
+      "not_checked": 0
+    },
+    "completed": 0,
+    "failed": 0,
+    "unchecked": 0,
+    "sources": 0,
+    "domains": 0
+  },
+  "warnings": [],
+  "findings": [],
+  "unchecked": []
 }

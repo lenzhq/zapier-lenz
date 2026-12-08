@@ -1275,7 +1275,7 @@ describe('creates.assess', () => {
 describe('creates.extract_claims', () => {
   it('reads the extraction into its output', async () => {
     const client = mockClient({
-      extract: jest.fn().mockResolvedValue({ status: 'ready', claims: [{ claim: 'A', positions: null }], more_claims: [] }),
+      extract: jest.fn().mockResolvedValue({ status: 'ready', statements: [{ statement: 'A', positions: null }] }),
     });
     LenzClient.mockImplementation(() => client);
 
@@ -1345,8 +1345,7 @@ describe('creates.extract_claims', () => {
       const client = mockClient({
         extractFile: jest.fn().mockResolvedValue({
           status: 'ready',
-          claim: 'Claim from file',
-          identified_claims: ['Claim from file'],
+          statements: [{ statement: 'Claim from file', positions: null }],
         }),
       });
       LenzClient.mockImplementation(() => client);
@@ -1400,8 +1399,7 @@ describe('creates.extract_claims', () => {
       const client = mockClient({
         extractFile: jest.fn().mockResolvedValue({
           status: 'ready',
-          claim: 'Claim from audio',
-          identified_claims: ['Claim from audio'],
+          statements: [{ statement: 'Claim from audio', positions: null }],
         }),
       });
       LenzClient.mockImplementation(() => client);
@@ -1506,7 +1504,7 @@ describe('creates.extract_claims', () => {
   it('pins the per-call timeout so the SDK 90s floor cannot exceed the Zapier budget', async () => {
     const { CALL_TIMEOUT_MS } = require('../client');
     const client = mockClient({
-      extract: jest.fn().mockResolvedValue({ status: 'ready', claims: [{ claim: 'A', positions: null }] }),
+      extract: jest.fn().mockResolvedValue({ status: 'ready', statements: [{ statement: 'A', positions: null }] }),
     });
     LenzClient.mockImplementation(() => client);
 

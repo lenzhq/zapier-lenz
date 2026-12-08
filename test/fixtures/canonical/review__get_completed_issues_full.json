@@ -293,5 +293,101 @@
   "failure": null,
   "more_claims": [],
   "more_claim_locations": [],
-  "more_citations": []
+  "more_citations": [],
+  "result": "incomplete",
+  "stats": {
+    "triage": {
+      "fix": 2,
+      "review": 0,
+      "ok": 1,
+      "not_checked": 1
+    },
+    "completed": 3,
+    "failed": 1,
+    "unchecked": 0,
+    "sources": 0,
+    "domains": 0
+  },
+  "warnings": [],
+  "findings": [
+    {
+      "index": 0,
+      "verifier": "fact",
+      "statement": "The EU AI Act took effect in March 2024.",
+      "status": "completed",
+      "verdict": "Inaccurate",
+      "confidence": "high",
+      "triage": "fix",
+      "rationale": "Finding for The EU AI Act took effect in March 2024.",
+      "suggestion": {
+        "rewrite": "Fixed: The EU AI Act took effect in March 2024.",
+        "edits": null
+      },
+      "fact": {
+        "verification_id": "4877b151",
+        "url": "https://lenz.io/c/the-earth-is-round-4877b151",
+        "sources": []
+      },
+      "failure": null
+    },
+    {
+      "index": 1,
+      "verifier": "fact",
+      "statement": "Water boils at 100 C at sea level.",
+      "status": "failed",
+      "verdict": null,
+      "confidence": null,
+      "triage": "not_checked",
+      "rationale": null,
+      "suggestion": null,
+      "fact": {
+        "verification_id": null,
+        "url": null,
+        "sources": []
+      },
+      "failure": {
+        "code": "upstream_unavailable",
+        "detail": "A service the check depends on was unavailable.",
+        "hint": "A model provider was unavailable for this item. Retry it; nothing was charged.",
+        "failure_class": "upstream_unavailable",
+        "retryable": true,
+        "docs_url": "https://lenz.io/docs/errors#upstream-unavailable"
+      }
+    },
+    {
+      "index": 2,
+      "verifier": "fact",
+      "statement": "The Eiffel Tower is in Berlin.",
+      "status": "completed",
+      "verdict": "Inaccurate",
+      "confidence": "high",
+      "triage": "fix",
+      "rationale": null,
+      "suggestion": null,
+      "fact": {
+        "verification_id": null,
+        "url": null,
+        "sources": []
+      },
+      "failure": null
+    },
+    {
+      "index": 3,
+      "verifier": "fact",
+      "statement": "Paris is the capital of France.",
+      "status": "completed",
+      "verdict": "Accurate",
+      "confidence": "high",
+      "triage": "ok",
+      "rationale": null,
+      "suggestion": null,
+      "fact": {
+        "verification_id": null,
+        "url": null,
+        "sources": []
+      },
+      "failure": null
+    }
+  ],
+  "unchecked": []
 }

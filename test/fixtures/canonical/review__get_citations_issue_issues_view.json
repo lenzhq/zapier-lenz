@@ -82,5 +82,46 @@
   "failure": null,
   "more_claims": [],
   "more_claim_locations": [],
-  "more_citations": []
+  "more_citations": [],
+  "result": "issues_found",
+  "stats": {
+    "triage": {
+      "fix": 1,
+      "review": 0,
+      "ok": 0,
+      "not_checked": 0
+    },
+    "completed": 1,
+    "failed": 0,
+    "unchecked": 0,
+    "sources": 0,
+    "domains": 0
+  },
+  "warnings": [],
+  "findings": [
+    {
+      "index": 0,
+      "verifier": "citation",
+      "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
+      "status": "completed",
+      "verdict": "Contradicted",
+      "confidence": null,
+      "triage": "fix",
+      "rationale": "The page states it.",
+      "citation": {
+        "reason": "contradicted",
+        "snippet": "The source says so.",
+        "cited": {
+          "reference": "a report from the ministry",
+          "url": "https://example.gov/report-2024",
+          "doi": null
+        },
+        "source": {
+          "title": "Page at https://example.gov/report-2024"
+        }
+      },
+      "failure": null
+    }
+  ],
+  "unchecked": []
 }

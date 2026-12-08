@@ -7,5 +7,11 @@
     }
   ],
   "presumed_intent": "Verify reported figures",
-  "original_input": "Alpha rose 5% in 2024."
+  "original_input": "Alpha rose 5% in 2024.",
+  "statements": [
+    {
+      "statement": "Alpha rose 5% in 2024.",
+      "positions": null
+    }
+  ]
 }

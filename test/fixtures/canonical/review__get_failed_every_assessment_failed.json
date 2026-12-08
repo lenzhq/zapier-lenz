@@ -147,5 +147,71 @@
   },
   "more_claims": [],
   "more_claim_locations": [],
-  "more_citations": []
+  "more_citations": [],
+  "result": null,
+  "stats": {
+    "triage": {
+      "fix": 0,
+      "review": 0,
+      "ok": 0,
+      "not_checked": 2
+    },
+    "completed": 0,
+    "failed": 2,
+    "unchecked": 0,
+    "sources": 0,
+    "domains": 0
+  },
+  "warnings": [],
+  "findings": [
+    {
+      "index": 0,
+      "verifier": "fact",
+      "statement": "The EU AI Act took effect in March 2024.",
+      "status": "failed",
+      "verdict": null,
+      "confidence": null,
+      "triage": "not_checked",
+      "rationale": null,
+      "suggestion": null,
+      "fact": {
+        "verification_id": null,
+        "url": null,
+        "sources": []
+      },
+      "failure": {
+        "code": "upstream_unavailable",
+        "detail": "A service the check depends on was unavailable.",
+        "hint": "A model provider was unavailable for this item. Retry it; nothing was charged.",
+        "failure_class": "upstream_unavailable",
+        "retryable": true,
+        "docs_url": "https://lenz.io/docs/errors#upstream-unavailable"
+      }
+    },
+    {
+      "index": 1,
+      "verifier": "fact",
+      "statement": "Water boils at 100 C at sea level.",
+      "status": "failed",
+      "verdict": null,
+      "confidence": null,
+      "triage": "not_checked",
+      "rationale": null,
+      "suggestion": null,
+      "fact": {
+        "verification_id": null,
+        "url": null,
+        "sources": []
+      },
+      "failure": {
+        "code": "upstream_unavailable",
+        "detail": "A service the check depends on was unavailable.",
+        "hint": "A model provider was unavailable for this item. Retry it; nothing was charged.",
+        "failure_class": "upstream_unavailable",
+        "retryable": true,
+        "docs_url": "https://lenz.io/docs/errors#upstream-unavailable"
+      }
+    }
+  ],
+  "unchecked": []
 }

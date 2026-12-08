@@ -575,9 +575,8 @@ describe('lib/upload.js', () => {
           contentType: 'application/pdf',
           webhookUrl: 'https://zapier.com/hook',
           idempotencyKey: 'idem-rev',
-          depth: 'standard',
-          maxVerifications: 5,
-          maxCitations: 10,
+          maxChecks: 25,
+          suggestEdits: true,
           visibility: 'unlisted',
           suppliedSources: [{ text: 'source 1' }],
         },
@@ -591,10 +590,9 @@ describe('lib/upload.js', () => {
       expect(res.review_id).toBe('rev_999');
       expect(res.status).toBe('queued');
       expect(sentFormData.get('webhook_url')).toBe('https://zapier.com/hook');
-      const parsedEscalate = JSON.parse(sentFormData.get('escalate'));
-      expect(parsedEscalate.depth).toBe('standard');
-      expect(parsedEscalate.max_verifications).toBe(5);
-      expect(parsedEscalate.max_citations).toBe(10);
+      expect(sentFormData.get('max_checks')).toBe('25');
+      expect(sentFormData.get('suggest_edits')).toBe('true');
+      expect(sentFormData.get('escalate')).toBeNull();
       expect(sentFormData.get('visibility')).toBe('unlisted');
       expect(sentFormData.get('supplied_sources')).toBe(JSON.stringify([{ text: 'source 1' }]));
     });
