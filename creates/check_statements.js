@@ -59,6 +59,7 @@ const SAMPLE = {
   findings: [
     {
       index: 0,
+      review_index: 0,
       verifier: 'fact',
       statement: 'The EU AI Act entered into force in March 2024.',
       status: 'completed',
@@ -380,7 +381,7 @@ module.exports = {
             label: 'Review Index',
             type: 'integer',
             helpText:
-              'Optional 0-based statement or citation index in the parent review (with Review ID).',
+              'Optional 0-based index within the parent review for this verifier (with Review ID; usable for fact, citation, math, and logic, not visual).',
           },
           {
             key: 'url',

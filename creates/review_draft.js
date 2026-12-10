@@ -99,6 +99,7 @@ const SAMPLE = {
   findings: [
     {
       index: 0,
+      review_index: 0,
       verifier: 'fact',
       statement: 'The EU AI Act entered into force in March 2024.',
       status: 'completed',

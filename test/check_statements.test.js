@@ -1104,5 +1104,187 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         ['ok', false],
       ]);
     });
+
+    it('exposes optional findings[].review_index in priority order on review_draft and check_statements, defaulting to null when absent', async () => {
+      const reviewFindingsField = reviewOp.outputFields.find((f) => f.key === 'findings');
+      const checkFindingsField = checkOp.outputFields.find((f) => f.key === 'findings');
+      expect(reviewFindingsField.children).toContainEqual({
+        key: 'review_index',
+        label: 'Review Index',
+        type: 'integer',
+      });
+      expect(checkFindingsField.children).toContainEqual({
+        key: 'review_index',
+        label: 'Review Index',
+        type: 'integer',
+      });
+      expect(reviewOp.sample.findings[0].review_index).toBe(0);
+      expect(checkOp.sample.findings[0].review_index).toBe(0);
+
+      mockClient({
+        getReview: jest.fn().mockResolvedValue({
+          review_id: 'rev_idx',
+          status: 'completed',
+          result: 'issues_found',
+          stats: { completed: 5, triage: { fix: 4, review: 0, ok: 1, not_checked: 0 }, sources: 5, domains: 3 },
+          warnings: [],
+          // Findings returned in priority order (issues first), not extraction order.
+          findings: [
+            {
+              index: 0,
+              review_index: 4,
+              verifier: 'fact',
+              statement: 'Claim extracted 5th but prioritized 1st.',
+              status: 'completed',
+              verdict: 'Inaccurate',
+              confidence: 'high',
+              triage: 'fix',
+              rationale: 'Incorrect date.',
+              fact: { sources: [] },
+            },
+            {
+              index: 1,
+              review_index: 0,
+              verifier: 'citation',
+              statement: 'Citation at index 0.',
+              status: 'completed',
+              verdict: 'Contradicted',
+              confidence: 'high',
+              triage: 'fix',
+              rationale: 'Source says the opposite.',
+              citation: {
+                reason: 'contradicted',
+                cited: { reference: 'https://example.org/a', url: 'https://example.org/a', doi: null },
+                source: { title: 'Example A' },
+              },
+            },
+            {
+              index: 2,
+              review_index: 2,
+              verifier: 'math',
+              statement: 'Sum is 110 instead of 100.',
+              status: 'completed',
+              verdict: 'Inaccurate',
+              confidence: 'high',
+              triage: 'fix',
+              rationale: 'Row totals add to 100.',
+            },
+            {
+              index: 3,
+              review_index: null,
+              verifier: 'visual',
+              statement: 'Figure 2 bar height disagrees with caption.',
+              status: 'completed',
+              verdict: 'Inaccurate',
+              confidence: 'high',
+              triage: 'fix',
+              rationale: 'Chart shows 40%, caption says 60%.',
+            },
+            {
+              index: 4,
+              verifier: 'logic',
+              statement: 'Legacy finding without review_index.',
+              status: 'completed',
+              verdict: 'Accurate',
+              confidence: 'high',
+              triage: 'ok',
+              rationale: 'Consistent.',
+            },
+          ],
+          unchecked: [
+            { verifier: 'fact', index: 5, statement: 'Overflow fact.', citation: null },
+            { verifier: 'citation', index: 1, statement: 'Overflow citation.', citation: 'https://example.org/b' },
+            { verifier: 'math', index: 3, statement: 'Overflow math.', citation: null },
+            { verifier: 'visual', index: 0, statement: 'Overflow visual.', citation: null },
+            { verifier: 'logic', index: 2, statement: 'Overflow logic.', citation: null },
+          ],
+        }),
+      });
+
+      const reviewOut = await appTester(reviewOp.performResume, {
+        authData: AUTH,
+        outputData: { review_id: 'rev_idx' },
+      });
+      expect(reviewOut.findings.map((f) => [f.verifier, f.index, f.review_index])).toEqual([
+        ['fact', 0, 4],
+        ['citation', 1, 0],
+        ['math', 2, 2],
+        ['visual', 3, null],
+        ['logic', 4, null],
+      ]);
+      expect(reviewOut.unchecked.map((u) => [u.verifier, u.index])).toEqual([
+        ['fact', 5],
+        ['citation', 1],
+        ['math', 3],
+        ['visual', 0],
+        ['logic', 2],
+      ]);
+
+      mockClient({
+        getCheck: jest.fn().mockResolvedValue({
+          ...CHECK_COMPLETED,
+          findings: [
+            {
+              index: 1,
+              review_index: 7,
+              verifier: 'fact',
+              statement: 'Second input item, prioritized first.',
+              status: 'completed',
+              verdict: 'Inaccurate',
+              confidence: 'high',
+              triage: 'fix',
+              rationale: 'Incorrect.',
+              fact: { sources: [] },
+            },
+            {
+              index: 0,
+              review_index: 0,
+              verifier: 'fact',
+              statement: 'First input item at review_index 0.',
+              status: 'completed',
+              verdict: 'Accurate',
+              confidence: 'high',
+              triage: 'ok',
+              rationale: 'Confirmed.',
+              fact: { sources: [] },
+            },
+            {
+              index: 2,
+              verifier: 'fact',
+              statement: 'Standalone finding with no review_index.',
+              status: 'completed',
+              verdict: 'Accurate',
+              confidence: 'high',
+              triage: 'ok',
+              rationale: 'Confirmed.',
+              fact: { sources: [] },
+            },
+            {
+              index: 3,
+              review_index: -1,
+              verifier: 'fact',
+              statement: 'Invalid negative review_index normalized to null.',
+              status: 'completed',
+              verdict: 'Accurate',
+              confidence: 'high',
+              triage: 'ok',
+              rationale: 'Confirmed.',
+              fact: { sources: [] },
+            },
+          ],
+        }),
+      });
+
+      const checkOut = await appTester(checkOp.performResume, {
+        authData: AUTH,
+        outputData: { check_id: CHECK_ID, verifier: 'fact', status: 'queued' },
+      });
+      expect(checkOut.findings.map((f) => [f.index, f.review_index])).toEqual([
+        [1, 7],
+        [0, 0],
+        [2, null],
+        [3, null],
+      ]);
+    });
   });
 });
