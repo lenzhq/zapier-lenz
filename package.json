@@ -1,7 +1,7 @@
 {
   "name": "zapier-lenz",
-  "version": "4.1.0",
-  "description": "Check the facts, figures, and citations in your work with Lenz — sourced verdicts and reasoning inside your Zaps.",
+  "version": "4.1.1",
+  "description": "Check the facts, figures, and citations in your work with Lenz \u2014 sourced verdicts and reasoning inside your Zaps.",
   "license": "MIT",
   "engines": {
     "node": ">=22.12"
