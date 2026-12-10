@@ -3,6 +3,12 @@
 User-facing changes to the Lenz integration for Zapier. Build and release
 mechanics live in [README.md](README.md#building-and-pushing).
 
+## 4.1.1 (2026-12-10)
+
+### Features
+
+- Add optional `Finding.review_index` output field and sample (#110).
+
 ## 4.1.0
 
 - Feature: Expose canonical `result`, `findings[].triage`, `stats` (`sources`, `domains`, triage counts), and `warnings` on **Review a Draft** and **Check Statements** outputs.
