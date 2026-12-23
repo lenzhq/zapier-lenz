@@ -188,11 +188,13 @@ async function main() {
   let summary = "";
   if (useLlm && (changelogSection || rawSubjects)) {
     const prompt = [
-      `Write a concise, non-technical summary of what changed in Lenz Zapier integration v${version}.`,
-      "Focus on user-facing capabilities, workflow changes, and practical impact.",
-      "Skip internal-only refactors, test changes, and version bumps.",
-      "No code detail, function names, or PR numbers — use plain, readable language.",
-      "Output markdown: a few short bullet points (each starting with \"- \"), no preamble, no headers, under 1200 characters.",
+      `Write the release notes for Lenz Zapier integration v${version} that just went live. They are shared with the whole team: people who know the product well, without needing to read code.`,
+      "Order bullets strictly by impact: user-facing features and workflow improvements first, then measurable improvements (accuracy, speed, reliability, cost), then notable internal work last (at most one short bullet; omit routine maintenance, test-only changes, dependency bumps, and release chores).",
+      "Merge related commits into one bullet per outcome.",
+      "Start each bullet with a short **bold phrase** naming the change, then explain in plain language what users can now do or what works better. No code, file, function, model, or setting names, and no PR numbers.",
+      "Keep weight proportional to impact: 1 short sentence per bullet (up to 2 only for the 1–2 biggest changes). A smaller change must never get more space than a bigger one.",
+      "Summarize each change at its actual level of generality — illustrative examples in diffs, tests, or changelogs do not define the scope. Cite numbers only when stated as measured results in the input.",
+      "Output only markdown bullets (each starting with \"- \"), typically 2–5 bullets (1–2 for small releases, at most 6), under 1200 characters total — no preamble, headings, closing remarks, disclaimers, or advice on how to share or quote the information.",
       "",
       changelogSection ? `=== Changelog ===\n${changelogSection}\n` : "",
       rawSubjects ? `=== Commits ===\n${rawSubjects}\n` : "",
