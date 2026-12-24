@@ -38,9 +38,9 @@ const {
   DEFAULT_MAX_CHECKS,
 } = require('../lib/jobs');
 
-// Review a Draft: POST /review (or /review/file) runs all five verifiers across
-// a draft (`fact`, `citation`, `math`, `visual` on PDF/DOCX uploads, `logic`)
-// up to `max_checks` (default 30) and returns `findings[]`, `unchecked[]`, and
+// Review a Draft: POST /review (or /review/file) runs all six verifiers across
+// a draft (`fact`, `citation`, `math`, `visual` on PDF/DOCX uploads, `logic`,
+// `reference`) up to `max_checks` (default 30) and returns `findings[]`, `unchecked[]`, and
 // optional span edits. It takes two to four minutes, far past Zapier's ~30 s
 // step limit, so it is a callback action: perform submits with a Zapier
 // callback URL as `webhook_url`, and performResume reads the signed
@@ -50,7 +50,7 @@ const {
 const ACTION_LABEL = 'Review a Draft';
 const MAX_CONTEXT_CHARS = 1500;
 const MAX_EXCLUDE_SOURCES = 20;
-const ALL_VERIFIERS = ['fact', 'citation', 'math', 'visual', 'logic'];
+const ALL_VERIFIERS = ['fact', 'citation', 'math', 'visual', 'logic', 'reference'];
 const ALLOWED_VERIFIERS = new Set(ALL_VERIFIERS);
 
 const parseExcludeSources = (raw) =>
@@ -151,6 +151,7 @@ const SAMPLE = {
       cited_reference: '',
       cited_url: '',
       cited_doi: '',
+      citation_reason: '',
       snippet: '',
       error: '',
       failure_reason: '',
@@ -605,7 +606,7 @@ module.exports = {
         type: 'file',
         required: false,
         helpText:
-          'A document, image, or audio file to review (.docx, .pdf up to 300 pages, .png, .jpg, .webp, .mp3, .m4a, .wav, .ogg, .webm up to 10 MB) passed from a previous step or as a public HTTPS link. PDF and DOCX uploads also check figures, charts, and tables against the text. Provide either Text or File, not both.',
+          'A document, image, or audio file to review (.docx, .pdf up to 300 pages, .html, .md, .txt, .png, .jpg, .webp, .mp3, .m4a, .wav, .ogg, .webm up to 10 MB) passed from a previous step or as a public HTTPS link. PDF and DOCX uploads also check figures, charts, and tables against the text. Provide either Text or File, not both.',
       },
       {
         key: 'start_page',
@@ -631,7 +632,7 @@ module.exports = {
         required: false,
         placeholder: '30',
         helpText:
-          'Maximum number of checks to run across all five verifiers (fact, citation, math, visual on PDF/DOCX uploads, and logic), from 0 to 100. Leave blank for 30; numbers above 100 count as 100. Fact and checked citation findings cost 1 check each; clean math, visual, and logic checks pass silently at 0 checks and cost 1 check only when an issue is surfaced. Any extracted statements or citations beyond this budget are listed in Unchecked Items so a follow-up Check Statements step can run them. Checks Charged reports what the review spent.',
+          'Maximum number of checks to run across all six verifiers (fact, citation, math, visual on PDF/DOCX uploads, logic, and reference), 0 or more. Leave blank for 30; to check everything in a long draft, enter a higher number. Fact and checked citation findings cost 1 check each; clean math, visual, logic, and reference checks pass silently at 0 checks and cost 1 check only when an issue is surfaced. Any extracted statements or citations beyond this budget are listed in Unchecked Items so a follow-up Check Statements step can run them. Checks Charged reports what the review spent.',
       },
       {
         key: 'verifiers',
@@ -645,9 +646,10 @@ module.exports = {
           { value: 'math', sample: 'math', label: 'Math — check arithmetic, percentages, totals, and units' },
           { value: 'visual', sample: 'visual', label: 'Visual — check figures, charts, and tables against the text (PDF and DOCX uploads)' },
           { value: 'logic', sample: 'logic', label: 'Logic — check internal logical consistency' },
+          { value: 'reference', sample: 'reference', label: 'Reference — check internal cross-references to sections, clauses, tables, and figures' },
         ],
         helpText:
-          'Optional subset of verifiers to run (fact, citation, math, visual, logic). Omit to run all five verifiers.',
+          'Optional subset of verifiers to run (fact, citation, math, visual, logic, reference). Omit to run all six verifiers.',
       },
       {
         key: 'suggest_edits',

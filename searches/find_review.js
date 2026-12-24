@@ -1,7 +1,7 @@
 'use strict';
 
 const { lenzClient } = require('../client');
-const { findOne, readId } = require('../lib/find');
+const { findOne, readId, reviewIdFrom } = require('../lib/find');
 const reviewDraft = require('../creates/review_draft');
 
 const perform = async (z, bundle) => {
@@ -11,7 +11,7 @@ const perform = async (z, bundle) => {
     // output fields can be mapped. Copied, not returned by reference.
     return [structuredClone(reviewDraft.operation.sample)];
   }
-  const id = readId(z, bundle, 'review_id', 'Review ID');
+  const id = reviewIdFrom(readId(z, bundle, 'review_id', 'Review ID'));
   return findOne(z, {
     id,
     fetch: (reviewId) => lenzClient(bundle).getReview(reviewId),
@@ -36,7 +36,7 @@ module.exports = {
         type: 'string',
         required: true,
         helpText:
-          'The Review ID, as Review a Draft or New Review Completed returns it. A review this connection cannot read, or one that has expired, gives no result.',
+          'The Review ID, as Review a Draft or New Review Completed returns it, or the link to the review in the Workbench. A review this connection cannot read, or one that has expired, gives no result.',
       },
     ],
     perform,

@@ -81,6 +81,7 @@ const SAMPLE = {
       cited_reference: '',
       cited_url: '',
       cited_doi: '',
+      citation_reason: '',
       snippet: '',
       error: '',
       failure_reason: '',
@@ -343,8 +344,8 @@ module.exports = {
         choices: [
           { value: 'fact', sample: 'fact', label: 'Fact — check factual accuracy against independent sources (1 check per statement)' },
           { value: 'citation', sample: 'citation', label: 'Citation — check whether cited sources support statements (1 check per checked citation)' },
-          { value: 'math', sample: 'math', label: 'Math — check arithmetic, percentages, totals, and units (0 checks when clean, 1 per issue found)' },
-          { value: 'logic', sample: 'logic', label: 'Logic — check internal logical consistency (0 checks when clean, 1 per issue found)' },
+          { value: 'math', sample: 'math', label: 'Math — check arithmetic, percentages, totals, and units (1 check per statement)' },
+          { value: 'logic', sample: 'logic', label: 'Logic — check internal logical consistency (1 check per statement)' },
         ],
         helpText: 'Which verifier to run on the submitted statements. Leave blank for Fact.',
       },
@@ -443,7 +444,7 @@ module.exports = {
         type: 'boolean',
         required: false,
         helpText:
-          'Whether to include a suggested rewrite for statements found inaccurate (Fact verifier).',
+          'Whether to include a suggested rewrite for statements found inaccurate, at no extra check cost. Not available with the Citation verifier.',
       },
       languageField(LANGUAGE_HELP_TEXT_AUTO),
       {

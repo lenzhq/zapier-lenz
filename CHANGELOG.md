@@ -5,12 +5,16 @@ mechanics live in [README.md](README.md#building-and-pushing).
 
 ## [Unreleased]
 
-Adds what the lenz-io 4.6 SDK offers and the app did not. Nothing an existing Zap maps changes.
-
+- Fix: **Check Statements** said Math and Logic cost 0 checks when clean. They cost 1 check per statement, clean or not. (Inside **Review a Draft**, clean ones are still 0.)
+- Update: **Max Checks** on **Review a Draft** no longer stops at 100. A number above 100 used to be lowered to 100; it is now used as entered, so a Zap set above 100 can check, and cost, more than before. Blank is still 30.
+- Feature: **Review a Draft** and **Extract Claims** accept `.html`, `.htm`, `.md`, `.markdown` and `.txt` files.
+- Feature: findings carry **Citation Reason** (`citation_reason`): why a citation is `Unsupported` (for example `doi_not_found`, `quote_not_in_source`) or `Not checked` (for example `login_required`).
+- Docs: the README describes `triage` and `result` as Lenz computes them.
 - Feature: **New Review Completed** trigger. Fires once for each completed review started from Zapier, n8n or the Lenz API, with its result and counts (triage counts, Completed Checks, Failed Checks, Unchecked, Sources Read, Checks Charged). Reviews run in the Workbench are not included. Add **Find Review** with its Review ID to get the findings.
-- Feature: **Find Review** and **Find Check**, the app's first searches. They look up a review or check by its ID and return the same output as **Review a Draft** or **Check Statements**. An unknown or expired ID gives no result, so the Zap's own found / not-found path runs.
+- Feature: **Find Review** and **Find Check**, the app's first searches. They look up a review (by its ID or Workbench link) or a check (by its ID) and return the same output as **Review a Draft** or **Check Statements**. An unknown or expired ID gives no result, so the Zap's own found / not-found path runs.
 - Feature: **Export Review** action. Returns a completed review as a file the next step can attach or save: a Word document with the findings marked in the draft, or a PDF sign-off report. A review of a URL can only be a PDF. **Source** says whether Lenz marked the uploaded file itself (`original`) or built the document from the text (`rebuilt`).
 - Feature: **Locate** on **Extract Claims**. When on, keeps only the statements Lenz can trace back to the input and outputs where each is made (**Locations**). Off by default; a Zap that does not set it sends what it always has.
+- Feature: **Reference** in the **Verifiers** list on **Review a Draft**: checks cross-references inside the document, such as a clause that points to a missing schedule (#120).
 - Update: internal only. The app uses lenz-io 4.6.0 (was 3.6.0). Outputs are unchanged.
 
 ## 4.2.0 (2026-12-16)

@@ -2636,6 +2636,30 @@ describe('creates.review_draft verifiers filter', () => {
     }
   });
 
+  it('accepts reference as a valid verifier on Review a Draft', async () => {
+    const client = mockClient({
+      review: jest.fn().mockResolvedValue({ review_id: 'rev_ref', status: 'queued' }),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    await appTester(App.creates.review_draft.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { text: 'See Section 99 for details.', verifiers: ['reference'] },
+      meta: { zap: { id: 7 } },
+    });
+
+    expect(client.review.mock.calls[0][0].verifiers).toEqual(['reference']);
+    const verifiersField = App.creates.review_draft.operation.inputFields.find((f) => f.key === 'verifiers');
+    expect(verifiersField.choices.map((c) => c.value)).toEqual([
+      'fact',
+      'citation',
+      'math',
+      'visual',
+      'logic',
+      'reference',
+    ]);
+  });
+
   it('rejects unknown verifiers before submitting (HaltedError live, AppError on sample)', async () => {
     const client = mockClient({ review: jest.fn(), usage: jest.fn() });
     LenzClient.mockImplementation(() => client);

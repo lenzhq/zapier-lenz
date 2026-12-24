@@ -120,3 +120,25 @@ describe.each([
     expect(client[fetchName]).not.toHaveBeenCalled();
   });
 });
+
+describe('reviewIdFrom', () => {
+  const { reviewIdFrom } = require('../lib/find');
+
+  it.each([
+    ['https://lenz.io/workbench/abc12345', 'abc12345'],
+    ['https://www.lenz.io/workbench/abc12345/?print=1#f2', 'abc12345'],
+    ['lenz.io/workbench/abc12345', 'abc12345'],
+    ['abc12345', 'abc12345'],
+    ['https://example.com/workbench/abc12345', 'https://example.com/workbench/abc12345'],
+    ['https://lenz.io/workbench/', 'https://lenz.io/workbench/'],
+  ])('reads %s as %s', (given, expected) => {
+    expect(reviewIdFrom(given)).toBe(expected);
+  });
+
+  it('Find Review looks up the review a Workbench link names', async () => {
+    const client = useClient({ getReview: jest.fn().mockResolvedValue(COMPLETED_REVIEW) });
+    const out = await run('find_review', { review_id: 'https://lenz.io/workbench/rev_1' });
+    expect(client.getReview).toHaveBeenCalledWith('rev_1');
+    expect(out).toHaveLength(1);
+  });
+});

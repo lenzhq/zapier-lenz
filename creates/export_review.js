@@ -3,6 +3,7 @@
 const { LenzError } = require('lenz-io');
 const { mapLenzError } = require('../lib/errors');
 const { lenzClient } = require('../client');
+const { reviewIdFrom } = require('../lib/find');
 
 // GET /reviews/{id}/export: `docx` is the draft with the findings marked in it,
 // `pdf` the sign-off report.
@@ -28,7 +29,7 @@ const halt = (z, message) => {
 const perform = async (z, bundle) => {
   const isSample = Boolean(bundle.meta && bundle.meta.isLoadingSample);
   const raw = bundle.inputData && bundle.inputData.review_id;
-  const reviewId = typeof raw === 'string' ? raw.trim() : '';
+  const reviewId = typeof raw === 'string' ? reviewIdFrom(raw.trim()) : '';
 
   if (isSample) return structuredClone(SAMPLE);
   if (!reviewId) halt(z, 'Review ID is required.');
@@ -89,7 +90,7 @@ module.exports = {
         type: 'string',
         required: true,
         helpText:
-          'The Review ID of a completed review, as Review a Draft, Find Review or New Review Completed returns it.',
+          'The Review ID of a completed review, as Review a Draft, Find Review or New Review Completed returns it, or the link to the review in the Workbench.',
       },
       {
         key: 'format',

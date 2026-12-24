@@ -64,7 +64,7 @@ describe('creates.export_review', () => {
         }),
     );
     const z = makeZ();
-    const out = await run(z, { review_id: ' rev_1 ' });
+    const out = await run(z, { review_id: ' https://lenz.io/workbench/rev_1 ' });
 
     expect(calls).toHaveLength(1);
     expect(calls[0].url.pathname).toBe('/api/v1/reviews/rev_1/export');
