@@ -1107,6 +1107,45 @@ describe('lib/upload.js', () => {
       ).rejects.toThrow(UNSUPPORTED_FILE_TYPE_MESSAGE);
     });
 
+    const SIGN_IN = '<html><body>Sign in</body></html>';
+    const redirectTo = (location, type, body) =>
+      jest.fn().mockImplementation(async (url) =>
+        String(url).endsWith(location)
+          ? new Response(body, { status: 200, headers: { 'Content-Type': type } })
+          : new Response(null, { status: 302, headers: { Location: location } }),
+      );
+
+    it('refuses a sign-in page a redirect ends on, though it is named .html', async () => {
+      await expect(
+        get('https://example.com/files/123', redirectTo('/login.html', 'text/html', SIGN_IN)),
+      ).rejects.toThrow(UNSUPPORTED_FILE_TYPE_MESSAGE);
+      await expect(
+        get('https://example.com/report.html', redirectTo('/login.html', 'text/html', SIGN_IN)),
+      ).rejects.toThrow(UNSUPPORTED_FILE_TYPE_MESSAGE);
+    });
+
+    it.each([
+      ['report.txt', 'text/html; charset=utf-8', SIGN_IN],
+      ['notes.md', 'application/json', '{"error":"expired"}'],
+    ])('refuses %s when the server answers it with %s', async (name, type, body) => {
+      await expect(get(`https://example.com/${name}`, serve(type, body))).rejects.toThrow(
+        UNSUPPORTED_FILE_TYPE_MESSAGE,
+      );
+    });
+
+    it('follows a redirect to the same file', async () => {
+      const res = await get('https://example.com/notes.md', redirectTo('/cdn/v2/notes.md', 'text/plain', '# Notes'));
+      expect(res).toMatchObject({ filename: 'notes.md', contentType: 'text/markdown' });
+    });
+
+    it.each([
+      ['UTF-16 with a byte-order mark', Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Revenue grew 12%.', 'utf16le')])],
+      ['that opens with "ID3"', Buffer.from('ID3 tags are metadata.')],
+    ])('sends a text file %s as text, not audio', async (_, body) => {
+      const res = await get('https://example.com/notes.txt', serve('text/plain', body));
+      expect(res).toMatchObject({ filename: 'notes.txt', contentType: 'text/plain' });
+    });
+
     it('still names a file by a supported type the server states, over a text extension', () => {
       expect(normalizeFilenameAndMime('export.html', 'application/pdf')).toEqual({
         filename: 'export.html.pdf',
