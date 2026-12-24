@@ -16,24 +16,11 @@ const json = (status, body) =>
 // an error in the output instead of passing silently.
 const NOT_EXPECTED = { detail: 'Not found.', code: 'not_found' };
 
-// The action, its bundle, and the body the network returns, per fixture family.
+// The action, its bundle, and the body the network returns, per canonical fixture family.
 const plan = (App, name, body) => {
   const ops = App.creates;
-  if (name.startsWith('assess__')) {
-    return { fn: ops.assess.operation.perform, bundle: { authData: AUTH, inputData: { text: 'x' } }, reply: body };
-  }
   if (name.startsWith('extract__')) {
     return { fn: ops.extract_claims.operation.perform, bundle: { authData: AUTH, inputData: { text: 'x' } }, reply: body };
-  }
-  if (name.startsWith('verify__status')) {
-    return {
-      fn: ops.verify_claim.operation.performResume,
-      bundle: { authData: AUTH, outputData: { task_id: body.task_id || TASK_ID } },
-      reply: body,
-    };
-  }
-  if (name.startsWith('verify__list')) {
-    return { fn: App.triggers.new_verification.operation.perform, bundle: { authData: AUTH }, reply: body };
   }
   if (name.startsWith('review__get')) {
     return {
@@ -42,34 +29,10 @@ const plan = (App, name, body) => {
       reply: body,
     };
   }
-  if (name.startsWith('citecheck__get')) {
-    return {
-      fn: ops.check_citations.operation.performResume,
-      bundle: { authData: AUTH, outputData: { citecheck_id: body.citecheck_id } },
-      reply: body,
-    };
-  }
-  if (name.startsWith('webhook__verification')) {
-    // A needs_input callback is always read from the status route; it reads
-    // the recorded needs_input poll.
-    const needsInput = name.includes('needs_input');
-    return {
-      fn: ops.verify_claim.operation.performResume,
-      bundle: { authData: AUTH, outputData: { task_id: body.task_id }, rawRequest: signed(body) },
-      reply: needsInput ? { ...loadFixture('verify__status_needs_input'), task_id: body.task_id } : null,
-    };
-  }
   if (name.startsWith('webhook__review')) {
     return {
       fn: ops.review_draft.operation.performResume,
       bundle: { authData: AUTH, outputData: { review_id: body.review_id }, rawRequest: signed(body) },
-      reply: null,
-    };
-  }
-  if (name.startsWith('webhook__citecheck')) {
-    return {
-      fn: ops.check_citations.operation.performResume,
-      bundle: { authData: AUTH, outputData: { citecheck_id: body.citecheck_id }, rawRequest: signed(body) },
       reply: null,
     };
   }

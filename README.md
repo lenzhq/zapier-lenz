@@ -198,10 +198,10 @@ Use **Extract Claims** + **Check Statements** when you want to narrow extraction
 
 Four earlier operations remain registered with `hidden: true` so existing Zaps continue running without changes:
 
-- **Verify a Claim** (`POST /api/v1/verify`) — single-claim four-stage verification returning legacy verdict labels (`True`, `Mostly True`, `Mixed`, `Mostly False`, `False`, `No Public Record`). New Zaps should use **Check Statements** (`Verifier: fact`).
-- **Assess (Fast)** (`POST /api/v1/assess`) — legacy multi-model triage returning legacy verdict labels (`True`..`False`). New Zaps should use **Check Statements** or **Review a Draft**.
-- **Check Citations** (`POST /api/v1/citecheck`) — standalone citation check. New Zaps should use **Review a Draft** or **Check Statements** (`Verifier: citation`).
-- **New Verification Completed** (`GET /api/v1/verifications` polling trigger) — polls account-wide completed single-claim verifications.
+- **Verify a Claim** (`POST /api/v1/check`, `verifier: "fact"`) — single-claim verification returning legacy verdict labels (`True`, `Mostly True`, `Mixed`, `Mostly False`, `False`, `No Public Record`). New Zaps should use **Check Statements** (`Verifier: fact`).
+- **Assess (Fast)** (`POST /api/v1/check`, `verifier: "fact"`) — legacy fast single-claim check returning legacy verdict labels (`True`..`False`). New Zaps should use **Check Statements** or **Review a Draft**.
+- **Check Citations** (`POST /api/v1/check` with `verifier: "citation"` for pairs, `POST /api/v1/review` with `verifiers: ["citation"]` for drafts) — standalone citation check. New Zaps should use **Review a Draft** or **Check Statements** (`Verifier: citation`).
+- **New Verification Completed** (`GET /api/v1/checks` polling trigger) — polls account-wide completed checks.
 
 ## Building and pushing
 

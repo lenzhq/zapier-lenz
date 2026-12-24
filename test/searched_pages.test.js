@@ -112,9 +112,29 @@ describe('searchedPages filter', () => {
 
 describe('creates.assess searched_pages', () => {
   const assess = App.creates.assess.operation;
-  const run = (row) => {
+  const run = (sources) => {
     LenzClient.mockImplementation(() => ({
-      assess: jest.fn().mockResolvedValue({ claims: [{ claim: 'A', verdict: 'True', confidence: 'high', ...row }] }),
+      check: jest.fn().mockResolvedValue({
+        check_id: 'chk12345',
+        verifier: 'fact',
+        status: 'completed',
+        result: 'clean',
+        language: 'en',
+        findings: [
+          {
+            index: 0,
+            verifier: 'fact',
+            statement: 'A',
+            status: 'completed',
+            triage: 'ok',
+            verdict: 'Accurate',
+            confidence: 'high',
+            rationale: 'Confirmed.',
+            fact: sources === undefined ? {} : { sources },
+            failure: null,
+          },
+        ],
+      }),
     }));
     return appTester(assess.perform, { authData: { access_token: 'lenz_good' }, inputData: { text: 'A' } }).then(
       (r) => r.claims[0],
@@ -122,13 +142,13 @@ describe('creates.assess searched_pages', () => {
   };
 
   it('lists the pages on the row, filtered', async () => {
-    const row = await run({ searched_pages: [PAGE, { title: 'Bad', url: 'javascript:alert(1)' }] });
+    const row = await run([PAGE, { title: 'Bad', url: 'javascript:alert(1)' }]);
     expect(row.searched_pages).toEqual([PAGE]);
   });
 
-  it('is [] when the API sends none, or an API that predates the field', async () => {
-    expect((await run({ searched_pages: [] })).searched_pages).toEqual([]);
-    expect((await run({})).searched_pages).toEqual([]);
+  it('is [] when the API sends none, or omits fact.sources', async () => {
+    expect((await run([])).searched_pages).toEqual([]);
+    expect((await run(undefined)).searched_pages).toEqual([]);
   });
 
   it('declares the field as a list of titles and links, and samples it', () => {

@@ -228,7 +228,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
               published_date: '2026-01-01',
             },
           ],
-          suggestRewrite: true,
+          suggestEdits: true,
           language: 'en',
           visibility: 'unlisted',
           supplied_sources: [{ text: 'Supplied doc', url: 'https://example.com/s' }],
@@ -256,6 +256,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         }),
       );
       expect(client.check.mock.calls[1][0].depth).toBeUndefined();
+      expect(client.check.mock.calls[1][0].suggestEdits).toBeUndefined();
       expect(client.check.mock.calls[1][0].suggestRewrite).toBeUndefined();
       expect(checkOp.inputFields.some((f) => f.key === 'depth')).toBe(false);
       const keyWithCtxAndExcl = client.check.mock.calls[1][0].idempotencyKey;
@@ -494,13 +495,14 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       expect(calls[0].body).toMatchObject({
         verifier: 'fact',
         context: 'Company: Acme Corp',
-        suggest_rewrite: true,
+        suggest_edits: true,
         language: 'en',
         visibility: 'private',
         supplied_sources: [{ text: 'Src' }],
         exclude_sources: ['acme.com'],
         webhook_url: CALLBACK,
       });
+      expect(calls[0].body).not.toHaveProperty('suggest_rewrite');
       expect(calls[0].body.depth).toBeUndefined();
 
       const res2 = await client.check({

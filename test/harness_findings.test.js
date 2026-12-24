@@ -1,18 +1,8 @@
 /* globals describe, it, expect, jest */
 
-// What the end-to-end harness run found (2026-10-23), pinned.
-//
-//  1. Assess: claims past the per-call limit come back at the TOP level of the
-//     API response as `more_claims`; the app only read them per row.
-//  2. `passed` is a boolean only for a real verdict. An Error row, a row with
-//     no verdict and an unknown label give an empty `passed`, in Assess and in
-//     a completed Verify, as the README promises.
-//  3. A failed Verify read from the signed callback fills Failure Reason with
-//     the code and says what went wrong in Error, as the status route does.
-//  4. A sample returned from a warm container is a fresh copy.
+// Regression pins covering passed semantics, failed callbacks, and fresh
+// sample copies on canonical CheckOut / ReviewOut shapes.
 
-const fs = require('fs');
-const path = require('path');
 const zapier = require('zapier-platform-core');
 
 jest.mock('lenz-io', () => {
@@ -28,9 +18,11 @@ const appTester = zapier.createAppTester(App);
 
 const mockClient = (over = {}) => {
   const client = {
-    assess: jest.fn(),
+    check: jest.fn(),
+    getCheck: jest.fn(),
     extract: jest.fn(),
-    getStatus: jest.fn(),
+    review: jest.fn(),
+    getReview: jest.fn(),
     usage: jest.fn().mockResolvedValue({ has_webhook_secret: true }),
     ...over,
   };
@@ -38,63 +30,52 @@ const mockClient = (over = {}) => {
   return client;
 };
 
-const assessOut = (body) => {
-  mockClient({ assess: jest.fn().mockResolvedValue(body) });
+const assessOut = (checkBody) => {
+  mockClient({ check: jest.fn().mockResolvedValue(checkBody) });
   return appTester(App.creates.assess.operation.perform, { authData: AUTH, inputData: { text: 'x' } });
 };
 
-const verdictRow = (n) => ({ claim: `Claim ${n}`, verdict: 'True', confidence: 'high' });
-const twentyRows = () => Array.from({ length: 20 }, (_, i) => verdictRow(i + 1));
+const factFinding = (n, over = {}) => ({
+  index: n - 1,
+  verifier: 'fact',
+  statement: `Claim ${n}`,
+  status: 'completed',
+  triage: 'ok',
+  verdict: 'Accurate',
+  confidence: 'high',
+  rationale: 'Confirmed.',
+  fact: { sources: [] },
+  failure: null,
+  ...over,
+});
 
-describe('1. Assess: claims past the limit', () => {
-  const extras = ['Claim 21', 'Claim 22', 'Claim 23', 'Claim 24', 'Claim 25'];
-
-  it('lists them from the top-level more_claims (earlier shape)', async () => {
-    const out = await assessOut({ claims: twentyRows(), more_claims: extras });
-    expect(out.claims).toHaveLength(20);
-    expect(out.more_claims).toEqual(extras);
-  });
-
-  it('lists them from the top-level more_claims (newer shape)', async () => {
-    const rows = twentyRows().map((r) => ({ ...r, status: 'completed', more_claims: [], failure: null }));
-    const out = await assessOut({ status: 'ok', claims: rows, more_claims: extras });
-    expect(out.claims).toHaveLength(20);
-    expect(out.more_claims).toEqual(extras);
-  });
-
-  it('reads the earlier name identified_claims when more_claims is absent, and prefers more_claims', async () => {
-    expect((await assessOut({ claims: [verdictRow(1)], identified_claims: ['a'] })).more_claims).toEqual(['a']);
-    expect(
-      (await assessOut({ claims: [verdictRow(1)], more_claims: ['b'], identified_claims: ['a'] })).more_claims,
-    ).toEqual(['b']);
-  });
-
-  it('is an empty list when the key is absent, null or not a list', async () => {
-    expect((await assessOut({ claims: [verdictRow(1)] })).more_claims).toEqual([]);
-    expect((await assessOut({ claims: [verdictRow(1)], more_claims: null })).more_claims).toEqual([]);
-    expect((await assessOut({ claims: [verdictRow(1)], more_claims: 'nope' })).more_claims).toEqual([]);
-  });
-
-  it('drops anything that is not a non-empty string from the top-level list', async () => {
+describe('1. Assess: canonical CheckOut mapping', () => {
+  it('maps completed findings to legacy rows and keeps more_claims empty', async () => {
     const out = await assessOut({
-      claims: [verdictRow(1)],
-      more_claims: ['claim', null, 42, { claim: 'x' }, '', '   ', 'another'],
+      check_id: 'chk_1',
+      verifier: 'fact',
+      status: 'completed',
+      result: 'clean',
+      language: 'en',
+      findings: [factFinding(1), factFinding(2)],
     });
-    expect(out.more_claims).toEqual(['claim', 'another']);
+    expect(out.status).toBe('ok');
+    expect(out.claims).toHaveLength(2);
+    expect(out.claims[0]).toMatchObject({ claim: 'Claim 1', verdict: 'True', passed: true });
+    expect(out.more_claims).toEqual([]);
   });
 
-  it('keeps a row-level list and the top-level list apart', async () => {
-    const out = await assessOut({
-      claims: [{ ...verdictRow(1), identified_claims: ['row extra'] }],
-      more_claims: ['top extra'],
+  it('returns no_claim when CheckOut has no findings', async () => {
+    const none = await assessOut({
+      check_id: 'chk_none',
+      verifier: 'fact',
+      status: 'completed',
+      result: 'unchecked',
+      findings: [],
+      failure: { code: 'no_checkable_claim', detail: 'No claim found.' },
     });
-    expect(out.claims[0].identified_claims).toEqual(['row extra']);
-    expect(out.more_claims).toEqual(['top extra']);
-  });
-
-  it('is on the no-claim answer and in the sample, and is declared as an output', async () => {
-    const none = await assessOut({ claims: [], error: 'No claim found.' });
     expect(none.status).toBe('no_claim');
+    expect(none.not_a_claim).toBe(true);
     expect(none.more_claims).toEqual([]);
 
     const op = App.creates.assess.operation;
@@ -105,41 +86,64 @@ describe('1. Assess: claims past the limit', () => {
 
 describe('2. passed is empty without a real verdict', () => {
   it.each([
-    ['True', true],
-    ['Mostly True', true],
-    ['Mixed', false],
-    ['Mostly False', false],
-    ['False', false],
-    ['No Public Record', null],
-    ['Error', null],
-    ['Something New', null],
-    [null, null],
-  ])('assess: verdict %p gives passed %p', async (verdict, passed) => {
-    const out = await assessOut({ claims: [{ claim: 'x', verdict, confidence: 'high' }, verdictRow(2)] });
+    ['Accurate', 'True', true],
+    ['Mostly accurate', 'Mostly True', true],
+    ['Mixed', 'Mixed', false],
+    ['Mostly inaccurate', 'Mostly False', false],
+    ['Inaccurate', 'False', false],
+    ['No Public Record', 'No Public Record', null],
+    ['Error', 'Error', null],
+    ['Something New', 'Something New', null],
+    [null, null, null],
+  ])('assess: canonical verdict %p maps to %p with passed %p', async (apiVerdict, legacyVerdict, passed) => {
+    const out = await assessOut({
+      check_id: 'chk_v',
+      verifier: 'fact',
+      status: 'completed',
+      result: 'clean',
+      language: 'en',
+      findings: [factFinding(1, { verdict: apiVerdict }), factFinding(2)],
+    });
+    expect(out.claims[0].verdict).toBe(legacyVerdict);
     expect(out.claims[0].passed).toBe(passed);
   });
 
-  it('assess: a failed row in the newer shape gives an empty passed', async () => {
+  it('assess: a failed finding gives Error / low / passed null', async () => {
     const out = await assessOut({
-      status: 'ok',
-      claims: [
-        verdictRow(1),
+      check_id: 'chk_mix',
+      verifier: 'fact',
+      status: 'completed',
+      result: 'incomplete',
+      language: 'en',
+      findings: [
+        factFinding(1),
         {
-          claim: 'x',
+          index: 1,
+          verifier: 'fact',
+          statement: 'x',
           status: 'failed',
+          triage: 'not_checked',
           verdict: null,
           confidence: null,
-          more_claims: [],
           failure: { code: 'internal', detail: 'Detail.', hint: 'Hint.', failure_class: 'internal', retryable: false },
         },
       ],
     });
-    expect(out.claims[1]).toMatchObject({ verdict: 'Error', confidence: 'low', passed: null });
+    expect(out.claims[1]).toMatchObject({ verdict: 'Error', confidence: 'low', passed: null, error_code: 'internal' });
     expect(out.claims[0].passed).toBe(true);
   });
 
-  const resumeCompleted = async (result) => {
-    mockClient({ getStatus: jest.fn().mockResolvedValue({ status: 'completed', result }) });
+  const resumeCompleted = async (verdict) => {
+    mockClient({
+      getCheck: jest.fn().mockResolvedValue({
+        check_id: TASK_ID,
+        verifier: 'fact',
+        status: 'completed',
+        result: 'clean',
+        language: 'en',
+        findings: [factFinding(1, { statement: 'x', verdict })],
+      }),
+    });
     return appTester(App.creates.verify_claim.operation.performResume, {
       authData: AUTH,
       outputData: { task_id: TASK_ID },
@@ -147,49 +151,61 @@ describe('2. passed is empty without a real verdict', () => {
   };
 
   it.each([
-    ['True', true],
-    ['Mostly False', false],
+    ['Accurate', true],
+    ['Mostly inaccurate', false],
     ['No Public Record', null],
     ['Error', null],
-    [undefined, null],
-  ])('verify: a completed result with verdict %p gives passed %p', async (verdict, passed) => {
-    const out = await resumeCompleted({ verdict, claim: 'x', sources: [] });
+    [null, null],
+  ])('verify_claim: a completed finding with verdict %p gives passed %p', async (verdict, passed) => {
+    const out = await resumeCompleted(verdict);
     expect(out.passed).toBe(passed);
   });
 });
 
-describe('3. A failed Verify from the signed callback', () => {
-  const resume = (event) =>
+describe('3. A failed Verify from the signed check.failed callback', () => {
+  const resume = (failure) =>
     appTester(App.creates.verify_claim.operation.performResume, {
       authData: AUTH,
       outputData: { task_id: TASK_ID },
-      rawRequest: signed({ event: 'verification.failed', task_id: TASK_ID, ...event }),
+      rawRequest: signed({
+        event: 'check.failed',
+        event_id: 'evt_fail_1',
+        check_id: TASK_ID,
+        status: 'failed',
+        check: {
+          check_id: TASK_ID,
+          verifier: 'fact',
+          status: 'failed',
+          findings: [],
+          failure,
+        },
+      }),
     });
 
-  it('fills Failure Reason with the code and Error with what happened (flat payload)', async () => {
+  it('maps no_checkable_claim to failure_reason not_a_claim with detail in error', async () => {
     mockClient();
-    const out = await resume({ error: 'not_a_claim', failure_class: 'invalid_input', retryable: false });
+    const out = await resume({
+      code: 'no_checkable_claim',
+      detail: 'No claim in the input could be checked against public evidence.',
+      failure_class: 'invalid_input',
+      retryable: false,
+    });
     expect(out).toMatchObject({
       status: 'failed',
       failure_reason: 'not_a_claim',
       failure_class: 'invalid_input',
       retryable: false,
+      error: 'No claim in the input could be checked against public evidence.',
     });
-    expect(out.error).toBe('No claim in the input could be checked against public evidence.');
   });
 
-  it('does the same from a nested failure block, using the server detail for Error', async () => {
+  it('passes upstream_unavailable through with retryable true', async () => {
     mockClient();
     const out = await resume({
-      verification: {
-        status: 'failed',
-        failure: {
-          code: 'upstream_unavailable',
-          detail: 'A research provider was down.',
-          failure_class: 'upstream_unavailable',
-          retryable: true,
-        },
-      },
+      code: 'upstream_unavailable',
+      detail: 'A research provider was down.',
+      failure_class: 'upstream_unavailable',
+      retryable: true,
     });
     expect(out).toMatchObject({
       status: 'failed',
@@ -197,34 +213,6 @@ describe('3. A failed Verify from the signed callback', () => {
       error: 'A research provider was down.',
       retryable: true,
     });
-  });
-});
-
-describe('3b. Every recorded failed callback, exactly', () => {
-  const NAMES = [
-    'webhook__verification_failed_not_a_claim',
-    'webhook__verification_failed_insufficient_evidence',
-    'webhook__verification_failed_upstream_unavailable',
-  ];
-  const fixture = (name) =>
-    JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'canonical', `${name}.json`), 'utf-8'));
-  const run = (body) => {
-    mockClient();
-    return appTester(App.creates.verify_claim.operation.performResume, {
-      authData: AUTH,
-      outputData: { task_id: body.task_id },
-      rawRequest: signed(body),
-    });
-  };
-
-  it.each(NAMES)('%s: the API\'s own detail in Error, its code in Failure Reason', async (name) => {
-    const body = fixture(name);
-    const out = await run(body);
-    const block = body.verification.failure;
-    expect(out.error).toBe(block.detail);
-    expect(out.failure_reason).toBe(block.code === 'no_checkable_claim' ? 'not_a_claim' : block.code);
-    expect(out.failure_class).toBe(block.failure_class);
-    expect(out.retryable).toBe(block.retryable);
   });
 });
 
@@ -241,8 +229,6 @@ describe('4. Samples are fresh copies', () => {
     const op = App.creates[key].operation;
     const bundle = {
       authData: AUTH,
-      // Unmapped fields arrive as '', which is what Test sees before the user
-      // maps anything: every action must still return its sample.
       inputData: { text: '', claim: '', draft: '' },
       meta: { isLoadingSample: true },
     };

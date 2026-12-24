@@ -17,8 +17,8 @@ const { mapLenzError } = require('./lib/errors');
 // - Access tokens live an hour; refresh tokens ROTATE. A refresh replayed
 //   inside 60 s returns the same pair, so Zapier's parallel refreshes are safe.
 // - A grant has no webhook signing secret until `GET /me/webhook-secret` is
-//   called. Until then `/verify` with a `webhook_url` is refused 422
-//   `webhook_secret_missing`. So the secret is minted here, at connect time.
+//   called. Until then `/review` or `/check` with a `webhook_url` is refused
+//   422 `webhook_secret_missing`. So the secret is minted here, at connect time.
 
 const TOKEN_URL = 'https://lenz.io/api/v1/oauth/token';
 const WEBHOOK_SECRET_URL = 'https://lenz.io/api/v1/me/webhook-secret';
@@ -28,7 +28,6 @@ const WEBHOOK_SECRET_URL = 'https://lenz.io/api/v1/me/webhook-secret';
 // scope (it is absent from `scopes_supported`), but it is what makes the issuer
 // hand out a refresh token at all.
 const SCOPES = [
-  'assess',
   'verify',
   'extract',
   'history:read',

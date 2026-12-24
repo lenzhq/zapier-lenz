@@ -294,10 +294,11 @@ describe('OAuth token requests', () => {
     // No history:write: the app has no delete action, so it never asks for
     // the permission. offline_access is what makes the issuer issue a refresh
     // token at all.
-    it('asks for exactly the scopes the app uses, plus offline_access', () => {
+    it('asks for exactly the scopes the app uses, plus offline_access (without retired assess)', () => {
       expect(cfg.scope.split(' ').sort()).toEqual(
-        ['assess', 'extract', 'history:read', 'offline_access', 'usage:read', 'verify', 'webhooks:manage'].sort(),
+        ['extract', 'history:read', 'offline_access', 'usage:read', 'verify', 'webhooks:manage'].sort(),
       );
+      expect(cfg.scope).not.toContain('assess');
       expect(cfg.scope).not.toContain('history:write');
     });
 
@@ -315,15 +316,36 @@ const TASK = 'task_123';
 
 const sign = (body, secret = SECRET) => `sha256=${crypto.createHmac('sha256', secret).update(Buffer.from(body, 'utf-8')).digest('hex')}`;
 
-const RESULT = {
-  verification_id: 'ab12cd34',
-  claim: 'The Eiffel Tower is 330 metres tall.',
-  verdict: 'True',
+const CHECK_FINDING = {
+  index: 0,
+  verifier: 'fact',
+  statement: 'The Eiffel Tower is 330 metres tall.',
+  status: 'completed',
+  triage: 'ok',
+  verdict: 'Accurate',
   confidence: 'high',
-  lenz_score: 9,
-  key_finding: 'Official figures confirm 330 metres.',
-  executive_summary: 'Confirmed.',
-  sources: [{ title: 'Official site', url: 'https://www.toureiffel.paris' }],
+  rationale: 'Official figures confirm 330 metres.',
+  suggestion: null,
+  fact: {
+    url: 'https://lenz.io/workbench/ab12cd34',
+    sources: [{ title: 'Official site', url: 'https://www.toureiffel.paris', source_name: 'Tour Eiffel' }],
+  },
+  failure: null,
+};
+
+const CHECK_COMPLETED = {
+  check_id: TASK,
+  verifier: 'fact',
+  status: 'completed',
+  result: 'clean',
+  created_at: '2026-07-14T12:00:00Z',
+  completed_at: '2026-07-14T12:01:00Z',
+  language: 'en',
+  stats: { completed: 1, failed: 0, unchecked: 0, triage: { fix: 0, review: 0, ok: 1, not_checked: 0 } },
+  warnings: [],
+  credits: { charged: 1 },
+  findings: [CHECK_FINDING],
+  failure: null,
 };
 
 const callback = (payload, { secret = SECRET, headerName = 'Http-X-Lenz-Signature', signature } = {}) => {
@@ -334,15 +356,13 @@ const callback = (payload, { secret = SECRET, headerName = 'Http-X-Lenz-Signatur
   };
 };
 
-// The callback nests the verification, the body a poll returns, under
-// `verification`.
-const completed = ({ result = RESULT, ...over } = {}) => ({
-  event: 'verification.completed',
-  task_id: TASK,
+// The canonical check callback nests CheckOut under `check`.
+const completed = ({ check = CHECK_COMPLETED, ...over } = {}) => ({
+  event: 'check.completed',
+  check_id: TASK,
   status: 'completed',
   delivered_at: new Date().toISOString(),
-  verification_id: 'ab12cd34',
-  verification: { status: 'completed', task_id: over.task_id || TASK, result },
+  check: { ...check, check_id: over.check_id || TASK },
   ...over,
 });
 
@@ -356,98 +376,99 @@ describe('performResume reads the signed callback', () => {
 
   // The client is mocked; if the callback path is taken it must never be
   // called — that is the whole point: no token is needed.
-  const mockStatusClient = (status) => {
-    const client = { getStatus: jest.fn().mockResolvedValue(status) };
+  const mockCheckClient = (check) => {
+    const client = { getCheck: jest.fn().mockResolvedValue(check) };
     LenzClient.mockImplementation(() => client);
     return client;
   };
 
   it('returns the result from a valid signed callback without calling the API', async () => {
-    const client = mockStatusClient({ status: 'processing' });
+    const client = mockCheckClient({ status: 'running' });
 
     const out = await appTester(App.creates.verify_claim.operation.performResume, resumeBundle(callback(completed())));
 
-    expect(client.getStatus).not.toHaveBeenCalled();
+    expect(client.getCheck).not.toHaveBeenCalled();
     expect(out).toMatchObject({ task_id: TASK, status: 'completed', passed: true, verdict: 'True', verification_id: 'ab12cd34' });
   });
 
   it('reads the signature whatever case Zapier gives the header', async () => {
-    const client = mockStatusClient({ status: 'processing' });
+    const client = mockCheckClient({ status: 'running' });
 
     const out = await appTester(
       App.creates.verify_claim.operation.performResume,
       resumeBundle(callback(completed(), { headerName: 'x-lenz-signature' })),
     );
 
-    expect(client.getStatus).not.toHaveBeenCalled();
+    expect(client.getCheck).not.toHaveBeenCalled();
     expect(out.status).toBe('completed');
   });
 
-  // Read like the status route: `failure_reason` is the code, `error` is the detail.
+  // Read like GET /checks/{id}: `failure_reason` is the code, `error` is the detail.
   it('shapes a failed callback from its failure block', async () => {
-    const client = mockStatusClient({ status: 'processing' });
+    const client = mockCheckClient({ status: 'running' });
     const failed = {
-      event: 'verification.failed',
-      task_id: TASK,
+      event: 'check.failed',
+      check_id: TASK,
       status: 'failed',
       delivered_at: new Date().toISOString(),
-      verification: {
+      check: {
         status: 'failed',
-        task_id: TASK,
+        check_id: TASK,
+        verifier: 'fact',
+        findings: [],
         failure: {
-          code: 'research',
-          detail: 'No sources found.',
+          code: 'upstream_unavailable',
+          detail: 'Research provider timed out.',
           hint: null,
-          failure_class: 'insufficient_evidence',
-          retryable: false,
+          failure_class: 'upstream_unavailable',
+          retryable: true,
         },
       },
     };
 
     const out = await appTester(App.creates.verify_claim.operation.performResume, resumeBundle(callback(failed)));
 
-    expect(client.getStatus).not.toHaveBeenCalled();
+    expect(client.getCheck).not.toHaveBeenCalled();
     expect(out).toMatchObject({
       status: 'failed',
-      error: 'No sources found.',
-      failure_reason: 'research',
-      failure_class: 'insufficient_evidence',
-      retryable: false,
+      error: 'Research provider timed out.',
+      failure_reason: 'upstream_unavailable',
+      failure_class: 'upstream_unavailable',
+      retryable: true,
       verdict: null,
     });
   });
 
-  // Every one of these must fall back to getStatus — exactly what this step
-  // did before OAuth — and never shape a result from an untrusted body.
+  // Every one of these must fall back to getCheck and never shape a result from an untrusted body.
   const fallbacks = [
     ['the signature is wrong', () => callback(completed(), { secret: 'someone-else' })],
     ['the signature header is missing', () => ({ content: JSON.stringify(completed()), headers: {} })],
     ['the body is older than the 300 s replay window', () => callback(completed({ delivered_at: new Date(Date.now() - 600000).toISOString() }))],
-    // The secret is per CONNECTION, not per Verify: a genuine signed body for
-    // another Verify must never become this one's answer.
-    ['the callback is for a different task', () => callback(completed({ task_id: 'task_other' }))],
-    ['the completed callback carries no result', () => callback(completed({ result: {} }))],
-    ['it is a needs_input event (read from the status route)', () => callback({ event: 'verification.needs_input', task_id: TASK, status: 'needs_input', delivered_at: new Date().toISOString(), needs_input: {} })],
+    // The secret is per CONNECTION, not per Check: a genuine signed body for
+    // another Check must never become this one's answer.
+    ['the callback is for a different check', () => callback(completed({ check_id: 'check_other' }))],
+    ['the completed callback carries no check payload', () => callback({ event: 'check.completed', check_id: TASK, status: 'completed', delivered_at: new Date().toISOString() })],
+    ['it is an unrelated event', () => callback({ event: 'certificate.timestamped', check_id: TASK, delivered_at: new Date().toISOString() })],
     ['there is no raw body at all', () => undefined],
   ];
 
-  it.each(fallbacks)('falls back to getStatus when %s', async (_why, raw) => {
-    const client = mockStatusClient({ status: 'completed', result: RESULT });
+  it.each(fallbacks)('falls back to getCheck when %s', async (_why, raw) => {
+    const client = mockCheckClient(CHECK_COMPLETED);
 
     const out = await appTester(App.creates.verify_claim.operation.performResume, resumeBundle(raw()));
 
-    expect(client.getStatus).toHaveBeenCalledWith(TASK);
+    expect(client.getCheck).toHaveBeenCalledWith(TASK);
     expect(out).toMatchObject({ status: 'completed', verdict: 'True' });
   });
 
   it('falls back when the connection has no webhook secret', async () => {
-    const client = mockStatusClient({ status: 'completed', result: RESULT });
+    const client = mockCheckClient(CHECK_COMPLETED);
 
     await appTester(
       App.creates.verify_claim.operation.performResume,
       resumeBundle(callback(completed()), { authData: { access_token: 'lat' } }),
     );
 
-    expect(client.getStatus).toHaveBeenCalledWith(TASK);
+    expect(client.getCheck).toHaveBeenCalledWith(TASK);
   });
 });

@@ -220,7 +220,7 @@ const checkKey = (z, bundle, input, callbackUrl) => {
     callbackUrl,
     input.verifier,
     JSON.stringify(input.items),
-    input.suggestRewrite ? '1' : '',
+    input.suggestEdits || input.suggestRewrite ? '1' : '',
     input.language || '',
     input.visibility || '',
     input.supplied_sources ? JSON.stringify(input.supplied_sources) : '',
@@ -255,7 +255,12 @@ const perform = async (z, bundle) => {
     );
   }
 
-  const suggestRewrite = inputData.suggestRewrite === true || inputData.suggestRewrite === 'true';
+  const toBool = (v) => v === true || v === 'true';
+  const hasValue = (v) => v !== undefined && v !== null && v !== '';
+  const hasCanonicalSuggest = hasValue(inputData.suggest_edits) || hasValue(inputData.suggestEdits);
+  const suggestEdits = hasCanonicalSuggest
+    ? toBool(inputData.suggest_edits) || toBool(inputData.suggestEdits)
+    : toBool(inputData.suggestRewrite);
   const sharedContext =
     verifier !== 'citation' && typeof inputData.shared_context === 'string' ? inputData.shared_context.trim() : '';
   const supplied = mapSuppliedSources(inputData.supplied_sources);
@@ -272,7 +277,7 @@ const perform = async (z, bundle) => {
     ...(reviewId ? { review_id: reviewId } : {}),
     items,
     ...(sharedContext ? { context: sharedContext } : {}),
-    ...(suggestRewrite ? { suggestRewrite: true } : {}),
+    ...(suggestEdits ? { suggestEdits: true } : {}),
     language: inputData.language || undefined,
     visibility: inputData.visibility || undefined,
     ...(supplied.length > 0 ? { supplied_sources: supplied } : {}),

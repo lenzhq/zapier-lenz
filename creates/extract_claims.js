@@ -84,6 +84,8 @@ const shapeExtraction = (result) => {
     claim: texts[0] ?? '',
     identified_claims: texts.length > 1 ? texts : [],
     candidate_claims: [],
+    // Optional compatibility keys (omitted from outputFields); default to ''
+    // when absent from canonical 2026-10-11 responses.
     presumed_intent: typeof result.presumed_intent === 'string' ? result.presumed_intent : '',
     original_input: typeof result.original_input === 'string' ? result.original_input : '',
     ...(result.language !== undefined ? { language: result.language } : {}),
@@ -105,6 +107,9 @@ const shapeExtraction = (result) => {
 // longer focus is rejected with a 422, never truncated"). Measuring the raw
 // string instead would refuse a focus the server would have accepted.
 const MAX_FOCUS_CHARS = 300;
+const MAX_CONTEXT_CHARS = 1500;
+
+const isBareHttpUrl = (text) => /^https?:\/\/\S+$/i.test(String(text || '').trim());
 
 // Collapse runs of whitespace to single spaces and trim, so the length we
 // check is the length the server checks, and so two spellings of the same
@@ -205,6 +210,27 @@ const perform = async (z, bundle) => {
   // Sent only when on: off is the server's default.
   const locate = inputData.locate === true || inputData.locate === 'true';
 
+  const bareUrl = hasText && isBareHttpUrl(rawText);
+  const trimmedContext = typeof inputData.context === 'string' ? inputData.context.trim() : '';
+  if (trimmedContext) {
+    const failInput = (msg) => {
+      if (isSample) {
+        throw new z.errors.Error(msg, 'InvalidInput', 422);
+      }
+      throw new z.errors.HaltedError(msg);
+    };
+    if (hasFile) {
+      failInput('Context is only supported for Text extractions, not File uploads.');
+    }
+    if (bareUrl) {
+      failInput('Context is only supported for Text extractions, not bare URLs.');
+    }
+    const contextLen = Array.from(trimmedContext).length;
+    if (contextLen > MAX_CONTEXT_CHARS) {
+      failInput(`Context can be at most ${MAX_CONTEXT_CHARS} characters, got ${contextLen}.`);
+    }
+  }
+
   if (isSample) {
     // Copied, not returned by reference — see the same note in
     // creates/assess.js and creates/verify_claim.js.
@@ -257,12 +283,37 @@ const perform = async (z, bundle) => {
     }
   }
 
+  // Mutable bare-URL extractions omit the hourly replayKey so client.extract
+  // mints a fresh per-call key and re-extracting an updated URL within an hour
+  // never returns a stale cached response. Text extractions encode fields as a
+  // JSON tuple so embedded delimiters in focus/context cannot collide.
+  const idempotencyKey = bareUrl
+    ? undefined
+    : replayKey(
+        z,
+        bundle,
+        [
+          'extract',
+          JSON.stringify([
+            rawText,
+            inputData.language || '',
+            focus || '',
+            ...(trimmedContext ? [trimmedContext] : []),
+          ]),
+          // Outside the tuple, so it cannot be read as a Context of "locate".
+          ...(locate ? ['locate'] : []),
+        ],
+        HOUR_MS,
+      );
+
   return client
     .extract({
       text: rawText,
+      ...(trimmedContext ? { context: trimmedContext } : {}),
       language: inputData.language || undefined,
       focus: focus || undefined,
       ...(locate ? { locate: true } : {}),
+      ...(idempotencyKey ? { idempotencyKey } : {}),
       // Pinned per call. Since lenz-io 2.13.0 `extract` waits
       // `max(client timeoutMs, 90s)` unless the call says otherwise — right
       // for a script, where the slowest page reads take 30-60s and a client
@@ -340,6 +391,14 @@ module.exports = {
         required: false,
         helpText:
           'When true, keeps only the statements Lenz can trace back to the input and says where each is made (Locations: the passage, and Start / End character offsets for text; on a file only the passage is given). A statement found nowhere in the input, or found with a different figure, is left out. Adds a few seconds. Off by default.',
+      },
+      {
+        key: 'context',
+        label: 'Context',
+        type: 'text',
+        required: false,
+        helpText:
+          'Optional brief surrounding text or title (up to 1,500 characters; Text extractions only, not File uploads or bare URLs) used only to disambiguate subjects and pronouns in the text — not extracted or treated as evidence.',
       },
     ],
     perform,

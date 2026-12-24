@@ -36,13 +36,13 @@ const appTester = zapier.createAppTester(App);
 
 function mockClient(overrides = {}) {
   return {
-    verify: jest.fn(),
-    getStatus: jest.fn(),
-    assess: jest.fn(),
+    check: jest.fn(),
+    getCheck: jest.fn(),
     extract: jest.fn(),
+    review: jest.fn(),
+    getReview: jest.fn(),
     usage: jest.fn(),
     request: jest.fn(),
-    verifications: { list: jest.fn() },
     ...overrides,
   };
 }
@@ -78,7 +78,7 @@ const AUTH = { authData: { access_token: 'lenz_good' } };
 describe('quota (402) → HaltedError', () => {
   it('halts rather than erroring, so running out of credits cannot disable a Zap', async () => {
     LenzClient.mockImplementation(() =>
-      mockClient({ assess: jest.fn().mockRejectedValue(quotaError()) }),
+      mockClient({ check: jest.fn().mockRejectedValue(quotaError()) }),
     );
 
     const err = await captureError(App.creates.assess.operation.perform, {
@@ -99,7 +99,7 @@ describe('quota (402) → HaltedError', () => {
     // as a plan problem. The user sees this message in the Zap history with
     // no other context, so it has to carry the distinction itself.
     LenzClient.mockImplementation(() =>
-      mockClient({ assess: jest.fn().mockRejectedValue(quotaError()) }),
+      mockClient({ check: jest.fn().mockRejectedValue(quotaError()) }),
     );
 
     const err = await captureError(App.creates.assess.operation.perform, {
@@ -118,7 +118,7 @@ describe('quota (402) → HaltedError', () => {
     const bare = quotaError();
     bare.creditBalance = null;
     bare.cost = null;
-    LenzClient.mockImplementation(() => mockClient({ assess: jest.fn().mockRejectedValue(bare) }));
+    LenzClient.mockImplementation(() => mockClient({ check: jest.fn().mockRejectedValue(bare) }));
 
     const err = await captureError(App.creates.assess.operation.perform, {
       ...AUTH,
@@ -138,7 +138,7 @@ describe('quota (402) → HaltedError', () => {
     const bare = quotaError();
     delete bare.creditBalance;
     delete bare.cost;
-    LenzClient.mockImplementation(() => mockClient({ assess: jest.fn().mockRejectedValue(bare) }));
+    LenzClient.mockImplementation(() => mockClient({ check: jest.fn().mockRejectedValue(bare) }));
 
     const err = await captureError(App.creates.assess.operation.perform, {
       ...AUTH,
@@ -158,7 +158,7 @@ describe('quota (402) → HaltedError', () => {
     const partial = quotaError();
     partial.creditBalance = null;
     LenzClient.mockImplementation(() =>
-      mockClient({ assess: jest.fn().mockRejectedValue(partial) }),
+      mockClient({ check: jest.fn().mockRejectedValue(partial) }),
     );
 
     const err = await captureError(App.creates.assess.operation.perform, {
@@ -193,7 +193,7 @@ describe('quota (402) → HaltedError', () => {
     // The advice used to appear as "wait for the monthly reset." immediately
     // followed by "Credits reset <timestamp>." — the same sentence twice.
     LenzClient.mockImplementation(() =>
-      mockClient({ assess: jest.fn().mockRejectedValue(quotaError()) }),
+      mockClient({ check: jest.fn().mockRejectedValue(quotaError()) }),
     );
 
     const err = await captureError(App.creates.assess.operation.perform, {
@@ -221,7 +221,7 @@ describe('quota (402) → HaltedError', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       LenzClient.mockImplementation(() =>
-        mockClient({ assess: jest.fn().mockRejectedValue(quotaError()) }),
+        mockClient({ check: jest.fn().mockRejectedValue(quotaError()) }),
       );
 
       const err = await captureError(App.creates.assess.operation.perform, {
@@ -281,7 +281,7 @@ describe('quota (402) → HaltedError', () => {
 
   it('applies on Verify a Claim without losing the webhook-secret branch', async () => {
     LenzClient.mockImplementation(() =>
-      mockClient({ verify: jest.fn().mockRejectedValue(quotaError()) }),
+      mockClient({ check: jest.fn().mockRejectedValue(quotaError()) }),
     );
 
     const err = await captureError(App.creates.verify_claim.operation.perform, {
@@ -301,7 +301,7 @@ describe('quota (402) → HaltedError', () => {
     const err422 = new LenzError({ message: 'Webhook secret missing', statusCode: 422 });
     err422.body = { code: 'webhook_secret_missing' };
     LenzClient.mockImplementation(() =>
-      mockClient({ verify: jest.fn().mockRejectedValue(err422) }),
+      mockClient({ check: jest.fn().mockRejectedValue(err422) }),
     );
 
     const err = await captureError(App.creates.verify_claim.operation.perform, {
@@ -333,11 +333,11 @@ describe('capacity / provider outage (503) → ThrottledError', () => {
 
   async function capture503(err503) {
     LenzClient.mockImplementation(() =>
-      mockClient({ assess: jest.fn().mockRejectedValue(err503) }),
+      mockClient({ check: jest.fn().mockRejectedValue(err503) }),
     );
     return captureError(App.creates.assess.operation.perform, {
       ...AUTH,
-      inputData: { claim: 'x' },
+      inputData: { text: 'x' },
     });
   }
 
@@ -554,7 +554,7 @@ describe('quota fallbacks when the server omits fields', () => {
       statusCode: 402,
     });
     LenzClient.mockImplementation(() =>
-      mockClient({ assess: jest.fn().mockRejectedValue(bare) }),
+      mockClient({ check: jest.fn().mockRejectedValue(bare) }),
     );
 
     const err = await captureError(App.creates.assess.operation.perform, {
@@ -595,7 +595,7 @@ describe('401 → RefreshAuthError', () => {
   it('asks Zapier to refresh the token and retry', async () => {
     const err401 = new LenzAuthError({ message: 'Unauthorized', statusCode: 401 });
     LenzClient.mockImplementation(() =>
-      mockClient({ assess: jest.fn().mockRejectedValue(err401) }),
+      mockClient({ check: jest.fn().mockRejectedValue(err401) }),
     );
 
     const err = await captureError(App.creates.assess.operation.perform, {
@@ -611,7 +611,7 @@ describe('non-quota 403 stays a hard error', () => {
   it('a private verification is a real failure, not a billing state', async () => {
     const err403 = new LenzError({ message: 'This report is private.', statusCode: 403 });
     LenzClient.mockImplementation(() =>
-      mockClient({ verify: jest.fn().mockRejectedValue(err403) }),
+      mockClient({ check: jest.fn().mockRejectedValue(err403) }),
     );
 
     const err = await captureError(App.creates.verify_claim.operation.perform, {
@@ -638,14 +638,14 @@ describe('409 idempotency in flight → ThrottledError', () => {
     });
 
   it('replays instead of hard-failing', async () => {
-    LenzClient.mockImplementation(() => mockClient({ assess: jest.fn().mockRejectedValue(inFlight()) }));
+    LenzClient.mockImplementation(() => mockClient({ check: jest.fn().mockRejectedValue(inFlight()) }));
     const err = await captureError(App.creates.assess.operation.perform, { ...AUTH, inputData: { text: 'x' } });
     expect(err.name).toBe('ThrottledError');
     expect(JSON.parse(err.message).delay).toBe(DEFAULT_THROTTLE_DELAY);
   });
 
   it('does not promise the retry reuses the first answer', async () => {
-    LenzClient.mockImplementation(() => mockClient({ assess: jest.fn().mockRejectedValue(inFlight()) }));
+    LenzClient.mockImplementation(() => mockClient({ check: jest.fn().mockRejectedValue(inFlight()) }));
     const err = await captureError(App.creates.assess.operation.perform, {
       ...AUTH,
       inputData: { text: 'x' },
@@ -663,7 +663,7 @@ describe('409 idempotency in flight → ThrottledError', () => {
       code: 'idempotency_conflict',
       body: { code: 'idempotency_conflict', review_id: null },
     });
-    LenzClient.mockImplementation(() => mockClient({ assess: jest.fn().mockRejectedValue(coded) }));
+    LenzClient.mockImplementation(() => mockClient({ check: jest.fn().mockRejectedValue(coded) }));
     const err = await captureError(App.creates.assess.operation.perform, { ...AUTH, inputData: { text: 'x' } });
     expect(err.name).toBe('ThrottledError');
   });
@@ -674,7 +674,7 @@ describe('409 idempotency in flight → ThrottledError', () => {
     ['a 409 about something else', { message: 'Nothing pending to select.', statusCode: 409 }],
   ])('leaves %s alone', async (_name, shape) => {
     const other = new LenzError({ ...shape, body: { detail: shape.message } });
-    LenzClient.mockImplementation(() => mockClient({ assess: jest.fn().mockRejectedValue(other) }));
+    LenzClient.mockImplementation(() => mockClient({ check: jest.fn().mockRejectedValue(other) }));
     const err = await captureError(App.creates.assess.operation.perform, { ...AUTH, inputData: { text: 'x' } });
     expect(err.name).not.toBe('ThrottledError');
   });

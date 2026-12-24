@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const { Lenz, VERSION: SDK_VERSION } = require('lenz-io');
 
 const { extractFileWithZapier, reviewFileWithZapier } = require('./lib/upload');
@@ -137,6 +138,43 @@ const lenzClient = (bundle) => {
       });
   }
 
+  // POST /extract with canonical `context` forwarding. lenz-io 3.6's
+  // `extract()` allowlists fields and drops `context`.
+  if (!own('extract')) {
+    client.extract = async (input = {}, options = {}) => {
+      const {
+        text,
+        context,
+        language,
+        focus,
+        locate,
+        idempotencyKey,
+        idempotency,
+        timeoutMs,
+      } = input;
+      const body = { text };
+      if (typeof context === 'string' && context.trim()) body.context = context.trim();
+      if (language) body.language = language;
+      if (focus) body.focus = focus;
+      if (locate !== undefined) body.locate = locate;
+      const headers = {};
+      const idemKey = idempotencyKey ?? options.idempotencyKey;
+      if (idemKey) {
+        headers['Idempotency-Key'] = idemKey;
+      } else if (idempotency !== false) {
+        headers['Idempotency-Key'] = crypto.randomUUID().replace(/-/g, '');
+      }
+      const effectiveTimeoutMs = options.timeoutMs ?? timeoutMs ?? CALL_TIMEOUT_MS;
+      return client.request({
+        method: 'POST',
+        path: '/extract',
+        json: body,
+        headers,
+        timeoutMs: effectiveTimeoutMs,
+      });
+    };
+  }
+
   // POST /review with the canonical top-level `max_checks` and
   // `suggest_edits`. Written when the SDK's `review()` sent only the
   // deprecated `escalate` policy (lenz-io 3.6). lenz-io 4.5 sends
@@ -146,22 +184,30 @@ const lenzClient = (bundle) => {
     client.review = async (input = {}, options = {}) => {
       const {
         text,
+        context,
         language,
         visibility,
         webhookUrl,
         maxChecks,
+        verifiers,
         suggestEdits,
         supplied_sources,
         suppliedSources,
+        exclude_sources,
+        excludeSources,
         idempotencyKey,
       } = input;
       const body = { text, visibility: visibility || 'private' };
+      if (typeof context === 'string' && context.trim()) body.context = context.trim();
       if (language) body.language = language;
       if (webhookUrl) body.webhook_url = webhookUrl;
       if (maxChecks !== undefined && maxChecks !== null) body.max_checks = maxChecks;
+      if (Array.isArray(verifiers) && verifiers.length > 0) body.verifiers = verifiers;
       if (suggestEdits) body.suggest_edits = true;
       const sources = suppliedSources || supplied_sources;
       if (Array.isArray(sources) && sources.length) body.supplied_sources = sources;
+      const excluded = excludeSources || exclude_sources;
+      if (Array.isArray(excluded) && excluded.length) body.exclude_sources = excluded;
       const headers = {};
       const idemKey = idempotencyKey || options.idempotencyKey;
       if (idemKey) headers['Idempotency-Key'] = idemKey;
@@ -195,6 +241,8 @@ const lenzClient = (bundle) => {
         reviewId,
         review_id,
         context,
+        suggestEdits,
+        suggest_edits,
         suggestRewrite,
         suggest_rewrite,
         language,
@@ -206,13 +254,20 @@ const lenzClient = (bundle) => {
         webhookUrl,
         webhook_url,
         idempotencyKey,
+        timeoutMs,
       } = input;
       const body = { verifier, items };
       const rid = reviewId || review_id;
       if (typeof rid === 'string' && rid.trim()) body.review_id = rid.trim();
       if (typeof wait === 'boolean') body.wait = wait;
       if (typeof context === 'string' && context.trim()) body.context = context.trim();
-      if (suggestRewrite || suggest_rewrite) body.suggest_rewrite = true;
+      const wantsSuggestEdits =
+        suggestEdits !== undefined && suggestEdits !== null
+          ? Boolean(suggestEdits)
+          : suggest_edits !== undefined && suggest_edits !== null
+            ? Boolean(suggest_edits)
+            : Boolean(suggestRewrite || suggest_rewrite);
+      if (wantsSuggestEdits) body.suggest_edits = true;
       if (language) body.language = language;
       if (visibility) body.visibility = visibility;
       const sources = suppliedSources || supplied_sources;
@@ -224,12 +279,14 @@ const lenzClient = (bundle) => {
       const headers = { 'Content-Type': 'application/json' };
       const idemKey = idempotencyKey || options.idempotencyKey;
       if (idemKey) headers['Idempotency-Key'] = idemKey;
+      const effectiveTimeoutMs = options.timeoutMs ?? timeoutMs ?? CALL_TIMEOUT_MS;
       try {
         return await client.request({
           method: 'POST',
           path: '/check',
           body: JSON.stringify(body),
           headers,
+          timeoutMs: effectiveTimeoutMs,
         });
       } catch (err) {
         if (
@@ -252,10 +309,20 @@ const lenzClient = (bundle) => {
   }
 
   if (!own('getCheck')) {
-    client.getCheck = async (checkId) =>
+    client.getCheck = async (checkId, options = {}) =>
       client.request({
         method: 'GET',
         path: `/checks/${encodeURIComponent(checkId)}`,
+        timeoutMs: options.timeoutMs ?? CALL_TIMEOUT_MS,
+      });
+  }
+
+  if (!own('getReview')) {
+    client.getReview = async (reviewId, options = {}) =>
+      client.request({
+        method: 'GET',
+        path: `/reviews/${encodeURIComponent(reviewId)}`,
+        timeoutMs: options.timeoutMs ?? CALL_TIMEOUT_MS,
       });
   }
 

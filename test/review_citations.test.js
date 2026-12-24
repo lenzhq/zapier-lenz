@@ -50,8 +50,8 @@ const mockClient = (over = {}) => {
     usage: jest.fn().mockResolvedValue({ has_webhook_secret: true }),
     review: jest.fn().mockResolvedValue({ review_id: 'rev12345', status: 'queued' }),
     getReview: jest.fn(),
-    citecheck: jest.fn().mockResolvedValue({ citecheck_id: 'cc123456', status: 'queued' }),
-    getCitecheck: jest.fn(),
+    check: jest.fn().mockResolvedValue({ check_id: 'cc123456', verifier: 'citation', status: 'queued' }),
+    getCheck: jest.fn(),
     ...over,
   };
   LenzClient.mockImplementation(() => client);
@@ -430,83 +430,126 @@ const cite = App.creates.check_citations.operation;
 const CITECHECK_ID = 'cc123456';
 
 const CITECHECK = {
-  citecheck_id: CITECHECK_ID,
+  check_id: CITECHECK_ID,
+  verifier: 'citation',
   status: 'completed',
-  outcome: 'issues_found',
+  result: 'issues_found',
   created_at: '2026-09-27T19:24:05Z',
   completed_at: '2026-09-27T19:24:08Z',
-  summary: { citation_limit_exceeded: true, citation_checks: { checked: 2, unchecked: 1, failed: 1 }, citation_issues: 1 },
+  language: 'en',
+  stats: { completed: 2, failed: 1, unchecked: 1, triage: { fix: 1, review: 0, ok: 1, not_checked: 2 } },
+  warnings: [{ code: 'limit_exceeded', verifier: 'citation', message: 'Citation limit reached.' }],
   credits: { charged: 2 },
-  citations: [
+  findings: [
     {
       index: 0,
-      reference: 'https://en.wikipedia.org/wiki/Eiffel_Tower',
-      cited_url: 'https://en.wikipedia.org/wiki/Eiffel_Tower',
-      doi: null,
+      verifier: 'citation',
       statement: 'The Eiffel Tower was completed in 1889.',
-      result: { finding: 'supported', source: 'support', is_issue: false },
-      check: { status: 'completed', page_title: 'Eiffel Tower - Wikipedia', snippet: '31 March 1889', rationale: 'Supported.' },
+      status: 'completed',
+      triage: 'ok',
+      verdict: 'Supported',
+      confidence: null,
+      rationale: 'Supported.',
+      citation: {
+        reason: null,
+        snippet: '31 March 1889',
+        cited: { reference: 'https://en.wikipedia.org/wiki/Eiffel_Tower', url: 'https://en.wikipedia.org/wiki/Eiffel_Tower', doi: null },
+        source: { title: 'Eiffel Tower - Wikipedia' },
+      },
+      failure: null,
     },
     {
       index: 1,
-      reference: 'doi:10.1000/x',
-      cited_url: null,
-      doi: '10.1000/x',
+      verifier: 'citation',
       statement: 'Mount Everest is 7,000 metres high.',
-      result: { finding: 'contradicted', source: 'support', is_issue: true },
-      check: null,
+      status: 'completed',
+      triage: 'fix',
+      verdict: 'Contradicted',
+      confidence: null,
+      rationale: '',
+      citation: {
+        reason: 'contradicted',
+        snippet: '',
+        cited: { reference: 'doi:10.1000/x', url: null, doi: '10.1000/x' },
+        source: { title: null },
+      },
+      failure: null,
     },
-  ],
-  citation_issues: [
     {
-      citation_index: 1,
-      reference: 'doi:10.1000/x',
-      cited_url: null,
-      doi: '10.1000/x',
-      statement: 'Mount Everest is 7,000 metres high.',
-      finding: 'contradicted',
-      snippet: '8,848.86 m',
-      rationale: 'Contradicted.',
-      page_title: 'Mount Everest',
+      index: 2,
+      verifier: 'citation',
+      statement: 'Unreadable source claim.',
+      status: 'completed',
+      triage: 'not_checked',
+      verdict: 'Not checked',
+      confidence: null,
+      rationale: '',
+      citation: {
+        reason: 'page_unreadable',
+        snippet: '',
+        cited: { reference: 'https://example.org/paywalled', url: 'https://example.org/paywalled', doi: null },
+        source: { title: null },
+      },
+      failure: null,
+    },
+    {
+      index: 3,
+      verifier: 'citation',
+      statement: 'Failed source claim.',
+      status: 'failed',
+      triage: 'not_checked',
+      verdict: null,
+      confidence: null,
+      rationale: null,
+      citation: {
+        reason: null,
+        snippet: null,
+        cited: { reference: 'https://example.org/down', url: 'https://example.org/down', doi: null },
+        source: { title: null },
+      },
+      failure: { code: 'upstream_unavailable', detail: 'Timeout.' },
     },
   ],
+  failure: null,
 };
 
 const citeEvent = (over = {}) => ({
-  event: 'citecheck.completed',
+  event: 'check.completed',
   event_id: 'evt_def',
-  citecheck_id: CITECHECK_ID,
-  task_id: 'chain_2',
+  check_id: CITECHECK_ID,
   status: 'completed',
-  citecheck: CITECHECK,
+  check: CITECHECK,
   attempt: 1,
   delivered_at: new Date().toISOString(),
   ...over,
 });
 
-const resumeCite = (rawRequest) => ({
+const resumeCite = (rawRequest, inputData) => ({
   authData: AUTH,
   outputData: { citecheck_id: CITECHECK_ID, status: 'queued' },
+  ...(inputData ? { inputData } : {}),
   rawRequest,
 });
 
 describe('creates.check_citations', () => {
-  it('submits the draft with the callback URL and a replay-stable key', async () => {
-    const client = mockClient();
+  it('submits a draft via canonical POST /review (verifiers: ["citation"]) with callback URL and replay-stable key', async () => {
+    const client = mockClient({ review: jest.fn().mockResolvedValue({ review_id: CITECHECK_ID, status: 'queued' }) });
     const out = await appTester(cite.perform, { authData: AUTH, inputData: { text: 'See [1].', maxCitations: '4' } });
 
     expect(out).toMatchObject({ citecheck_id: CITECHECK_ID, status: 'queued', citations: [] });
-    expect(client.citecheck).toHaveBeenCalledWith(
+    expect(client.review).toHaveBeenCalledWith(
       expect.objectContaining({
         text: 'See [1].',
-        maxCitations: 4,
+        verifiers: ['citation'],
+        maxChecks: 4,
         webhookUrl: CALLBACK,
         idempotencyKey: expect.stringMatching(/^[0-9a-f]{64}$/),
       }),
     );
+    expect(client.check).not.toHaveBeenCalled();
   });
 
-  it('submits citation pairs omitting text and maxCitations, and maps pair fields', async () => {
+  it('submits citation pairs via canonical POST /check (verifier: "citation") and maps pair fields', async () => {
     const client = mockClient();
     const out = await appTester(cite.perform, {
       authData: AUTH,
@@ -536,11 +579,11 @@ describe('creates.check_citations', () => {
     });
 
     expect(out).toMatchObject({ citecheck_id: CITECHECK_ID, status: 'queued' });
-    expect(client.citecheck).toHaveBeenCalledWith(
+    expect(client.check).toHaveBeenCalledWith(
       expect.objectContaining({
-        text: undefined,
-        maxCitations: undefined,
-        pairs: [
+        verifier: 'citation',
+        wait: false,
+        items: [
           {
             statement: 'Statement one',
             url: 'https://example.com/one',
@@ -558,9 +601,20 @@ describe('creates.check_citations', () => {
         webhookUrl: CALLBACK,
       }),
     );
+    expect(client.review).not.toHaveBeenCalled();
   });
 
-  it('forwards supplied_sources to citecheck and differentiates idempotency key', async () => {
+  it('halts when neither Draft nor Citation Pairs is provided, or when pairs exceed 20', async () => {
+    mockClient();
+    const emptyErr = await capture(cite.perform, { authData: AUTH, inputData: {} });
+    expect(emptyErr.name).toBe('HaltedError');
+
+    const tooMany = Array.from({ length: 21 }, (_, i) => ({ statement: `S${i}`, url: 'https://example.com' }));
+    const limitErr = await capture(cite.perform, { authData: AUTH, inputData: { pairs: tooMany } });
+    expect(limitErr.name).toBe('HaltedError');
+  });
+
+  it('forwards supplied_sources and differentiates idempotency key across draft and pairs modes', async () => {
     const client = mockClient();
     const run = (supplied_sources, pairs) =>
       appTester(cite.perform, {
@@ -578,17 +632,20 @@ describe('creates.check_citations', () => {
     await run([], [{ statement: 'Direct statement', url: 'https://example.com' }]);
     await run([]);
 
-    const calls = client.citecheck.mock.calls;
-    expect(calls[0][0].supplied_sources).toEqual([
+    expect(client.review.mock.calls[0][0].supplied_sources).toEqual([
       {
         text: 'Supplied source text.',
         url: 'https://example.com/source',
       },
     ]);
-    expect(calls[1][0].supplied_sources).toBeUndefined();
-    expect(calls[2][0].supplied_sources).toBeUndefined();
+    expect(client.check.mock.calls[0][0].supplied_sources).toBeUndefined();
+    expect(client.review.mock.calls[1][0].supplied_sources).toBeUndefined();
 
-    const keys = calls.map(([c]) => c.idempotencyKey);
+    const keys = [
+      client.review.mock.calls[0][0].idempotencyKey,
+      client.check.mock.calls[0][0].idempotencyKey,
+      client.review.mock.calls[1][0].idempotencyKey,
+    ];
     expect(keys[0]).not.toBe(keys[1]);
     expect(keys[1]).not.toBe(keys[2]);
     expect(keys[0]).not.toBe(keys[2]);
@@ -598,25 +655,34 @@ describe('creates.check_citations', () => {
     const client = mockClient();
     const out = await appTester(cite.perform, { authData: AUTH, inputData: { text: 'x' }, meta: { isLoadingSample: true } });
 
-    expect(client.citecheck).not.toHaveBeenCalled();
+    expect(client.review).not.toHaveBeenCalled();
+    expect(client.check).not.toHaveBeenCalled();
     expect(out.citecheck_id).toBe('217c8a01');
   });
 
-  it('halts when Lenz refuses the callback for a missing secret', async () => {
-    mockClient({
-      citecheck: jest.fn().mockRejectedValue(
-        new LenzError({ message: 'no secret', statusCode: 422, code: 'webhook_secret_missing', body: { code: 'webhook_secret_missing' } }),
-      ),
+  it('halts when Lenz refuses the callback for a missing secret (draft and pairs)', async () => {
+    const err422 = new LenzError({
+      message: 'no secret',
+      statusCode: 422,
+      code: 'webhook_secret_missing',
+      body: { code: 'webhook_secret_missing' },
     });
-    const err = await capture(cite.perform, { authData: AUTH, inputData: { text: 'x' } });
+    mockClient({ review: jest.fn().mockRejectedValue(err422), check: jest.fn().mockRejectedValue(err422) });
 
-    expect(err.name).toBe('HaltedError');
-    expect(err.message).toMatch(/so Check Citations cannot receive its result/);
+    const draftErr = await capture(cite.perform, { authData: AUTH, inputData: { text: 'x' } });
+    expect(draftErr.name).toBe('HaltedError');
+    expect(draftErr.message).toMatch(/so Check Citations cannot receive its result/);
+
+    const pairsErr = await capture(cite.perform, {
+      authData: AUTH,
+      inputData: { pairs: [{ statement: 'S', url: 'https://example.com' }] },
+    });
+    expect(pairsErr.name).toBe('HaltedError');
   });
 
   it('waits and replays while citation checking is unavailable', async () => {
     mockClient({
-      citecheck: jest.fn().mockRejectedValue(
+      review: jest.fn().mockRejectedValue(
         new LenzError({ message: 'unavailable', statusCode: 503, code: 'citations_unavailable', body: { retry_after: 300 } }),
       ),
     });
@@ -627,11 +693,12 @@ describe('creates.check_citations', () => {
     expect(JSON.parse(err.message).message).toMatch(/Citation checking is temporarily unavailable/);
   });
 
-  it('reads the check from the signed callback without calling the API', async () => {
+  it('reads the check from the signed check.completed callback without calling the API', async () => {
     const client = mockClient();
     const out = await appTester(cite.performResume, resumeCite(callback(citeEvent())));
 
-    expect(client.getCitecheck).not.toHaveBeenCalled();
+    expect(client.getCheck).not.toHaveBeenCalled();
+    expect(client.getReview).not.toHaveBeenCalled();
     expect(out).toMatchObject({
       citecheck_id: CITECHECK_ID,
       status: 'completed',
@@ -643,38 +710,66 @@ describe('creates.check_citations', () => {
       credits_charged: 2,
       error: '',
     });
-    expect(out.citations).toHaveLength(2);
+    expect(out.citations).toHaveLength(4);
     expect(out.citations[0]).toMatchObject({ finding: 'supported', is_issue: false, page_title: 'Eiffel Tower - Wikipedia' });
-    // A citation that was not read has no check block: every field still a string.
     expect(out.citations[1]).toMatchObject({ finding: 'contradicted', is_issue: true, cited_url: '', rationale: '', snippet: '' });
+    // Completed unreadable citation keeps the legacy 'unchecked' finding label.
+    expect(out.citations[2]).toMatchObject({ finding: 'unchecked', is_issue: false });
+  });
+
+  it('reads a draft-mode citation review from a signed review.completed callback without calling the API', async () => {
+    const client = mockClient();
+    const revPayload = { ...CITECHECK, review_id: CITECHECK_ID };
+    delete revPayload.check_id;
+    const out = await appTester(
+      cite.performResume,
+      resumeCite(
+        callback({
+          event: 'review.completed',
+          event_id: 'evt_rev_cite',
+          review_id: CITECHECK_ID,
+          status: 'completed',
+          review: revPayload,
+          attempt: 1,
+          delivered_at: new Date().toISOString(),
+        }),
+      ),
+    );
+
+    expect(client.getCheck).not.toHaveBeenCalled();
+    expect(client.getReview).not.toHaveBeenCalled();
+    expect(out).toMatchObject({ citecheck_id: CITECHECK_ID, status: 'completed', citation_issue_count: 1 });
   });
 
   it('shapes a failed check', async () => {
     mockClient();
-    const failed = { ...CITECHECK, status: 'failed', outcome: null, citations: [], citation_issues: [], failure: { code: 'no_citations', detail: 'No citations found.', hint: null } };
+    const failed = { ...CITECHECK, status: 'failed', result: null, findings: [], failure: { code: 'no_citations', detail: 'No citations found.', hint: null } };
     const out = await appTester(
       cite.performResume,
-      resumeCite(callback(citeEvent({ event: 'citecheck.failed', status: 'failed', citecheck: failed }))),
+      resumeCite(callback(citeEvent({ event: 'check.failed', status: 'failed', check: failed }))),
     );
 
     expect(out).toMatchObject({ status: 'failed', error: 'no_citations', failure_reason: 'no_citations', retryable: null });
   });
 
   it('reads by id for any other event, another check, or no body', async () => {
-    const client = mockClient({ getCitecheck: jest.fn().mockResolvedValue(CITECHECK) });
-    await appTester(cite.performResume, resumeCite(callback(citeEvent({ event: 'review.completed' }))));
-    await appTester(cite.performResume, resumeCite(callback(citeEvent({ citecheck_id: 'zz999999' }))));
-    await appTester(cite.performResume, resumeCite(callback(citeEvent({ citecheck: undefined }))));
+    const client = mockClient({ getCheck: jest.fn().mockResolvedValue(CITECHECK), getReview: jest.fn().mockResolvedValue(CITECHECK) });
+    await appTester(cite.performResume, resumeCite(callback(citeEvent({ event: 'certificate.timestamped' }))));
+    await appTester(cite.performResume, resumeCite(callback(citeEvent({ check_id: 'zz999999' }))));
+    await appTester(cite.performResume, resumeCite(callback(citeEvent({ check: undefined }))));
     await appTester(cite.performResume, resumeCite(undefined));
+    await appTester(cite.performResume, resumeCite(undefined, { text: 'Draft text.' }));
+    await appTester(cite.performResume, resumeCite(undefined, { pairs: [{ statement: 'S', url: 'https://example.com' }] }));
 
-    expect(client.getCitecheck).toHaveBeenCalledTimes(4);
+    expect(client.getCheck).toHaveBeenCalledTimes(5);
+    expect(client.getReview).toHaveBeenCalledTimes(1);
   });
 
   it('a check still running is reported as running', async () => {
-    mockClient({ getCitecheck: jest.fn().mockResolvedValue({ citecheck_id: CITECHECK_ID, status: 'checking' }) });
+    mockClient({ getCheck: jest.fn().mockResolvedValue({ check_id: CITECHECK_ID, status: 'running', findings: [] }) });
     const out = await appTester(cite.performResume, resumeCite(undefined));
 
-    expect(out).toMatchObject({ status: 'checking', error: '' });
+    expect(out).toMatchObject({ status: 'running', error: '' });
     expect(out.message).toMatch(/Citation Check ID is cc123456/);
   });
 });
@@ -697,12 +792,12 @@ describe('every branch returns exactly the declared output keys', () => {
   });
 
   it('Check Citations: parked, completed, failed and still running', async () => {
-    mockClient({ getCitecheck: jest.fn().mockResolvedValue({ citecheck_id: CITECHECK_ID, status: 'checking' }) });
+    mockClient({ getCheck: jest.fn().mockResolvedValue({ check_id: CITECHECK_ID, status: 'running', findings: [] }) });
     const failed = { ...CITECHECK, status: 'failed', failure: null };
     const outs = [
       await appTester(cite.perform, { authData: AUTH, inputData: { text: 'x' } }),
       await appTester(cite.performResume, resumeCite(callback(citeEvent()))),
-      await appTester(cite.performResume, resumeCite(callback(citeEvent({ event: 'citecheck.failed', citecheck: failed })))),
+      await appTester(cite.performResume, resumeCite(callback(citeEvent({ event: 'check.failed', check: failed })))),
       await appTester(cite.performResume, resumeCite(undefined)),
     ];
     for (const out of outs) expect(Object.keys(out).sort()).toEqual(keysOf(cite));
@@ -792,8 +887,8 @@ describe('Check Citations edges', () => {
     await appTester(cite.perform, { authData: AUTH, inputData: { text: 'x', maxCitations: '0', language: 'fr' } });
     await appTester(cite.perform, { authData: AUTH, inputData: { text: 'x', maxCitations: '' } });
 
-    expect(client.citecheck.mock.calls[0][0]).toMatchObject({ maxCitations: undefined, language: 'fr' });
-    expect(client.citecheck.mock.calls[1][0].maxCitations).toBeUndefined();
+    expect(client.review.mock.calls[0][0]).toMatchObject({ verifiers: ['citation'], maxChecks: 20, language: 'fr' });
+    expect(client.review.mock.calls[1][0].maxChecks).toBe(20);
   });
 
   it('sends the same key for a replay of the same run, a different one for another draft', async () => {
@@ -803,7 +898,7 @@ describe('Check Citations edges', () => {
     await run('Draft one.');
     await run('Draft two.');
 
-    const keys = client.citecheck.mock.calls.map(([input]) => input.idempotencyKey);
+    const keys = client.review.mock.calls.map(([input]) => input.idempotencyKey);
     expect(keys[0]).toBe(keys[1]);
     expect(keys[2]).not.toBe(keys[0]);
   });
@@ -816,14 +911,14 @@ describe('Check Citations edges', () => {
   });
 
   it('reads by id when the callback check has no status', async () => {
-    const client = mockClient({ getCitecheck: jest.fn().mockResolvedValue(CITECHECK) });
-    await appTester(cite.performResume, resumeCite(callback(citeEvent({ citecheck: { citecheck_id: CITECHECK_ID } }))));
+    const client = mockClient({ getCheck: jest.fn().mockResolvedValue(CITECHECK) });
+    await appTester(cite.performResume, resumeCite(callback(citeEvent({ check: { check_id: CITECHECK_ID } }))));
 
-    expect(client.getCitecheck).toHaveBeenCalledWith(CITECHECK_ID);
+    expect(client.getCheck).toHaveBeenCalledWith(CITECHECK_ID, { timeoutMs: 14000 });
   });
 
   it('maps an error reading the check', async () => {
-    mockClient({ getCitecheck: jest.fn().mockRejectedValue(new LenzError({ message: 'Forbidden', statusCode: 403 })) });
+    mockClient({ getCheck: jest.fn().mockRejectedValue(new LenzError({ message: 'Forbidden', statusCode: 403 })) });
     const err = await capture(cite.performResume, resumeCite(undefined));
 
     expect(err.message).toMatch(/Forbidden/);
@@ -833,12 +928,12 @@ describe('Check Citations edges', () => {
 // ─── Maximum Citations to Check: a number above 20 is 20 ────────────────────
 
 describe('a citation limit above the 20 one run takes counts as 20', () => {
-  it('Check Citations: 50 is sent as 20, blank and 0 as the default', async () => {
+  it('Check Citations: 50 is sent as 20, blank and 0 as 20', async () => {
     const client = mockClient();
     for (const value of ['50', '20', '', '0']) {
       await appTester(cite.perform, { authData: AUTH, inputData: { text: 'x', maxCitations: value } });
     }
-    expect(client.citecheck.mock.calls.map(([input]) => input.maxCitations)).toEqual([20, 20, undefined, undefined]);
+    expect(client.review.mock.calls.map(([input]) => input.maxChecks)).toEqual([20, 20, 20, 20]);
   });
 
   it('Review a Draft: legacy maxCitations is ignored and canonical maxChecks (30) is always sent', async () => {

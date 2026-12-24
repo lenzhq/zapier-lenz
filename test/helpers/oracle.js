@@ -15,11 +15,15 @@ const TASK_ID = '2f8b2e2b6a4a4e6c9e8f9a6c3f4b2a1c';
 const FIXTURES = path.join(__dirname, '..', 'fixtures', 'canonical');
 const ORACLE = path.join(__dirname, '..', 'fixtures', 'oracle', 'outputs.json');
 
+const IS_CANONICAL_FIXTURE = (name) =>
+  name.startsWith('extract__') || name.startsWith('review__get') || name.startsWith('webhook__review');
+
 const fixtureNames = () =>
   fs
     .readdirSync(FIXTURES)
     .filter((f) => f.endsWith('.json'))
     .map((f) => f.slice(0, -5))
+    .filter(IS_CANONICAL_FIXTURE)
     .sort();
 
 const loadFixture = (name) => JSON.parse(fs.readFileSync(path.join(FIXTURES, `${name}.json`), 'utf-8'));
@@ -102,37 +106,16 @@ const describeError = (err) => {
   return { __error: { name: err.name, message: message.replace(/Retrying in \d+s/g, 'Retrying in Ns') } };
 };
 
-// The call each fixture family is read by: the action function, the mocked
-// client, and the bundle.
+// The call each canonical fixture family is read by: the action function, the
+// mocked client, and the bundle.
 const plan = (App, name, body) => {
   const ops = App.creates;
   const rejecting = (jest) => jest.fn().mockRejectedValue(new Error('read by id'));
-  if (name.startsWith('assess__')) {
-    return {
-      fn: ops.assess.operation.perform,
-      client: (jest) => ({ assess: jest.fn().mockResolvedValue(body) }),
-      bundle: { authData: AUTH, inputData: { text: 'x' } },
-    };
-  }
   if (name.startsWith('extract__')) {
     return {
       fn: ops.extract_claims.operation.perform,
       client: (jest) => ({ extract: jest.fn().mockResolvedValue(body) }),
       bundle: { authData: AUTH, inputData: { text: 'x' } },
-    };
-  }
-  if (name.startsWith('verify__status')) {
-    return {
-      fn: ops.verify_claim.operation.performResume,
-      client: (jest) => ({ getStatus: jest.fn().mockResolvedValue(body) }),
-      bundle: { authData: AUTH, outputData: { task_id: body.task_id || TASK_ID } },
-    };
-  }
-  if (name.startsWith('verify__list')) {
-    return {
-      fn: App.triggers.new_verification.operation.perform,
-      client: (jest) => ({ request: jest.fn().mockResolvedValue(body) }),
-      bundle: { authData: AUTH },
     };
   }
   if (name.startsWith('review__get')) {
@@ -142,32 +125,11 @@ const plan = (App, name, body) => {
       bundle: { authData: {}, outputData: { review_id: body.review_id } },
     };
   }
-  if (name.startsWith('citecheck__get')) {
-    return {
-      fn: ops.check_citations.operation.performResume,
-      client: (jest) => ({ getCitecheck: jest.fn().mockResolvedValue(body) }),
-      bundle: { authData: {}, outputData: { citecheck_id: body.citecheck_id } },
-    };
-  }
-  if (name.startsWith('webhook__verification')) {
-    return {
-      fn: ops.verify_claim.operation.performResume,
-      client: (jest) => ({ getStatus: rejecting(jest) }),
-      bundle: { authData: AUTH, outputData: { task_id: body.task_id }, rawRequest: signed(body) },
-    };
-  }
   if (name.startsWith('webhook__review')) {
     return {
       fn: ops.review_draft.operation.performResume,
       client: (jest) => ({ getReview: rejecting(jest) }),
       bundle: { authData: AUTH, outputData: { review_id: body.review_id }, rawRequest: signed(body) },
-    };
-  }
-  if (name.startsWith('webhook__citecheck')) {
-    return {
-      fn: ops.check_citations.operation.performResume,
-      client: (jest) => ({ getCitecheck: rejecting(jest) }),
-      bundle: { authData: AUTH, outputData: { citecheck_id: body.citecheck_id }, rawRequest: signed(body) },
     };
   }
   return null;

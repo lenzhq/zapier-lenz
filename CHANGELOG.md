@@ -13,6 +13,14 @@ Adds what the lenz-io 4.5 SDK offers and the app did not. Nothing an existing Za
 - Feature: **Locate** on **Extract Claims**. When on, keeps only the statements Lenz can trace back to the input and outputs where each is made (**Locations**). Off by default; a Zap that does not set it sends what it always has.
 - Update: internal only. The app uses lenz-io 4.5.2 (was 3.6.0). Outputs are unchanged.
 
+## 4.2.0 (2026-12-16)
+
+### Features
+
+- Add `context` and `exclude_sources` on Review a Draft and `context` on Extract Claims (#113).
+- Migrate all operations to canonical `/api/v1/` endpoints, drop `assess` scope, and add Review `verifiers` filter (#114).
+- Send canonical `suggest_edits` on `POST /api/v1/check` (#115).
+
 ## 4.1.1 (2026-12-10)
 
 ### Features

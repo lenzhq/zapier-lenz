@@ -14,6 +14,7 @@ const {
 const {
   isObject,
   searchedPages,
+  toLegacyVerdict,
   suppliedSourcesField,
   mapSuppliedSources,
   FINDING_CHILDREN,
@@ -47,12 +48,41 @@ const {
 // the full review.
 
 const ACTION_LABEL = 'Review a Draft';
+const MAX_CONTEXT_CHARS = 1500;
+const MAX_EXCLUDE_SOURCES = 20;
+const ALL_VERIFIERS = ['fact', 'citation', 'math', 'visual', 'logic'];
+const ALLOWED_VERIFIERS = new Set(ALL_VERIFIERS);
 
-const LEGACY_ISSUE_VERDICT = {
-  Accurate: 'True',
-  'Mostly accurate': 'Mostly True',
-  'Mostly inaccurate': 'Mostly False',
-  Inaccurate: 'False',
+const parseExcludeSources = (raw) =>
+  Array.isArray(raw)
+    ? raw
+        .map((s) => (typeof s === 'string' ? s.trim() : ''))
+        .filter(Boolean)
+        .sort()
+    : [];
+
+const parseVerifiers = (raw) => {
+  if (raw === undefined || raw === null) return { verifiers: [], invalid: [] };
+  const rawItems = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : [raw];
+  const chosen = new Set();
+  const invalid = [];
+  for (const item of rawItems) {
+    if (typeof item !== 'string') {
+      invalid.push(String(item));
+      continue;
+    }
+    const clean = item.trim().toLowerCase();
+    if (!clean) continue;
+    if (ALLOWED_VERIFIERS.has(clean)) {
+      chosen.add(clean);
+    } else {
+      invalid.push(clean);
+    }
+  }
+  return {
+    verifiers: ALL_VERIFIERS.filter((v) => chosen.has(v)),
+    invalid,
+  };
 };
 
 // Every key on every branch, so a Filter built on the sample behaves the same
@@ -201,7 +231,7 @@ const shapeReview = (reviewId, review) => {
       const suggestion = isObject(f.suggestion) ? f.suggestion : {};
       return {
         claim: f.statement || '',
-        verdict: LEGACY_ISSUE_VERDICT[f.verdict] || f.verdict || '',
+        verdict: toLegacyVerdict(f.verdict),
         confidence: f.confidence || '',
         source: fact.url ? 'verification' : 'assessment',
         key_finding: f.rationale || '',
@@ -325,7 +355,10 @@ const fromSignedReview = (bundle) => {
 const reviewInput = (bundle) => {
   const input = bundle.inputData || {};
   const supplied = mapSuppliedSources(input.supplied_sources);
+  const excludeSources = parseExcludeSources(input.exclude_sources);
+  const { verifiers } = parseVerifiers(input.verifiers);
   const maxChecks = checksLimit(input.max_checks ?? input.maxChecks);
+  const trimmedContext = typeof input.context === 'string' ? input.context.trim() : '';
   const suggestEdits =
     input.suggest_edits === true ||
     input.suggest_edits === 'true' ||
@@ -337,13 +370,18 @@ const reviewInput = (bundle) => {
   // disable fact checks too).
   const res = {
     text: input.text,
+    ...(trimmedContext ? { context: trimmedContext } : {}),
     language: input.language || undefined,
     maxChecks: maxChecks !== undefined ? maxChecks : DEFAULT_MAX_CHECKS,
+    ...(verifiers.length > 0 ? { verifiers } : {}),
     ...(suggestEdits ? { suggestEdits: true } : {}),
     visibility: input.visibility || undefined,
   };
   if (supplied.length > 0) {
     res.supplied_sources = supplied;
+  }
+  if (excludeSources.length > 0) {
+    res.exclude_sources = excludeSources;
   }
   return res;
 };
@@ -372,6 +410,15 @@ const reviewKey = (z, bundle, input, callbackUrl) => {
   ];
   if (input.startPage !== undefined || input.endPage !== undefined) {
     parts.push(input.startPage ?? '', input.endPage ?? '');
+  }
+  if (input.context) {
+    parts.push(`ctx:${input.context}`);
+  }
+  if (Array.isArray(input.exclude_sources) && input.exclude_sources.length > 0) {
+    parts.push(`excl:${JSON.stringify([...input.exclude_sources].sort())}`);
+  }
+  if (Array.isArray(input.verifiers) && input.verifiers.length > 0) {
+    parts.push(`ver:${JSON.stringify(input.verifiers)}`);
   }
   return replayKey(z, bundle, parts, HOUR_MS);
 };
@@ -402,6 +449,36 @@ const perform = async (z, bundle) => {
   }
 
   const pageRange = parsePdfPageRange(z, inputData, { hasFile, isSample });
+
+  const failInput = (msg) => {
+    if (isSample) {
+      throw new z.errors.Error(msg, 'InvalidInput', 400);
+    }
+    throw new z.errors.HaltedError(msg);
+  };
+
+  const trimmedContext = typeof inputData.context === 'string' ? inputData.context.trim() : '';
+  if (trimmedContext) {
+    if (hasFile) {
+      failInput('Context is only supported for Text reviews, not File uploads.');
+    }
+    const contextLen = Array.from(trimmedContext).length;
+    if (contextLen > MAX_CONTEXT_CHARS) {
+      failInput(`Context can be at most ${MAX_CONTEXT_CHARS} characters, got ${contextLen}.`);
+    }
+  }
+
+  const excludeSources = parseExcludeSources(inputData.exclude_sources);
+  if (excludeSources.length > MAX_EXCLUDE_SOURCES) {
+    failInput(`Exclude Sources accepts at most ${MAX_EXCLUDE_SOURCES} entries, got ${excludeSources.length}.`);
+  }
+
+  const parsedVerifiers = parseVerifiers(inputData.verifiers);
+  if (parsedVerifiers.invalid.length > 0) {
+    failInput(
+      `Unknown verifier(s): ${parsedVerifiers.invalid.join(', ')}. Allowed: ${ALL_VERIFIERS.join(', ')}.`,
+    );
+  }
 
   // Editor testing never runs a real two-to-four-minute review and never
   // spends credits: only the free webhook-secret check, then the sample.
@@ -445,9 +522,11 @@ const perform = async (z, bundle) => {
           idempotencyKey,
           language: input.language,
           maxChecks: input.maxChecks,
+          ...(input.verifiers ? { verifiers: input.verifiers } : {}),
           suggestEdits: input.suggestEdits,
           visibility: input.visibility,
           suppliedSources: input.supplied_sources,
+          ...(input.exclude_sources ? { excludeSources: input.exclude_sources } : {}),
           ...(pageRange.startPage !== undefined ? { startPage: pageRange.startPage } : {}),
           ...(pageRange.endPage !== undefined ? { endPage: pageRange.endPage } : {}),
         },
@@ -555,6 +634,22 @@ module.exports = {
           'Maximum number of checks to run across all five verifiers (fact, citation, math, visual on PDF/DOCX uploads, and logic), from 0 to 100. Leave blank for 30; numbers above 100 count as 100. Fact and checked citation findings cost 1 check each; clean math, visual, and logic checks pass silently at 0 checks and cost 1 check only when an issue is surfaced. Any extracted statements or citations beyond this budget are listed in Unchecked Items so a follow-up Check Statements step can run them. Checks Charged reports what the review spent.',
       },
       {
+        key: 'verifiers',
+        label: 'Verifiers',
+        type: 'string',
+        list: true,
+        required: false,
+        choices: [
+          { value: 'fact', sample: 'fact', label: 'Fact — check factual accuracy against independent sources' },
+          { value: 'citation', sample: 'citation', label: 'Citation — check whether cited sources support statements' },
+          { value: 'math', sample: 'math', label: 'Math — check arithmetic, percentages, totals, and units' },
+          { value: 'visual', sample: 'visual', label: 'Visual — check figures, charts, and tables against the text (PDF and DOCX uploads)' },
+          { value: 'logic', sample: 'logic', label: 'Logic — check internal logical consistency' },
+        ],
+        helpText:
+          'Optional subset of verifiers to run (fact, citation, math, visual, logic). Omit to run all five verifiers.',
+      },
+      {
         key: 'suggest_edits',
         label: 'Suggest Edits',
         type: 'boolean',
@@ -573,6 +668,23 @@ module.exports = {
         ],
         helpText:
           'Who can open this review and any full reports it creates on lenz.io. Leave blank for Private. Unlisted makes their Workbench links readable by anyone with the link, never listed publicly.',
+      },
+      {
+        key: 'context',
+        label: 'Context',
+        type: 'text',
+        required: false,
+        helpText:
+          'Optional brief surrounding text or title (up to 1,500 characters; Text reviews only, not File uploads) used only to disambiguate subjects and pronouns in the draft — not extracted, checked, or treated as evidence. To provide reference documents as evidence, use Supplied Sources below.',
+      },
+      {
+        key: 'exclude_sources',
+        label: 'Exclude Sources',
+        type: 'string',
+        list: true,
+        required: false,
+        helpText:
+          'Optional HTTP(S) URLs, DOIs, or bare domains (e.g. example.com, up to 20) to exclude from fact search evidence (supported for both Text reviews and File uploads; citations still inspect the cited page itself).',
       },
       suppliedSourcesField(),
     ],

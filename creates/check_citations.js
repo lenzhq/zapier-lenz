@@ -1,7 +1,7 @@
 'use strict';
 
 const { mapLenzError } = require('../lib/errors');
-const { lenzClient } = require('../client');
+const { lenzClient, CALL_TIMEOUT_MS } = require('../client');
 const { languageField } = require('../lib/languages');
 const { replayKey, HOUR_MS } = require('../lib/replay-key');
 const {
@@ -10,24 +10,22 @@ const {
   isWebhookSecretMissing,
   webhookSecretMissing,
 } = require('../lib/signed-callback');
-const { shapeCitation, shapeCitationIssue, CITATION_CHILDREN, CITATION_ISSUE_CHILDREN } = require('../lib/citations');
-const { NO_FAILURE, isTerminal, outputStatus, jobFailure, citationLimit } = require('../lib/jobs');
+const { shapeCitationIssue, CITATION_CHILDREN, CITATION_ISSUE_CHILDREN } = require('../lib/citations');
+const { NO_FAILURE, isTerminal, outputStatus, jobFailure, citationLimit, MAX_CITATIONS } = require('../lib/jobs');
 const {
   readFailure,
   isObject,
+  isFindingIssue,
+  shapeWarnings,
   mapSuppliedSources,
   suppliedSourcesField,
 } = require('../lib/shapes');
 
-// Check Citations: POST /citecheck reads each source a draft cites and checks
-// whether it says what the draft attributes to it. Usually seconds, but the
-// checks share a 120 s budget server-side, which is past Zapier's ~30 s step
-// limit, so it is a callback action like Verify a Claim and Review a Draft:
-// the signed `citecheck.completed` / `citecheck.failed` body carries the full
-// check.
-//
-// Text or explicit statement/source pairs. The signed `citecheck.completed` /
-// `citecheck.failed` body carries the full check.
+// Check Citations (hidden legacy action):
+// - Explicit Citation Pairs -> canonical POST /check (verifier: "citation").
+// - Draft Text -> canonical POST /review (verifiers: ["citation"]).
+// Preserves the `check_citations` key and output fields so existing Zaps keep
+// working without changes.
 
 const ACTION_LABEL = 'Check Citations';
 
@@ -46,8 +44,6 @@ const EMPTY_RESULT = {
   message: '',
 };
 
-// From the recorded check in Lenz's citation docs (one supported, one
-// contradicted). The test-sample signal is in the rationales.
 const SAMPLE = {
   citecheck_id: '217c8a01',
   status: 'completed',
@@ -101,65 +97,132 @@ const SAMPLE = {
   ...NO_FAILURE,
 };
 
-// One shaper for the signed callback and the read by id (getCitecheck).
-const shapeCitecheck = (citecheckId, check) => {
-  const c = check || {};
-  const summary = c.summary || {};
-  const counts = summary.citation_checks || {};
-  const issues = (c.citation_issues || []).map(shapeCitationIssue);
+const CITATION_SKIP_CODES = new Set(['insufficient_credits', 'switched_off', 'url_input']);
+
+const findingLabel = (f, citation) => {
+  if (f.status === 'completed' && (f.triage === 'not_checked' || f.verdict === 'Not checked')) {
+    return 'unchecked';
+  }
+  return (
+    citation.reason ||
+    (typeof f.verdict === 'string' && f.verdict ? f.verdict.toLowerCase().replace(/\s+/g, '_') : '')
+  );
+};
+
+const shapeFindingCitation = (f) => {
+  const citation = isObject(f.citation) ? f.citation : {};
+  const cited = isObject(citation.cited) ? citation.cited : {};
+  const source = isObject(citation.source) ? citation.source : {};
+  return {
+    reference: cited.reference || '',
+    cited_url: cited.url || '',
+    doi: cited.doi || '',
+    statement: f.statement || '',
+    finding: findingLabel(f, citation),
+    is_issue: isFindingIssue(f),
+    rationale: f.rationale || '',
+    snippet: citation.snippet || '',
+    page_title: source.title || '',
+  };
+};
+
+// One canonical shaper for CheckOut (POST /check pairs) and ReviewOut
+// (POST /review draft with verifiers: ["citation"]), via signed callback or
+// poll by ID.
+const shapeCitecheck = (citecheckId, job) => {
+  const c = isObject(job) ? job : {};
+  const rawFindings = (Array.isArray(c.findings) ? c.findings : []).filter(
+    (f) => isObject(f) && f.verifier === 'citation',
+  );
+  const citations = rawFindings.map(shapeFindingCitation);
+  const issues = citations
+    .filter((row) => row.is_issue)
+    .map((row) =>
+      shapeCitationIssue({
+        reference: row.reference,
+        cited_url: row.cited_url,
+        doi: row.doi,
+        statement: row.statement,
+        finding: row.finding,
+        rationale: row.rationale,
+        snippet: row.snippet,
+        page_title: row.page_title,
+      }),
+    );
+  const warnings = shapeWarnings(c.warnings);
+  const unchecked = Array.isArray(c.unchecked) ? c.unchecked.filter(isObject) : [];
   const apiStatus = c.status || 'queued';
   const status = outputStatus(apiStatus);
+  const result = typeof c.result === 'string' ? c.result : '';
+  const citationSkipWarning = warnings.find(
+    (w) => (!w.verifier || w.verifier === 'citation') && CITATION_SKIP_CODES.has(w.code),
+  );
+  const citationsChecked = rawFindings.filter((f) => f.status === 'completed' && f.triage !== 'not_checked').length;
+  const skippedWithoutChecks = Boolean(citationSkipWarning) && citationsChecked === 0;
+  const outcome = skippedWithoutChecks
+    ? 'unchecked'
+    : result === 'needs_review'
+      ? 'issues_found'
+      : result;
+  const resolvedId = c.check_id || c.review_id || citecheckId;
+  const limitReached =
+    warnings.some((w) => w.code === 'limit_exceeded' && (!w.verifier || w.verifier === 'citation')) ||
+    unchecked.some((u) => u.verifier === 'citation');
+
   return {
-    citecheck_id: c.citecheck_id || citecheckId,
+    citecheck_id: resolvedId,
     status,
-    outcome: c.outcome || '',
-    clean: c.outcome === 'clean',
-    citations_checked: counts.checked ?? 0,
-    // Unreadable or failed citations are refunded; they are not issues.
-    citations_unchecked: (counts.unchecked ?? 0) + (counts.failed ?? 0),
+    outcome,
+    clean: !skippedWithoutChecks && result === 'clean',
+    citations_checked: citationsChecked,
+    citations_unchecked: rawFindings.filter((f) => f.status === 'failed' || f.triage === 'not_checked').length,
     citation_issue_count: issues.length,
     citation_issues: issues,
-    citations: (c.citations || []).map(shapeCitation),
-    // The draft cited more sources than Citations to Check allowed. Read from
-    // the API's `citation_limit_exceeded` (found > limit); the output key stays
-    // `citation_limit_reached`.
-    citation_limit_reached: summary.citation_limit_exceeded === true,
+    citations,
+    citation_limit_reached: limitReached,
     credits_charged: (c.credits && c.credits.charged) ?? 0,
     created_at: c.created_at || '',
     completed_at: c.completed_at || '',
     ...(status === 'failed' ? jobFailure(apiStatus, c.failure) : NO_FAILURE),
     message: isTerminal(status)
-      ? ''
-      : `This citation check was still running when Zapier resumed the step. It will finish in Lenz; its Citation Check ID is ${c.citecheck_id || citecheckId}.`,
+      ? skippedWithoutChecks
+        ? citationSkipWarning.message || `Citations were not checked (${citationSkipWarning.code}).`
+        : ''
+      : `This citation check was still running when Zapier resumed the step. It will finish in Lenz; its Citation Check ID is ${resolvedId}.`,
   };
 };
 
-// The API accepts a check when the account can afford one citation, counts the
-// citations, and only then fails the job `insufficient_credits` ("This check
-// needs 3 credits, one per citation it checks. Nothing was charged."). A
-// balance of zero is refused at submit with a 402 and halts the Zap; this is
-// the same state one step later, so it halts the Zap too instead of ending the
-// step "successfully" with a failed check in its data. HaltedError, not Error:
-// a spent balance is a state to fix, not a failed run, and must not count toward
-// the error rate that turns a Zap off. A halted task is not retried: after
-// adding credits, the Zap checks again on its next trigger (a paid plan can
-// also replay the whole Zap from its history, which repeats the earlier steps).
-//
-// The words are the API's own (its hint, else its detail), read from the raw
-// failure before it is shaped, because the shaped `error` keeps only the hint
-// or the code. Nothing here states an amount or says what was charged.
 const PLANS_URL = 'https://lenz.io/plans';
 const SHORT_BALANCE = 'insufficient_credits';
 
-const haltIfShortBalance = (z, citecheckId, check) => {
-  if (!check || check.status !== 'failed') return;
-  const failure = readFailure(check.failure);
-  if (failure.code !== SHORT_BALANCE) return;
-  const said = failure.hint || failure.detail || 'The Lenz balance ran out after this citation check was accepted.';
-  throw new z.errors.HaltedError(
-    `${said} Add checks or upgrade at ${PLANS_URL}. This step will not retry on its own: the Zap checks again on its next trigger. ` +
-      `(Citation Check ${check.citecheck_id || citecheckId})`,
-  );
+const haltIfShortBalance = (z, citecheckId, job) => {
+  if (!isObject(job)) return;
+  const id = job.check_id || job.review_id || citecheckId;
+  if (job.status === 'failed') {
+    const failure = readFailure(job.failure);
+    if (failure.code !== SHORT_BALANCE) return;
+    const said = failure.hint || failure.detail || 'The Lenz balance ran out after this citation check was accepted.';
+    throw new z.errors.HaltedError(
+      `${said} Add checks or upgrade at ${PLANS_URL}. This step will not retry on its own: the Zap checks again on its next trigger. ` +
+        `(Citation Check ${id})`,
+    );
+  }
+  if (job.status === 'completed') {
+    const warnings = shapeWarnings(job.warnings);
+    const shortWarn = warnings.find(
+      (w) => (!w.verifier || w.verifier === 'citation') && w.code === SHORT_BALANCE,
+    );
+    const hasChecked = (Array.isArray(job.findings) ? job.findings : []).some(
+      (f) => isObject(f) && f.verifier === 'citation' && f.status === 'completed' && f.triage !== 'not_checked',
+    );
+    if (shortWarn && !hasChecked) {
+      const said = shortWarn.message || 'The Lenz balance ran out after this citation check was accepted.';
+      throw new z.errors.HaltedError(
+        `${said} Add checks or upgrade at ${PLANS_URL}. This step will not retry on its own: the Zap checks again on its next trigger. ` +
+          `(Citation Check ${id})`,
+      );
+    }
+  }
 };
 
 const fromSignedCitecheck = (bundle) => {
@@ -167,18 +230,30 @@ const fromSignedCitecheck = (bundle) => {
   if (!parsed.event) return parsed;
   const event = parsed.event;
   const citecheckId = bundle.outputData && bundle.outputData.citecheck_id;
-  // `citecheck.cancelled` ends the check too (2026-10-11 shape); it reads as a
-  // failed check with Failure Class `cancelled`.
-  if (!['citecheck.completed', 'citecheck.failed', 'citecheck.cancelled'].includes(event.event)) {
-    return { fallback: `event ${event.event || 'unknown'} is not the citation check's result` };
+
+  if (['check.completed', 'check.failed', 'check.cancelled'].includes(event.event)) {
+    const eventCheckId = event.checkId || (event.raw && event.raw.check_id);
+    if (!citecheckId || eventCheckId !== citecheckId) {
+      return { fallback: 'callback is for a different citation check' };
+    }
+    const payload = event.check || (event.raw && event.raw.check);
+    if (!isObject(payload) || !payload.status) {
+      return { fallback: 'callback carried no citation check' };
+    }
+    return { output: shapeCitecheck(citecheckId, payload), check: payload };
   }
-  if (!citecheckId || event.citecheckId !== citecheckId) {
-    return { fallback: 'callback is for a different citation check' };
+
+  if (['review.completed', 'review.failed', 'review.cancelled'].includes(event.event)) {
+    if (!citecheckId || event.reviewId !== citecheckId) {
+      return { fallback: 'callback is for a different citation check' };
+    }
+    if (!isObject(event.review) || !event.review.status) {
+      return { fallback: 'callback carried no citation check' };
+    }
+    return { output: shapeCitecheck(citecheckId, event.review), check: event.review };
   }
-  if (!event.citecheck || typeof event.citecheck !== 'object' || !event.citecheck.status) {
-    return { fallback: 'callback carried no citation check' };
-  }
-  return { output: shapeCitecheck(citecheckId, event.citecheck), check: event.citecheck };
+
+  return { fallback: `event ${event.event || 'unknown'} is not the citation check's result` };
 };
 
 const pairsField = () => ({
@@ -233,9 +308,8 @@ const citecheckInput = (bundle) => {
   const supplied = mapSuppliedSources(input.supplied_sources);
   const hasPairs = pairs.length > 0;
   const res = {
-    text: hasPairs ? undefined : (input.text || undefined),
+    text: hasPairs ? undefined : input.text || undefined,
     pairs: hasPairs ? pairs : undefined,
-    // 1 to 20 on the server: 0 or blank is the default (20), more is 20.
     maxCitations: hasPairs ? undefined : citationLimit(input.maxCitations),
     language: input.language || undefined,
   };
@@ -245,10 +319,6 @@ const citecheckInput = (bundle) => {
   return res;
 };
 
-// Replay-stable (lib/replay-key.js): every checked citation costs a credit,
-// so a replayed submit must return the first check. The callback URL is in
-// the key for the reason given in creates/review_draft.js: the server binds
-// the key to a body that includes `webhook_url`.
 const citecheckKey = (z, bundle, input, callbackUrl) =>
   replayKey(
     z,
@@ -274,23 +344,82 @@ const perform = async (z, bundle) => {
   }
 
   const input = citecheckInput(bundle);
+  if (!input.pairs && (!input.text || !String(input.text).trim())) {
+    throw new z.errors.HaltedError('Provide either Draft or Citation Pairs.');
+  }
+
   const callbackUrl = z.generateCallbackUrl();
+  const idempotencyKey = citecheckKey(z, bundle, input, callbackUrl);
+
+  if (input.pairs) {
+    if (input.pairs.length > MAX_CITATIONS) {
+      throw new z.errors.HaltedError(
+        `Citation Pairs accepts at most ${MAX_CITATIONS} items, got ${input.pairs.length}.`,
+      );
+    }
+    return client
+      .check({
+        verifier: 'citation',
+        wait: false,
+        items: input.pairs,
+        language: input.language,
+        ...(input.supplied_sources ? { supplied_sources: input.supplied_sources } : {}),
+        webhookUrl: callbackUrl,
+        idempotencyKey,
+      })
+      .then((accepted) => ({
+        ...EMPTY_RESULT,
+        ...NO_FAILURE,
+        citecheck_id: accepted.check_id,
+        status: accepted.status || 'queued',
+      }))
+      .catch((err) => {
+        if (isWebhookSecretMissing(err)) throw webhookSecretMissing(z, ACTION_LABEL);
+        return mapLenzError(z, err, { remainingIsCredits: true });
+      });
+  }
+
   return client
-    .citecheck({
-      ...input,
+    .review({
+      text: input.text,
+      verifiers: ['citation'],
+      maxChecks: input.maxCitations !== undefined ? input.maxCitations : MAX_CITATIONS,
+      language: input.language,
+      ...(input.supplied_sources ? { supplied_sources: input.supplied_sources } : {}),
       webhookUrl: callbackUrl,
-      idempotencyKey: citecheckKey(z, bundle, input, callbackUrl),
+      idempotencyKey,
     })
     .then((accepted) => ({
       ...EMPTY_RESULT,
       ...NO_FAILURE,
-      citecheck_id: accepted.citecheck_id,
+      citecheck_id: accepted.review_id,
       status: accepted.status || 'queued',
     }))
     .catch((err) => {
       if (isWebhookSecretMissing(err)) throw webhookSecretMissing(z, ACTION_LABEL);
       return mapLenzError(z, err, { remainingIsCredits: true });
     });
+};
+
+const fetchCitationJob = async (client, citecheckId, inputData) => {
+  const deadline = Date.now() + CALL_TIMEOUT_MS;
+  const input = isObject(inputData) ? inputData : {};
+  const hasPairs = mapCitationPairs(input.pairs).length > 0;
+  const hasText = typeof input.text === 'string' && input.text.trim() !== '';
+  if (hasPairs) return client.getCheck(citecheckId, { timeoutMs: CALL_TIMEOUT_MS });
+  if (hasText) return client.getReview(citecheckId, { timeoutMs: CALL_TIMEOUT_MS });
+  // Compatibility fallback when bundle.inputData is absent: split the single
+  // step deadline across probe + fallback so the pair never exceeds 28s.
+  const probeBudget = Math.floor(CALL_TIMEOUT_MS / 2);
+  try {
+    return await client.getCheck(citecheckId, { timeoutMs: probeBudget });
+  } catch (err) {
+    if (err && err.statusCode === 404) {
+      const remaining = Math.max(1000, deadline - Date.now());
+      return client.getReview(citecheckId, { timeoutMs: remaining });
+    }
+    throw err;
+  }
 };
 
 const performResume = async (z, bundle) => {
@@ -302,9 +431,9 @@ const performResume = async (z, bundle) => {
   }
   z.console.log(`Citation check read by id: ${signed.fallback}.`);
   const citecheckId = bundle.outputData.citecheck_id;
-  const check = await lenzClient(bundle)
-    .getCitecheck(citecheckId)
-    .catch((err) => mapLenzError(z, err));
+  const check = await fetchCitationJob(lenzClient(bundle), citecheckId, bundle.inputData).catch((err) =>
+    mapLenzError(z, err),
+  );
   haltIfShortBalance(z, citecheckId, check);
   return shapeCitecheck(citecheckId, check);
 };
@@ -332,9 +461,6 @@ module.exports = {
       suppliedSourcesField(),
       {
         key: 'maxCitations',
-        // A maximum, and blank is "all of them": the label says so, because
-        // "Citations to Check" read as a field that had to be filled in.
-        // 20 is the API's per-request ceiling (max_citations), not ours.
         label: 'Maximum Citations to Check',
         type: 'integer',
         required: false,

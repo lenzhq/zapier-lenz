@@ -30,19 +30,22 @@ async function captureCreateError(performFn, bundle) {
 
 function mockClient(overrides = {}) {
   return {
-    verify: jest.fn(),
-    getStatus: jest.fn(),
-    assess: jest.fn(),
+    check: jest.fn(),
+    getCheck: jest.fn(),
+    review: jest.fn(),
+    getReview: jest.fn(),
+    reviewFile: jest.fn(),
     extract: jest.fn(),
+    extractFile: jest.fn(),
     usage: jest.fn(),
     ...overrides,
   };
 }
 
 describe('creates.verify_claim', () => {
-  it('perform submits with a Zapier callback URL and returns the task_id', async () => {
+  it('perform submits canonical POST /check (verifier: fact, wait: false, suggestEdits: true) with callback URL and returns task_id', async () => {
     const client = mockClient({
-      verify: jest.fn().mockResolvedValue({ task_id: 'task_123' }),
+      check: jest.fn().mockResolvedValue({ check_id: 'chk_123', verifier: 'fact', status: 'queued' }),
     });
     LenzClient.mockImplementation(() => client);
 
@@ -52,20 +55,22 @@ describe('creates.verify_claim', () => {
     };
     const result = await appTester(App.creates.verify_claim.operation.perform, bundle);
 
-    expect(result).toMatchObject({ task_id: 'task_123', status: 'processing' });
-    // appTester hardcodes callback_url to Zapier's staging echo server; in
-    // production Zapier's platform injects a real per-Zap callback URL here.
-    expect(client.verify).toHaveBeenCalledWith(
+    expect(result).toMatchObject({ task_id: 'chk_123', status: 'processing' });
+    expect(client.check).toHaveBeenCalledWith(
       expect.objectContaining({
-        claim: 'The Eiffel Tower is 330 metres tall.',
+        verifier: 'fact',
+        wait: false,
+        items: [{ statement: 'The Eiffel Tower is 330 metres tall.' }],
+        suggestEdits: true,
         webhookUrl: 'https://auth-json-server.zapier-staging.com/echo',
+        idempotencyKey: expect.stringMatching(/^[0-9a-f]{64}$/),
       }),
     );
   });
 
   it('forwards supplied_sources when provided to perform', async () => {
     const client = mockClient({
-      verify: jest.fn().mockResolvedValue({ task_id: 'task_123' }),
+      check: jest.fn().mockResolvedValue({ check_id: 'chk_123', verifier: 'fact', status: 'queued' }),
     });
     LenzClient.mockImplementation(() => client);
 
@@ -87,10 +92,11 @@ describe('creates.verify_claim', () => {
     };
     const result = await appTester(App.creates.verify_claim.operation.perform, bundle);
 
-    expect(result).toMatchObject({ task_id: 'task_123', status: 'processing' });
-    expect(client.verify).toHaveBeenCalledWith(
+    expect(result).toMatchObject({ task_id: 'chk_123', status: 'processing' });
+    expect(client.check).toHaveBeenCalledWith(
       expect.objectContaining({
-        claim: 'The Eiffel Tower is 330 metres tall.',
+        verifier: 'fact',
+        items: [{ statement: 'The Eiffel Tower is 330 metres tall.' }],
         supplied_sources: [
           {
             text: 'The tower stands 330 metres tall.',
@@ -105,9 +111,9 @@ describe('creates.verify_claim', () => {
     );
   });
 
-  it('while loading a sample: makes only the free usage() check (never verify) and stubs when the key has a webhook secret', async () => {
+  it('while loading a sample: makes only the free usage() check (never check) and stubs when the key has a webhook secret', async () => {
     const client = mockClient({
-      verify: jest.fn(),
+      check: jest.fn(),
       usage: jest.fn().mockResolvedValue({ plan: 'plus', has_webhook_secret: true }),
     });
     LenzClient.mockImplementation(() => client);
@@ -119,25 +125,20 @@ describe('creates.verify_claim', () => {
     };
     const result = await appTester(App.creates.verify_claim.operation.perform, bundle);
 
-    // Fully canned Eiffel-Tower example — the real input claim is NOT spliced
-    // in, so a verdict is never attached to the user's own text.
     expect(result).toMatchObject({
       status: 'completed',
       verification_id: 'ab12cd34',
       claim: expect.stringContaining('Eiffel Tower'),
     });
-    // And it says so where a person looks first: the Claim field, not only the
-    // two prose fields. Without that a test reads as a wrong answer.
     expect(result.claim).toMatch(/^SAMPLE/);
     expect(result.claim).not.toContain('A different claim.');
-    // Free usage() call only; NO credit-spending verify submission.
     expect(client.usage).toHaveBeenCalled();
-    expect(client.verify).not.toHaveBeenCalled();
+    expect(client.check).not.toHaveBeenCalled();
   });
 
   it('while loading a sample: warns at test time when the key has no webhook secret (has_webhook_secret === false)', async () => {
     const client = mockClient({
-      verify: jest.fn(),
+      check: jest.fn(),
       usage: jest.fn().mockResolvedValue({ plan: 'plus', has_webhook_secret: false }),
     });
     LenzClient.mockImplementation(() => client);
@@ -151,13 +152,12 @@ describe('creates.verify_claim', () => {
     await expect(appTester(App.creates.verify_claim.operation.perform, bundle)).rejects.toThrow(
       /reconnect your Lenz account/i,
     );
-    expect(client.verify).not.toHaveBeenCalled();
+    expect(client.check).not.toHaveBeenCalled();
   });
 
-  it('while loading a sample: degrades gracefully on an older server that omits has_webhook_secret (no false warning)', async () => {
+  it('while loading a sample: degrades gracefully on an older server that omits has_webhook_secret', async () => {
     const client = mockClient({
-      verify: jest.fn(),
-      // Old server: field absent → undefined → strict === false check is a no-op.
+      check: jest.fn(),
       usage: jest.fn().mockResolvedValue({ plan: 'plus' }),
     });
     LenzClient.mockImplementation(() => client);
@@ -170,16 +170,16 @@ describe('creates.verify_claim', () => {
     const result = await appTester(App.creates.verify_claim.operation.perform, bundle);
 
     expect(result).toMatchObject({ status: 'completed', verification_id: 'ab12cd34' });
-    expect(client.verify).not.toHaveBeenCalled();
+    expect(client.check).not.toHaveBeenCalled();
   });
 
   it('perform surfaces a clear, actionable message when the key has no webhook secret yet (live run)', async () => {
     const apiError = new LenzValidationError({
-      message: 'webhook_url was supplied but this API key has no HMAC secret. Generate one at https://lenz.io/api-credentials.',
+      message: 'webhook_url was supplied but this API key has no HMAC secret.',
       statusCode: 422,
       body: { detail: 'webhook_url was supplied but this API key has no HMAC secret.', code: 'webhook_secret_missing' },
     });
-    const client = mockClient({ verify: jest.fn().mockRejectedValue(apiError) });
+    const client = mockClient({ check: jest.fn().mockRejectedValue(apiError) });
     LenzClient.mockImplementation(() => client);
 
     const bundle = {
@@ -193,388 +193,215 @@ describe('creates.verify_claim', () => {
   });
 
   it('perform re-throws any other error unchanged', async () => {
-    const apiError = new LenzValidationError({ message: 'Text is required.', statusCode: 422, body: { detail: 'Text is required.' } });
-    const client = mockClient({ verify: jest.fn().mockRejectedValue(apiError) });
+    const apiError = new LenzValidationError({
+      message: 'Statement invalid.',
+      statusCode: 422,
+      body: { detail: 'Statement invalid.' },
+    });
+    const client = mockClient({ check: jest.fn().mockRejectedValue(apiError) });
     LenzClient.mockImplementation(() => client);
 
-    const bundle = { authData: { access_token: 'lenz_good' }, inputData: { claim: '' } };
+    const bundle = { authData: { access_token: 'lenz_good' }, inputData: { claim: 'Some claim.' } };
 
     const err = await appTester(App.creates.verify_claim.operation.perform, bundle).catch((e) => e);
-    // The class, not only the message: a mapping that re-wrapped this as a
-    // ThrottledError or HaltedError would keep the text and change what
-    // Zapier does with the run.
     expect(err).toBeInstanceOf(LenzValidationError);
-    // appTester appends its own "What happened:" trace after the message.
-    expect(err.message.startsWith('Text is required.')).toBe(true);
+    expect(err.message.startsWith('Statement invalid.')).toBe(true);
   });
 
-  it('performResume fetches the terminal status and shapes a completed verdict', async () => {
+  it('perform halts on a blank or >2000-char claim (and fails visibly on sample) without calling the API', async () => {
+    const client = mockClient({ check: jest.fn(), usage: jest.fn() });
+    LenzClient.mockImplementation(() => client);
+
+    const blankErr = await captureCreateError(App.creates.verify_claim.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { claim: '   ' },
+    });
+    expect(blankErr.name).toBe('HaltedError');
+
+    const longErr = await captureCreateError(App.creates.verify_claim.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { claim: 'a'.repeat(2001) },
+    });
+    expect(longErr.name).toBe('HaltedError');
+    expect(longErr.message).toMatch(/2001 characters.*limit is 2000/);
+
+    const sampleErr = await captureCreateError(App.creates.verify_claim.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { claim: 'a'.repeat(2001) },
+      meta: { isLoadingSample: true },
+    });
+    expect(sampleErr.name).toBe('AppError');
+    expect(sampleErr.message).toMatch(/2001 characters.*limit is 2000/);
+    expect(client.check).not.toHaveBeenCalled();
+    expect(client.usage).not.toHaveBeenCalled();
+  });
+
+  it('performResume leaves verification_id null when finding has no verification_id or fact.url (never conflates check_id)', async () => {
     const client = mockClient({
-      getStatus: jest.fn().mockResolvedValue({
+      getCheck: jest.fn().mockResolvedValue({
+        check_id: 'chk_only_1',
+        verifier: 'fact',
         status: 'completed',
-        result: {
-          verification_id: 'ab12cd34',
-          claim: 'The Eiffel Tower is 330 metres tall.',
-          verdict: 'True',
-          confidence: 'high',
-          lenz_score: 9,
-          key_finding: 'Official Eiffel Tower figures confirm a current height of 330 metres.',
-          executive_summary: 'Confirmed by multiple official sources.',
-          sources: [{ title: 'Official site', url: 'https://www.toureiffel.paris' }],
-        },
+        result: 'clean',
+        findings: [
+          {
+            index: 0,
+            verifier: 'fact',
+            statement: 'Stage-1 settled claim.',
+            status: 'completed',
+            triage: 'ok',
+            verdict: 'Accurate',
+            confidence: 'high',
+            rationale: 'Settled at Stage 1.',
+            fact: { url: null, sources: [] },
+            failure: null,
+          },
+        ],
+      }),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    const out = await appTester(App.creates.verify_claim.operation.performResume, {
+      authData: { access_token: 'lenz_good' },
+      outputData: { task_id: 'chk_only_1' },
+    });
+    expect(out.task_id).toBe('chk_only_1');
+    expect(out.verification_id).toBeNull();
+  });
+
+  it('performResume fetches GET /checks/{id} and shapes a completed finding', async () => {
+    const client = mockClient({
+      getCheck: jest.fn().mockResolvedValue({
+        check_id: 'chk_123',
+        verifier: 'fact',
+        status: 'completed',
+        result: 'clean',
+        created_at: '2026-07-14T12:00:00Z',
+        language: 'en',
+        warnings: [{ code: 'note', verifier: 'fact', message: 'A caveat.' }],
+        findings: [
+          {
+            index: 0,
+            verifier: 'fact',
+            statement: 'The Eiffel Tower is 330 metres tall.',
+            status: 'completed',
+            triage: 'ok',
+            verdict: 'Accurate',
+            confidence: 'high',
+            rationale: 'Official Eiffel Tower figures confirm a current height of 330 metres.',
+            suggestion: { rewrite: '' },
+            fact: {
+              url: 'https://lenz.io/workbench/ab12cd34',
+              sources: [
+                {
+                  source_name: 'Tour Eiffel',
+                  title: 'Official site',
+                  url: 'https://www.toureiffel.paris',
+                },
+              ],
+            },
+            failure: null,
+          },
+        ],
       }),
     });
     LenzClient.mockImplementation(() => client);
 
     const bundle = {
       authData: { access_token: 'lenz_good' },
-      outputData: { task_id: 'task_123', status: 'processing' },
+      outputData: { task_id: 'chk_123', status: 'processing' },
     };
     const result = await appTester(App.creates.verify_claim.operation.performResume, bundle);
 
     expect(result).toMatchObject({
-      task_id: 'task_123',
+      task_id: 'chk_123',
       status: 'completed',
       passed: true,
       verification_id: 'ab12cd34',
+      url: 'https://lenz.io/workbench/ab12cd34',
       verdict: 'True',
+      confidence: 'high',
+      lenz_score: null,
       key_finding: 'Official Eiffel Tower figures confirm a current height of 330 metres.',
+      executive_summary: 'Official Eiffel Tower figures confirm a current height of 330 metres.',
+      warnings: [{ text: 'A caveat.' }],
     });
-    expect(client.getStatus).toHaveBeenCalledWith('task_123');
+    expect(result.sources[0]).toMatchObject({
+      source_name: 'Tour Eiffel',
+      title: 'Official site',
+      url: 'https://www.toureiffel.paris',
+    });
+    expect(client.getCheck).toHaveBeenCalledWith('chk_123');
   });
 
-  it('performResume defaults key_finding to "" on claims that pre-date the field', async () => {
+  it('perform forwards visibility and omits depth on canonical /check', async () => {
     const client = mockClient({
-      getStatus: jest.fn().mockResolvedValue({
+      check: jest.fn().mockResolvedValue({ check_id: 'chk_123', verifier: 'fact', status: 'queued' }),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    await appTester(App.creates.verify_claim.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { claim: 'The Eiffel Tower is 330 metres tall.', depth: 'low', visibility: 'unlisted' },
+    });
+
+    const sent = client.check.mock.calls[0][0];
+    expect(sent.visibility).toBe('unlisted');
+    expect(sent.depth).toBeUndefined();
+  });
+
+  it('performResume surfaces a failed finding (e.g. no_checkable_claim) with branchable failure fields', async () => {
+    const client = mockClient({
+      getCheck: jest.fn().mockResolvedValue({
+        check_id: 'chk_123',
+        verifier: 'fact',
         status: 'completed',
-        result: {
-          verification_id: 'ab12cd34',
-          claim: 'The Eiffel Tower is 330 metres tall.',
-          verdict: 'True',
-          confidence: 'high',
-          lenz_score: 9,
-          executive_summary: 'Confirmed by multiple official sources.',
-          sources: [],
-        },
-      }),
-    });
-    LenzClient.mockImplementation(() => client);
-
-    const bundle = {
-      authData: { access_token: 'lenz_good' },
-      outputData: { task_id: 'task_123', status: 'processing' },
-    };
-    const result = await appTester(App.creates.verify_claim.operation.performResume, bundle);
-
-    expect(result.key_finding).toBe('');
-  });
-
-  it('performResume surfaces a needs_input pause without throwing', async () => {
-    const client = mockClient({
-      getStatus: jest.fn().mockResolvedValue({ status: 'needs_input', reason: 'multi_claim' }),
-    });
-    LenzClient.mockImplementation(() => client);
-
-    const bundle = { authData: { access_token: 'lenz_good' }, outputData: { task_id: 'task_123' } };
-    const result = await appTester(App.creates.verify_claim.operation.performResume, bundle);
-
-    expect(result).toMatchObject({ status: 'needs_input', reason: 'multi_claim' });
-  });
-
-  // Depth and Visibility (#18). Depth is the one that saves money:
-  // Verify a Claim depth options (`standard` and `low`).
-  describe('depth and visibility', () => {
-    const SUBMIT = {
-      authData: { access_token: 'lenz_good' },
-      inputData: { claim: 'The Eiffel Tower is 330 metres tall.' },
-    };
-
-    async function submitWith(inputData) {
-      const client = mockClient({ verify: jest.fn().mockResolvedValue({ task_id: 'task_123' }) });
-      LenzClient.mockImplementation(() => client);
-      await appTester(App.creates.verify_claim.operation.perform, {
-        ...SUBMIT,
-        inputData: { ...SUBMIT.inputData, ...inputData },
-      });
-      return client.verify.mock.calls[0][0];
-    }
-
-    it('asks for the depth chosen, so a low check is billed at the low price', async () => {
-      expect(await submitWith({ depth: 'low' })).toMatchObject({ depth: 'low' });
-    });
-
-    it('sends visibility when chosen', async () => {
-      expect(await submitWith({ visibility: 'unlisted' })).toMatchObject({
-        visibility: 'unlisted',
-      });
-    });
-
-    // Blank must be OMITTED, not sent as '', so the server applies its own
-    // default and an existing Zap's request stays byte-identical.
-    it('omits both when left blank, leaving existing Zaps unchanged on the wire', async () => {
-      const body = await submitWith({});
-      expect(body.depth).toBeUndefined();
-      expect(body.visibility).toBeUndefined();
-    });
-
-    // The charge follows the REQUEST; the echo describes the EVIDENCE. A low
-    // request Lenz answers from an existing standard verdict costs 5 and
-    // reads back "standard". Without this field the two are indistinguishable.
-    it('reports the depth the verdict was produced with, not the one requested', async () => {
-      const client = mockClient({
-        getStatus: jest.fn().mockResolvedValue({
-          status: 'completed',
-          result: { verdict: 'True', sources: [], depth: 'standard', visibility: 'unlisted' },
-        }),
-      });
-      LenzClient.mockImplementation(() => client);
-
-      const result = await appTester(App.creates.verify_claim.operation.performResume, {
-        authData: { access_token: 'lenz_good' },
-        outputData: { task_id: 'task_123' },
-      });
-
-      expect(result.depth).toBe('standard');
-      expect(result.visibility).toBe('unlisted');
-    });
-
-    it('reports an empty depth on a verdict stored before the field existed', async () => {
-      const client = mockClient({
-        getStatus: jest
-          .fn()
-          .mockResolvedValue({ status: 'completed', result: { verdict: 'True', sources: [] } }),
-      });
-      LenzClient.mockImplementation(() => client);
-
-      const result = await appTester(App.creates.verify_claim.operation.performResume, {
-        authData: { access_token: 'lenz_good' },
-        outputData: { task_id: 'task_123' },
-      });
-
-      expect(result.depth).toBe('');
-      expect(result.visibility).toBe('');
-    });
-
-    // Same every-branch rule as the failure and needs_input fields.
-    it.each([
-      ['needs_input', { status: 'needs_input', reason: 'multi_claim' }],
-      ['failed', { status: 'failed', error: 'boom' }],
-      ['processing', { status: 'processing' }],
-    ])('carries depth and visibility EMPTY, not missing, on %s', async (_label, body) => {
-      LenzClient.mockImplementation(() =>
-        mockClient({ getStatus: jest.fn().mockResolvedValue(body) }),
-      );
-
-      const result = await appTester(App.creates.verify_claim.operation.performResume, {
-        authData: { access_token: 'lenz_good' },
-        outputData: { task_id: 'task_123' },
-      });
-
-      expect(result).toHaveProperty('depth');
-      expect(result).toHaveProperty('visibility');
-      expect(result.depth).toBe('');
-      expect(result.visibility).toBe('');
-    });
-
-    // The help text promises half price. If that number is ever edited to
-    it('explains the two search profiles, the 1-check cost, and the depth echo', () => {
-      const depthField = App.creates.verify_claim.operation.inputFields.find(
-        (f) => f.key === 'depth',
-      );
-      expect(depthField.choices.map((c) => c.value)).toEqual(['standard', 'low']);
-      expect(depthField.helpText).toMatch(/1 check/i);
-      expect(depthField.helpText).toMatch(/echoes the depth the verdict was produced with/i);
-    });
-
-    it('describes the four-stage pipeline without the retired debate stage', () => {
-      const helpText = App.creates.verify_claim.operation.inputFields.find(
-        (f) => f.key === 'depth',
-      ).helpText;
-      expect(helpText).toMatch(/framing, research, panel review, conclusion/i);
-      expect(helpText).not.toMatch(/debate/i);
-      expect(helpText).toMatch(/12-page reading limit/i);
-    });
-  });
-
-  // Lenz stops for input for THREE reasons, each carrying data the user needs
-  // to act. Until 1.4.0 every one of them got the same "rephrase and re-run"
-  // message and the data was dropped. Shapes here mirror the server
-  // (/verify/status) exactly.
-  describe('needs_input, keyed on reason', () => {
-    const RESUME = { authData: { access_token: 'lenz_good' }, outputData: { task_id: 'task_123' } };
-    const NEEDS_INPUT_KEYS = [
-      'reason',
-      'message',
-      'claims',
-      'candidates',
-      'similar_claims',
-      'duplicate_verification_id',
-      'duplicate_url',
-    ];
-
-    async function resumeWith(status) {
-      LenzClient.mockImplementation(() => mockClient({ getStatus: jest.fn().mockResolvedValue(status) }));
-      return appTester(App.creates.verify_claim.operation.performResume, RESUME);
-    }
-
-    it('multi_claim: exposes each claim as a line item and says to fan out, not rephrase', async () => {
-      const result = await resumeWith({
-        status: 'needs_input',
-        reason: 'multi_claim',
-        claims: [
-          { claim: 'The Eiffel Tower is 330 metres tall.' },
-          { claim: 'The Eiffel Tower was completed in 1889.' },
-        ],
-      });
-
-      // The API's `claim` reads as the output's own key, `text`.
-      expect(result.claims).toEqual([
-        { text: 'The Eiffel Tower is 330 metres tall.' },
-        { text: 'The Eiffel Tower was completed in 1889.' },
-      ]);
-      expect(result.message).toContain('2 separate claims');
-      expect(result.message).not.toMatch(/rephrase/i);
-      expect(result.candidates).toEqual([]);
-      expect(result.similar_claims).toEqual([]);
-    });
-
-    it('clarification_required: normalises the string candidates to line items', async () => {
-      // The API sends candidates as bare strings; a string array is not
-      // mappable per-item in the editor, so they become { text } rows.
-      const result = await resumeWith({
-        status: 'needs_input',
-        reason: 'clarification_required',
-        candidates: ['Joe Biden won the 2020 US election.', 'Donald Trump won the 2020 US election.'],
-      });
-
-      expect(result.candidates).toEqual([
-        { text: 'Joe Biden won the 2020 US election.' },
-        { text: 'Donald Trump won the 2020 US election.' },
-      ]);
-      expect(result.message).toContain('2 ways');
-      expect(result.claims).toEqual([]);
-    });
-
-    it('duplicate_found: points at the existing verification instead of telling the user to re-run', async () => {
-      // The old advice — rephrase and re-run — spent a fresh 10-credit
-      // pipeline to reproduce a result that already existed.
-      const result = await resumeWith({
-        status: 'needs_input',
-        reason: 'duplicate_found',
-        similar_claims: [
+        result: 'incomplete',
+        findings: [
           {
-            verification_id: 'dup12345',
-            claim: 'The Eiffel Tower is 330 metres tall.',
-            verdict: 'True',
-            confidence: 'high',
-            lenz_score: 9,
-            url: 'https://lenz.io/c/eiffel-tower-height-dup12345',
-            distance: 0.02,
+            index: 0,
+            verifier: 'fact',
+            statement: 'hello',
+            status: 'failed',
+            triage: 'not_checked',
+            verdict: null,
+            failure: {
+              code: 'no_checkable_claim',
+              detail: 'No verifiable claim found.',
+              failure_class: 'invalid_input',
+              retryable: false,
+            },
           },
-          { verification_id: 'dup67890', claim: 'A second match.', verdict: 'Mostly True', url: '' },
         ],
-      });
-
-      expect(result.duplicate_verification_id).toBe('dup12345');
-      expect(result.duplicate_url).toBe('https://lenz.io/c/eiffel-tower-height-dup12345');
-      expect(result.similar_claims).toHaveLength(2);
-      expect(result.similar_claims[0]).toMatchObject({
-        verification_id: 'dup12345',
-        verdict: 'True',
-        lenz_score: 9,
-      });
-      // `distance` is internal ranking noise and is deliberately not passed on.
-      expect(result.similar_claims[0]).not.toHaveProperty('distance');
-      expect(result.message).toContain('dup12345');
-      expect(result.message).toMatch(/already been verified/i);
-      expect(result.message).not.toMatch(/rephrase/i);
-    });
-
-    it('duplicate_found with nothing similar still degrades without throwing', async () => {
-      const result = await resumeWith({ status: 'needs_input', reason: 'duplicate_found' });
-
-      expect(result.duplicate_verification_id).toBe('');
-      expect(result.duplicate_url).toBe('');
-      expect(result.similar_claims).toEqual([]);
-      expect(result.message).toMatch(/already been verified/i);
-    });
-
-    it('an unknown reason gets a generic message rather than wrong advice', async () => {
-      const result = await resumeWith({ status: 'needs_input', reason: 'something_new' });
-
-      expect(result.reason).toBe('something_new');
-      expect(result.message).toContain('something_new');
-      expect(result.message).not.toMatch(/rephrase/i);
-    });
-
-    // Same rule as the failure fields: every branch carries every key, empty
-    // when not applicable, because a Filter treats missing and empty as
-    // different conditions and the editor builds filters from the sample.
-    it.each([
-      ['completed', { status: 'completed', result: { verdict: 'True', sources: [] } }],
-      ['failed', { status: 'failed', error: 'boom' }],
-      ['processing', { status: 'processing' }],
-    ])('carries the needs_input keys EMPTY, not missing, on %s', async (_label, body) => {
-      const result = await resumeWith(body);
-      for (const key of NEEDS_INPUT_KEYS) {
-        expect(result).toHaveProperty(key);
-      }
-      expect(result.claims).toEqual([]);
-      expect(result.candidates).toEqual([]);
-      expect(result.similar_claims).toEqual([]);
-      expect(result.duplicate_verification_id).toBe('');
-    });
-
-    it('the kickoff output carries them too, since that is what a Zap sees if the callback never comes', async () => {
-      LenzClient.mockImplementation(() =>
-        mockClient({ verify: jest.fn().mockResolvedValue({ task_id: 'task_123' }) }),
-      );
-      const result = await appTester(App.creates.verify_claim.operation.perform, {
-        authData: { access_token: 'lenz_good' },
-        inputData: { claim: 'The Eiffel Tower is 330 metres tall.' },
-      });
-      for (const key of [...NEEDS_INPUT_KEYS, 'error', 'failure_reason', 'failure_class', 'retryable']) {
-        expect(result).toHaveProperty(key);
-      }
-    });
-  });
-
-  it('performResume surfaces a failed pipeline with the branchable failure fields', async () => {
-    const client = mockClient({
-      getStatus: jest.fn().mockResolvedValue({
-        status: 'failed',
-        task_id: 'task_123',
-        failure: {
-          code: 'research_empty',
-          detail: 'Pipeline stopped at: research_empty',
-          hint: null,
-          failure_class: 'upstream_unavailable',
-          retryable: true,
-        },
       }),
     });
     LenzClient.mockImplementation(() => client);
 
-    const bundle = { authData: { access_token: 'lenz_good' }, outputData: { task_id: 'task_123' } };
-    const result = await appTester(App.creates.verify_claim.operation.performResume, bundle);
+    const result = await appTester(App.creates.verify_claim.operation.performResume, {
+      authData: { access_token: 'lenz_good' },
+      outputData: { task_id: 'chk_123' },
+    });
 
     expect(result).toMatchObject({
       status: 'failed',
-      error: 'Pipeline stopped at: research_empty',
-      failure_reason: 'research_empty',
-      failure_class: 'upstream_unavailable',
-      retryable: true,
+      error: 'No verifiable claim found.',
+      failure_reason: 'not_a_claim',
+      failure_class: 'invalid_input',
+      retryable: false,
     });
   });
 
-  it('performResume tolerates a failed body with no failure block', async () => {
-    const client = mockClient({
-      getStatus: jest.fn().mockResolvedValue({ status: 'failed', task_id: 'task_123', failure: null }),
-    });
-    LenzClient.mockImplementation(() => client);
+  it('performResume surfaces a failed check with empty findings or null failure block', async () => {
+    LenzClient.mockImplementation(() =>
+      mockClient({
+        getCheck: jest.fn().mockResolvedValue({ status: 'failed', check_id: 'chk_123', findings: [], failure: null }),
+      }),
+    );
 
-    const bundle = { authData: { access_token: 'lenz_good' }, outputData: { task_id: 'task_123' } };
-    const result = await appTester(App.creates.verify_claim.operation.performResume, bundle);
+    const result = await appTester(App.creates.verify_claim.operation.performResume, {
+      authData: { access_token: 'lenz_good' },
+      outputData: { task_id: 'chk_123' },
+    });
 
     expect(result).toMatchObject({
       status: 'failed',
@@ -583,41 +410,50 @@ describe('creates.verify_claim', () => {
       failure_class: '',
       retryable: null,
     });
-  });
 
-  // Zapier's Filter distinguishes "does not exist" from "is empty", and the Zap
-  // editor builds those filters from SAMPLE. Any key SAMPLE promises must
-  // therefore be PRESENT (empty, not missing) on every branch, or a filter the
-  // user tested against the sample behaves differently on a live run.
-  it.each([
-    ['completed', { status: 'completed', result: { verdict: 'True', sources: [] } }],
-    ['needs_input', { status: 'needs_input', reason: 'multi_claim' }],
-  ])('performResume returns the failure fields EMPTY, not missing, on %s', async (_label, body) => {
-    LenzClient.mockImplementation(() => mockClient({ getStatus: jest.fn().mockResolvedValue(body) }));
-
-    const bundle = { authData: { access_token: 'lenz_good' }, outputData: { task_id: 'task_123' } };
-    const result = await appTester(App.creates.verify_claim.operation.performResume, bundle);
-
-    for (const key of ['error', 'failure_reason', 'failure_class', 'retryable']) {
-      expect(result).toHaveProperty(key);
-    }
-    expect(result.error).toBe('');
-    expect(result.failure_reason).toBe('');
-    expect(result.failure_class).toBe('');
-    expect(result.retryable).toBeNull();
-  });
-
-  it('performResume does not report a still-running verification as failed', async () => {
-    // The callback firing before the pipeline settles is not a failure. Calling
-    // it one would send retryable: null — "re-running will not help" — about a
-    // task that is about to succeed, and a Zap branching on that field would
-    // raise a false alarm.
     LenzClient.mockImplementation(() =>
-      mockClient({ getStatus: jest.fn().mockResolvedValue({ status: 'processing' }) }),
+      mockClient({
+        getCheck: jest.fn().mockResolvedValue({ status: 'completed', check_id: 'chk_123', findings: [] }),
+      }),
+    );
+    const emptyCompleted = await appTester(App.creates.verify_claim.operation.performResume, {
+      authData: { access_token: 'lenz_good' },
+      outputData: { task_id: 'chk_123' },
+    });
+    expect(emptyCompleted).toMatchObject({ status: 'failed', failure_reason: 'not_a_claim' });
+  });
+
+  it('performResume returns every declared output key on completed, failed, cancelled, and running checks', async () => {
+    const declaredKeys = App.creates.verify_claim.operation.outputFields.map((f) => f.key).sort();
+    const cases = [
+      {
+        status: 'completed',
+        check_id: 'chk_123',
+        findings: [{ index: 0, verifier: 'fact', statement: 'A', status: 'completed', verdict: 'Accurate', confidence: 'high', fact: { sources: [] } }],
+      },
+      { status: 'failed', check_id: 'chk_123', findings: [], failure: { code: 'internal', detail: 'Boom.', failure_class: 'internal', retryable: false } },
+      { status: 'cancelled', check_id: 'chk_123', findings: [], failure: null },
+      { status: 'running', check_id: 'chk_123', findings: [] },
+    ];
+    for (const body of cases) {
+      LenzClient.mockImplementation(() => mockClient({ getCheck: jest.fn().mockResolvedValue(body) }));
+      const out = await appTester(App.creates.verify_claim.operation.performResume, {
+        authData: { access_token: 'lenz_good' },
+        outputData: { task_id: 'chk_123' },
+      });
+      expect(Object.keys(out).sort()).toEqual(declaredKeys);
+    }
+  });
+
+  it('performResume does not report a still-running check as failed', async () => {
+    LenzClient.mockImplementation(() =>
+      mockClient({ getCheck: jest.fn().mockResolvedValue({ check_id: 'chk_123', status: 'running', findings: [] }) }),
     );
 
-    const bundle = { authData: { access_token: 'lenz_good' }, outputData: { task_id: 'task_123' } };
-    const result = await appTester(App.creates.verify_claim.operation.performResume, bundle);
+    const result = await appTester(App.creates.verify_claim.operation.performResume, {
+      authData: { access_token: 'lenz_good' },
+      outputData: { task_id: 'chk_123' },
+    });
 
     expect(result.status).toBe('processing');
     expect(result.failure_class).toBe('');
@@ -627,13 +463,29 @@ describe('creates.verify_claim', () => {
 });
 
 describe('creates.assess', () => {
-  it('derives passed=true/false per claim', async () => {
+  const factFinding = (statement, verdict, over = {}) => ({
+    index: 0,
+    verifier: 'fact',
+    statement,
+    status: 'completed',
+    triage: verdict === 'Accurate' || verdict === 'Mostly accurate' ? 'ok' : 'fix',
+    verdict,
+    confidence: 'high',
+    rationale: 'Confirmed.',
+    fact: { sources: [] },
+    failure: null,
+    ...over,
+  });
+
+  it('calls canonical POST /check (verifier: fact, wait: true) and derives passed=true/false per finding', async () => {
     const client = mockClient({
-      assess: jest.fn().mockResolvedValue({
-        claims: [
-          { claim: 'A', verdict: 'True', confidence: 'high', verification_url: null },
-          { claim: 'B', verdict: 'False', confidence: 'high', verification_url: null },
-        ],
+      check: jest.fn().mockResolvedValue({
+        check_id: 'chk_1',
+        verifier: 'fact',
+        status: 'completed',
+        result: 'issues_found',
+        language: 'en',
+        findings: [factFinding('A', 'Accurate'), factFinding('B', 'Inaccurate', { index: 1 })],
       }),
     });
     LenzClient.mockImplementation(() => client);
@@ -641,20 +493,129 @@ describe('creates.assess', () => {
     const bundle = { authData: { access_token: 'lenz_good' }, inputData: { text: 'A and B' } };
     const result = await appTester(App.creates.assess.operation.perform, bundle);
 
+    expect(client.check).toHaveBeenCalledWith(
+      expect.objectContaining({
+        verifier: 'fact',
+        wait: true,
+        items: [{ statement: 'A and B' }],
+      }),
+    );
     expect(result.status).toBe('ok');
     expect(result.claims).toEqual([
-      expect.objectContaining({ claim: 'A', passed: true }),
-      expect.objectContaining({ claim: 'B', passed: false }),
+      expect.objectContaining({ claim: 'A', verdict: 'True', passed: true }),
+      expect.objectContaining({ claim: 'B', verdict: 'False', passed: false }),
     ]);
   });
 
-  it('reports no_claim when no claim is found', async () => {
+  it('halts on >2000-char claims without silently truncating (AppError in sample, HaltedError live)', async () => {
+    const client = mockClient({ check: jest.fn() });
+    LenzClient.mockImplementation(() => client);
+
+    const liveErr = await captureCreateError(App.creates.assess.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { text: 'b'.repeat(2001) },
+    });
+    expect(liveErr.name).toBe('HaltedError');
+    expect(liveErr.message).toMatch(/2001 characters.*limit is 2000/);
+
+    const sampleErr = await captureCreateError(App.creates.assess.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { text: 'b'.repeat(2001) },
+      meta: { isLoadingSample: true },
+    });
+    expect(sampleErr.name).toBe('AppError');
+    expect(client.check).not.toHaveBeenCalled();
+  });
+
+  it('handles Stage-2 escalation (202): shares remaining timeout budget with getCheck and skips poll when <2s remains', async () => {
+    const completedCheck = {
+      check_id: 'chk_202',
+      verifier: 'fact',
+      status: 'completed',
+      result: 'clean',
+      language: 'en',
+      findings: [factFinding('A', 'Accurate')],
+    };
+    const T = Date.UTC(2026, 9, 23, 10, 30, 0);
+    const now = jest.spyOn(Date, 'now').mockReturnValue(T);
+    try {
+      const clientDone = mockClient({
+        check: jest.fn(async () => {
+          now.mockReturnValue(T + 10000);
+          return { check_id: 'chk_202', verifier: 'fact', status: 'running', findings: [] };
+        }),
+        getCheck: jest.fn().mockResolvedValue(completedCheck),
+      });
+      LenzClient.mockImplementation(() => clientDone);
+
+      const done = await appTester(App.creates.assess.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { text: 'A' },
+      });
+      expect(clientDone.getCheck).toHaveBeenCalledWith('chk_202', { timeoutMs: 18000 });
+      expect(done.status).toBe('ok');
+      expect(done.claims[0]).toMatchObject({ claim: 'A', verdict: 'True', passed: true });
+
+      // When POST took 27s (<2s left), skip getCheck and replay immediately
+      now.mockReturnValue(T);
+      const clientTight = mockClient({
+        check: jest.fn(async () => {
+          now.mockReturnValue(T + 27000);
+          return { check_id: 'chk_202', verifier: 'fact', status: 'running', findings: [] };
+        }),
+        getCheck: jest.fn(),
+      });
+      LenzClient.mockImplementation(() => clientTight);
+
+      const tightErr = await captureCreateError(App.creates.assess.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { text: 'A' },
+      });
+      expect(tightErr.name).toBe('ThrottledError');
+      expect(clientTight.getCheck).not.toHaveBeenCalled();
+
+      now.mockReturnValue(T);
+      const tightEditor = await appTester(App.creates.assess.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { text: 'A' },
+        meta: { isLoadingSample: true },
+      });
+      expect(tightEditor.claims[0].claim).toMatch(/^SAMPLE, not a result for your claim/);
+      expect(clientTight.getCheck).not.toHaveBeenCalled();
+
+      // When getCheck itself still returns running
+      now.mockReturnValue(T);
+      const clientRunning = mockClient({
+        check: jest.fn().mockResolvedValue({ check_id: 'chk_202', verifier: 'fact', status: 'running', findings: [] }),
+        getCheck: jest.fn().mockResolvedValue({ check_id: 'chk_202', verifier: 'fact', status: 'running', findings: [] }),
+      });
+      LenzClient.mockImplementation(() => clientRunning);
+
+      const err = await captureCreateError(App.creates.assess.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { text: 'A' },
+      });
+      expect(err.name).toBe('ThrottledError');
+
+      const editorSample = await appTester(App.creates.assess.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { text: 'A' },
+        meta: { isLoadingSample: true },
+      });
+      expect(editorSample.claims[0].claim).toMatch(/^SAMPLE, not a result for your claim/);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('reports no_claim when CheckOut fails with no_checkable_claim or has no findings', async () => {
     const client = mockClient({
-      assess: jest.fn().mockResolvedValue({
-        status: 'no_checkable_claim',
-        claims: [],
+      check: jest.fn().mockResolvedValue({
+        check_id: 'chk_nc',
+        verifier: 'fact',
+        status: 'failed',
+        findings: [],
         failure: { code: 'no_checkable_claim', detail: 'No claim found.', hint: 'Send a claim.' },
-        more_claims: [],
       }),
     });
     LenzClient.mockImplementation(() => client);
@@ -665,13 +626,15 @@ describe('creates.assess', () => {
     expect(result).toMatchObject({ status: 'no_claim', message: 'No verifiable claim detected', not_a_claim: true });
   });
 
-  // Test in the Zap editor checks the claim the user mapped, for real: ~15 s and
-  // one credit per claim, inside the editor's 30 s. A canned example answered
-  // "Spotify was founded in 2020" with the Eiffel Tower and read as a wrong answer.
-  it('while loading a sample: checks the mapped text for real, under the call budget, and returns that answer', async () => {
+  it('while loading a sample: checks the mapped text for real under the call budget', async () => {
     const client = mockClient({
-      assess: jest.fn().mockResolvedValue({
-        claims: [{ claim: 'Spotify was founded in 2020.', verdict: 'False', confidence: 'high', verification_url: null }],
+      check: jest.fn().mockResolvedValue({
+        check_id: 'chk_s',
+        verifier: 'fact',
+        status: 'completed',
+        result: 'issues_found',
+        language: 'en',
+        findings: [factFinding('Spotify was founded in 2020.', 'Inaccurate')],
       }),
     });
     LenzClient.mockImplementation(() => client);
@@ -683,16 +646,21 @@ describe('creates.assess', () => {
     };
     const result = await appTester(App.creates.assess.operation.perform, bundle);
 
-    expect(client.assess).toHaveBeenCalledTimes(1);
-    expect(client.assess).toHaveBeenCalledWith(
-      expect.objectContaining({ text: 'Spotify was founded in 2020.', timeoutMs: 28000 }),
+    expect(client.check).toHaveBeenCalledTimes(1);
+    expect(client.check).toHaveBeenCalledWith(
+      expect.objectContaining({
+        verifier: 'fact',
+        wait: true,
+        items: [{ statement: 'Spotify was founded in 2020.' }],
+        timeoutMs: 28000,
+      }),
     );
     expect(result.status).toBe('ok');
     expect(result.claims[0]).toMatchObject({ claim: 'Spotify was founded in 2020.', verdict: 'False', passed: false });
   });
 
   it('while loading a sample with nothing mapped yet: returns the example and makes no call', async () => {
-    const client = mockClient({ assess: jest.fn() });
+    const client = mockClient({ check: jest.fn() });
     LenzClient.mockImplementation(() => client);
 
     for (const inputData of [undefined, {}, { text: '   ' }]) {
@@ -701,11 +669,11 @@ describe('creates.assess', () => {
       expect(result.status).toBe('ok');
       expect(result.claims[0].claim).toContain('Eiffel Tower');
     }
-    expect(client.assess).not.toHaveBeenCalled();
+    expect(client.check).not.toHaveBeenCalled();
   });
 
   it('while loading a sample: a mapped value that is not a string counts as nothing mapped', async () => {
-    const client = mockClient({ assess: jest.fn() });
+    const client = mockClient({ check: jest.fn() });
     LenzClient.mockImplementation(() => client);
 
     for (const text of [0, false, 123, {}, ['a']]) {
@@ -717,46 +685,35 @@ describe('creates.assess', () => {
       const result = await appTester(App.creates.assess.operation.perform, bundle);
       expect(result.claims[0].claim).toContain('Eiffel Tower');
     }
-    expect(client.assess).not.toHaveBeenCalled();
+    expect(client.check).not.toHaveBeenCalled();
   });
 
-  // Test and a live run of the same Zap share one Idempotency-Key (it is built
-  // from the Zap, the language, the text and the hour, not from isLoadingSample),
-  // so a Test followed by a live run in the same hour is answered from the stored
-  // result. The CHANGELOG says so; this pins it.
   it('sends the same Idempotency-Key from the editor Test and from a live run in the same hour', async () => {
     const now = jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 9, 23, 10, 30, 0));
     const client = mockClient({
-      assess: jest.fn().mockResolvedValue({
-        claims: [{ claim: 'A', verdict: 'True', confidence: 'high', verification_url: null }],
+      check: jest.fn().mockResolvedValue({
+        check_id: 'chk_k',
+        verifier: 'fact',
+        status: 'completed',
+        findings: [factFinding('A', 'Accurate')],
       }),
     });
     LenzClient.mockImplementation(() => client);
 
-    const base = {
-      authData: { access_token: 'lenz_good' },
-      inputData: { text: 'A' },
-    };
-    await appTester(App.creates.assess.operation.perform, {
-      ...base,
-      meta: { isLoadingSample: true, zap: { id: 7 } },
-    });
+    const base = { authData: { access_token: 'lenz_good' }, inputData: { text: 'A' } };
+    await appTester(App.creates.assess.operation.perform, { ...base, meta: { isLoadingSample: true, zap: { id: 7 } } });
     await appTester(App.creates.assess.operation.perform, { ...base, meta: { zap: { id: 7 } } });
     now.mockRestore();
 
-    const [testCall, liveCall] = client.assess.mock.calls;
+    const [testCall, liveCall] = client.check.mock.calls;
     expect(testCall[0].idempotencyKey).toBeTruthy();
     expect(testCall[0].idempotencyKey).toBe(liveCall[0].idempotencyKey);
   });
 
-  // A long text can take longer than Zapier's 30 s for a test step. The SDK's abort
-  // arrives as a no-response error, which is a ThrottledError (a replay) on a live
-  // run. In the editor that read as a failed test, so a test that ran out of the
-  // call budget shows a marked example and says so.
   describe('while loading a sample, when the check runs out of the call budget', () => {
     const T = Date.UTC(2026, 9, 23, 10, 30, 0);
-    const ABORT = 'POST /assess failed after 1 attempts: AbortError: This operation was aborted';
-    const RESET = 'POST /assess failed after 1 attempts: TypeError: fetch failed';
+    const ABORT = 'POST /check failed after 1 attempts: AbortError: This operation was aborted';
+    const RESET = 'POST /check failed after 1 attempts: TypeError: fetch failed';
     const bundleFor = (isLoadingSample) => ({
       authData: { access_token: 'lenz_good' },
       inputData: { text: 'A long paragraph with many claims.' },
@@ -769,10 +726,9 @@ describe('creates.assess', () => {
     afterEach(() => {
       now.mockRestore();
     });
-    // The clock advances inside the call, the way a real abort at 28 s would.
     const clientThatFails = (message, elapsedMs) =>
       mockClient({
-        assess: jest.fn(async () => {
+        check: jest.fn(async () => {
           now.mockReturnValue(T + elapsedMs);
           throw new LenzError({ message });
         }),
@@ -780,18 +736,15 @@ describe('creates.assess', () => {
 
     it('returns the example, marked, with a message, instead of an error', async () => {
       LenzClient.mockImplementation(() => clientThatFails(ABORT, 28000));
-
       const result = await appTester(App.creates.assess.operation.perform, bundleFor(true));
-
       expect(result.status).toBe('ok');
       expect(result.claims[0].claim).toMatch(/^SAMPLE, not a result for your claim/);
       expect(result.message).toMatch(/did not get a result within Zapier's 30 seconds/);
-      expect(result.message).toMatch(/may still finish and use checks/);
     });
 
     it('does the same when it was the response body read that was aborted', async () => {
       LenzClient.mockImplementation(() =>
-        clientThatFails('POST /assess timed out reading the response body', 28000),
+        clientThatFails('POST /check timed out reading the response body', 28000),
       );
       const result = await appTester(App.creates.assess.operation.perform, bundleFor(true));
       expect(result.claims[0].claim).toMatch(/^SAMPLE/);
@@ -799,85 +752,41 @@ describe('creates.assess', () => {
 
     it('still throws a replay for a no-response failure that was not an abort, even 27.5 s in', async () => {
       LenzClient.mockImplementation(() => clientThatFails(RESET, 27500));
-
       const err = await captureCreateError(App.creates.assess.operation.perform, bundleFor(true));
-
-      expect(err).toBeTruthy();
       expect(err.name).toBe('ThrottledError');
     });
 
     it('still throws a replay for an abort that came early', async () => {
       LenzClient.mockImplementation(() => clientThatFails(ABORT, 200));
-
       const err = await captureCreateError(App.creates.assess.operation.perform, bundleFor(true));
-
-      expect(err).toBeTruthy();
       expect(err.name).toBe('ThrottledError');
     });
 
     it('still throws a replay on a live run that times out', async () => {
       LenzClient.mockImplementation(() => clientThatFails(ABORT, 28000));
-
       const err = await captureCreateError(App.creates.assess.operation.perform, bundleFor(false));
-
-      expect(err).toBeTruthy();
       expect(err.name).toBe('ThrottledError');
     });
   });
 
-  // The API retired `ambiguous` on 2026-09-12 (lenz-io 2.13.0 changelog): a
-  // vague input is now assessed on its most likely reading. The old branch
-  // mapped `error_code === 'ambiguous'` to a third status value, which a
-  // Paths step could be built on and which would then never fire. Whatever
-  // code arrives with an empty list, the status is `no_claim`.
-  it('reports no_claim for an empty list whatever the error_code — ambiguous is retired', async () => {
+  it('passes error_code and hint through on failed findings and empties them on completed findings', async () => {
     const client = mockClient({
-      assess: jest.fn().mockResolvedValue({
-        status: 'error',
-        claims: [],
-        failure: { code: 'ambiguous', detail: 'Which one?' },
-        candidate_claims: ['Reading A', 'Reading B'],
-      }),
-    });
-    LenzClient.mockImplementation(() => client);
-
-    const bundle = { authData: { access_token: 'lenz_good' }, inputData: { text: 'vague' } };
-    const result = await appTester(App.creates.assess.operation.perform, bundle);
-
-    expect(result.status).toBe('no_claim');
-    // Always empty now, even if an old cached response still carries values:
-    // the sample and outputFields say so, and a Zap must not be taught to
-    // expect readings that the API no longer produces.
-    expect(result.candidate_claims).toEqual([]);
-  });
-
-  // #28. Every row carries every key. A verdict row and an Error row are the
-  // same shape with different halves filled, so a Filter built against the
-  // sample sees the same fields on a live run whichever comes back.
-  it('passes error_code, hint and identified_claims through per row, empty on verdict rows', async () => {
-    const client = mockClient({
-      assess: jest.fn().mockResolvedValue({
-        claims: [
+      check: jest.fn().mockResolvedValue({
+        check_id: 'chk_rows',
+        verifier: 'fact',
+        status: 'completed',
+        language: 'en',
+        findings: [
+          factFinding('The tower is tall.', 'Accurate', { rationale: 'Official figures agree.' }),
           {
-            claim: 'The tower is tall and it was built in 1889.',
-            status: 'completed',
-            verdict: 'True',
-            confidence: 'high',
-            language: 'en',
-            rationale: 'Official figures agree.',
-            dissent: null,
-            more_claims: ['It was built in 1889.'],
-            failure: null,
-          },
-          {
-            claim: 'hello',
+            index: 1,
+            verifier: 'fact',
+            statement: 'hello',
             status: 'failed',
+            triage: 'not_checked',
             verdict: null,
             confidence: null,
-            language: 'en',
             rationale: null,
-            dissent: null,
-            more_claims: [],
             failure: {
               code: 'no_checkable_claim',
               detail: 'No claim in the input could be checked.',
@@ -891,8 +800,10 @@ describe('creates.assess', () => {
     });
     LenzClient.mockImplementation(() => client);
 
-    const bundle = { authData: { access_token: 'lenz_good' }, inputData: { text: 'x' } };
-    const result = await appTester(App.creates.assess.operation.perform, bundle);
+    const result = await appTester(App.creates.assess.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { text: 'x' },
+    });
 
     expect(result.status).toBe('ok');
     expect(result.claims[0]).toEqual(
@@ -901,15 +812,14 @@ describe('creates.assess', () => {
         rationale: 'Official figures agree.',
         dissent: '',
         error_code: '',
-        hint: 'Assessed the main claim only. Send identified_claims as their own items to check the rest.',
-        identified_claims: ['It was built in 1889.'],
+        hint: '',
+        identified_claims: [],
       }),
     );
     expect(result.claims[1]).toEqual(
       expect.objectContaining({
         verdict: 'Error',
         confidence: 'low',
-        // No verdict, so no pass or fail: an empty Passed, as the README says.
         passed: null,
         error_code: 'no_claim',
         hint: 'Send a statement of fact, not a greeting.',
@@ -919,10 +829,6 @@ describe('creates.assess', () => {
     );
   });
 
-  // #19. A Zapier replay is a fresh process with a fresh SDK client, so the
-  // SDK's own random per-invocation key does not survive it — the replayed
-  // request looks new to the server and is charged again. The key has to be
-  // derived from what the replay shares with its original.
   describe('replay idempotency key', () => {
     const live = (over = {}) => ({
       authData: { access_token: 'lenz_good' },
@@ -930,24 +836,23 @@ describe('creates.assess', () => {
       meta: { zap: { id: 12345 } },
       ...over,
     });
-    const keyOf = (client) => client.assess.mock.calls[0][0].idempotencyKey;
+    const keyOf = (client) => client.check.mock.calls[0][0].idempotencyKey;
 
     it('sends a key derived from the Zap, the input and the hour — the same one on a replay', async () => {
-      const client = mockClient({ assess: jest.fn().mockResolvedValue({ claims: [] }) });
+      const client = mockClient({ check: jest.fn().mockResolvedValue({ status: 'completed', findings: [] }) });
       LenzClient.mockImplementation(() => client);
 
       await appTester(App.creates.assess.operation.perform, live());
       const first = keyOf(client);
       expect(first).toMatch(/^[0-9a-f]{64}$/);
 
-      // A replay: same bundle, new process. Modelled as a second call.
-      client.assess.mockClear();
+      client.check.mockClear();
       await appTester(App.creates.assess.operation.perform, live());
       expect(keyOf(client)).toBe(first);
     });
 
     it('differs for a different Zap, input, or language', async () => {
-      const client = mockClient({ assess: jest.fn().mockResolvedValue({ claims: [] }) });
+      const client = mockClient({ check: jest.fn().mockResolvedValue({ status: 'completed', findings: [] }) });
       LenzClient.mockImplementation(() => client);
 
       await appTester(App.creates.assess.operation.perform, live());
@@ -958,317 +863,131 @@ describe('creates.assess', () => {
         live({ inputData: { text: 'A different claim.', language: 'en' } }),
         live({ inputData: { text: 'The tower is tall.', language: 'es' } }),
       ]) {
-        client.assess.mockClear();
+        client.check.mockClear();
         await appTester(App.creates.assess.operation.perform, variant);
         expect(keyOf(client)).not.toBe(base);
       }
     });
 
-    // No text ever crosses the wire in the header: the key is a digest.
-    it('is a digest, not the input', async () => {
-      const client = mockClient({ assess: jest.fn().mockResolvedValue({ claims: [] }) });
+    it('is a digest, not the input, and handles non-Latin text without collision', async () => {
+      const client = mockClient({ check: jest.fn().mockResolvedValue({ status: 'completed', findings: [] }) });
       LenzClient.mockImplementation(() => client);
 
       await appTester(App.creates.assess.operation.perform, live());
       expect(keyOf(client)).not.toContain('tower');
-    });
 
-    // `bundle.meta.zap.id` is @deprecated in platform-core and absent from
-    // the bundle docs, so it may be missing on a live run. The guard must not
-    // silently switch itself off there: without it the key falls back to the
-    // input and the hour, which the server already scopes per API key.
-    it('still sends a stable key without a zap id, keyed on the input and the hour', async () => {
-      const client = mockClient({ assess: jest.fn().mockResolvedValue({ claims: [] }) });
-      LenzClient.mockImplementation(() => client);
-
-      await appTester(App.creates.assess.operation.perform, live({ meta: {} }));
-      const first = keyOf(client);
-      expect(first).toMatch(/^[0-9a-f]{64}$/);
-
-      client.assess.mockClear();
-      await appTester(App.creates.assess.operation.perform, live({ meta: {} }));
-      expect(keyOf(client)).toBe(first);
-    });
-
-    // `z.hash` defaults its input encoding to 'binary' (latin1), which drops
-    // the high byte of every UTF-16 unit: U+4E00 and U+4F00 would collide,
-    // and two different Chinese claims would share a verdict. Review of #43.
-    it('does not collide on non-Latin text that differs only in the high byte', async () => {
-      const client = mockClient({ assess: jest.fn().mockResolvedValue({ claims: [] }) });
-      LenzClient.mockImplementation(() => client);
-
-      await appTester(
-        App.creates.assess.operation.perform,
-        live({ inputData: { text: '一', language: 'zh' } }),
-      );
+      client.check.mockClear();
+      await appTester(App.creates.assess.operation.perform, live({ inputData: { text: '一', language: 'zh' } }));
       const a = keyOf(client);
-
-      client.assess.mockClear();
-      await appTester(
-        App.creates.assess.operation.perform,
-        live({ inputData: { text: '伀', language: 'zh' } }),
-      );
+      client.check.mockClear();
+      await appTester(App.creates.assess.operation.perform, live({ inputData: { text: '伀', language: 'zh' } }));
       expect(keyOf(client)).not.toBe(a);
     });
   });
 
-  // A transient failure inside a 200. The same condition thrown as a typed
-  // 503 is mapped to ThrottledError and replayed (test/errors.test.js), so a
-  // row-shaped one must not quietly read as "checked and did not pass" —
-  // which is what `status: ok` and a verdict row says to a Filter.
-  describe('transient Error rows', () => {
-    // A failed row as the API sends it; `no_checkable_claim` reads as the
-    // output's `no_claim`.
-    const transientRow = (code) => {
-      const isTransient = ['upstream_unavailable', 'timeout'].includes(code);
-      return {
-        claim: 'A',
-        status: 'failed',
-        verdict: null,
-        confidence: null,
-        more_claims: [],
-        failure: {
-          code: code === 'no_claim' ? 'no_checkable_claim' : code,
-          detail: 'Not checked.',
-          hint: 'Send it again.',
-          failure_class: isTransient ? 'upstream_unavailable' : code === 'no_claim' ? 'invalid_input' : 'internal',
-          retryable: isTransient,
-        },
-      };
-    };
-
-    it.each(['upstream_unavailable', 'timeout'])(
-      'replays with ThrottledError when every row is %s — nothing was charged',
-      async (code) => {
-        const client = mockClient({
-          assess: jest.fn().mockResolvedValue({ claims: [transientRow(code), transientRow(code)] }),
-        });
-        LenzClient.mockImplementation(() => client);
-
-        const err = await captureCreateError(App.creates.assess.operation.perform, {
-          authData: { access_token: 'lenz_good' },
-          inputData: { text: 'A and B' },
-        });
-
-        expect(err.name).toBe('ThrottledError');
-        expect(err.message).toContain(code);
-        expect(err.message).toContain('nothing was charged');
-      },
-    );
-
-    // The server stores every 200 under its Idempotency-Key for 24h — this
-    // all-Error body included. A replay 60s later would carry the same key
-    // (same Zap, input, hour) and get the stored rows back, then land here
-    // again every 60s until the hour ticked over. So the delay reaches into
-    // the NEXT hour bucket, where the key changes and the panel really runs.
-    it('delays the replay into the next hour bucket so it gets a fresh key', async () => {
-      const { DEFAULT_THROTTLE_DELAY, MAX_THROTTLE_DELAY } = require('../lib/errors');
-      const client = mockClient({
-        assess: jest.fn().mockResolvedValue({ claims: [transientRow('timeout')] }),
-      });
-      LenzClient.mockImplementation(() => client);
-
-      const before = Date.now();
-      const err = await captureCreateError(App.creates.assess.operation.perform, {
-        authData: { access_token: 'lenz_good' },
-        inputData: { text: 'A' },
-        meta: { zap: { id: 1 } },
-      });
-
-      const HOUR = 60 * 60 * 1000;
-      const nextBucketAt = (Math.floor(before / HOUR) + 1) * HOUR;
-      // ThrottledError serialises `{ message, delay }` into its message.
-      const { delay } = JSON.parse(err.message);
-      const replayAt = Date.now() + delay * 1000;
-
-      expect(err.name).toBe('ThrottledError');
-      expect(delay).toBeGreaterThanOrEqual(DEFAULT_THROTTLE_DELAY);
-      expect(delay).toBeLessThanOrEqual(MAX_THROTTLE_DELAY);
-      // The one property that matters: the replay lands in a later bucket.
-      expect(replayAt).toBeGreaterThanOrEqual(nextBucketAt);
-    });
-
-    // Verdict rows are charged; a replay would charge them again. So a mixed
-    // result is returned, and the transient row keeps its error_code so a
-    // Zap can still tell it apart from a failed claim.
-    it('returns the rows when only some are transient, since the others were charged', async () => {
-      const client = mockClient({
-        assess: jest.fn().mockResolvedValue({
-          claims: [
-            { claim: 'A', status: 'completed', verdict: 'True', confidence: 'high', more_claims: [], failure: null },
-            transientRow('upstream_unavailable'),
-          ],
-        }),
-      });
-      LenzClient.mockImplementation(() => client);
-
-      const result = await appTester(App.creates.assess.operation.perform, {
-        authData: { access_token: 'lenz_good' },
-        inputData: { text: 'A and B' },
-      });
-
-      expect(result.status).toBe('ok');
-      expect(result.claims[0]).toEqual(expect.objectContaining({ passed: true, error_code: '' }));
-      expect(result.claims[1]).toEqual(
-        expect.objectContaining({ passed: null, error_code: 'upstream_unavailable' }),
-      );
-    });
-
-    // `no_claim` and `framing_failed` are answers about the input, not the
-    // weather. Replaying them spends the run for the same result.
-    it.each(['no_claim', 'framing_failed'])('keeps a %s Error row as a row', async (code) => {
-      const client = mockClient({
-        assess: jest.fn().mockResolvedValue({ claims: [transientRow(code)] }),
-      });
-      LenzClient.mockImplementation(() => client);
-
-      const result = await appTester(App.creates.assess.operation.perform, {
-        authData: { access_token: 'lenz_good' },
-        inputData: { text: 'hello' },
-      });
-
-      expect(result.status).toBe('ok');
-      expect(result.claims[0]).toEqual(expect.objectContaining({ verdict: 'Error', error_code: code }));
-    });
-  });
-
-  // The newer shape's failed row: `status: failed`, no verdict, and a `failure`
-  // block whose `retryable` (its class) says whether the same request can
-  // succeed. The retry decision reads that, not a list of codes, so a code
-  // added later keeps working.
-  describe('failed rows in the newer shape: retry on the failure class', () => {
-    const failedRow = (failure) => ({
-      claim: 'A',
-      language: 'en',
+  describe('failed findings and top-level failures', () => {
+    const failedFinding = (failure) => ({
+      index: 0,
+      verifier: 'fact',
+      statement: 'A',
       status: 'failed',
+      triage: 'not_checked',
       verdict: null,
       confidence: null,
-      verification_url: null,
       rationale: null,
-      dissent: null,
-      suggested_rewrite: null,
-      more_claims: [],
-      failure: { detail: 'd', hint: 'Send it again.', docs_url: null, ...failure },
-    });
-    const retryable = (code = 'upstream_unavailable') =>
-      failedRow({ code, failure_class: 'upstream_unavailable', retryable: true });
-    const final = (code = 'internal') => failedRow({ code, failure_class: 'internal', retryable: false });
-    const run = (rows) => {
-      LenzClient.mockImplementation(() => mockClient({ assess: jest.fn().mockResolvedValue({ status: 'ok', claims: rows }) }));
-      return captureCreateError(App.creates.assess.operation.perform, {
-        authData: { access_token: 'lenz_good' },
-        inputData: { text: 'A and B' },
-      });
-    };
-    const runOk = (rows) => {
-      LenzClient.mockImplementation(() => mockClient({ assess: jest.fn().mockResolvedValue({ status: 'ok', claims: rows }) }));
-      return appTester(App.creates.assess.operation.perform, {
-        authData: { access_token: 'lenz_good' },
-        inputData: { text: 'A and B' },
-      });
-    };
-
-    it('replays when every row is retryable, whatever its code', async () => {
-      for (const code of ['upstream_unavailable', 'some_cause_added_later']) {
-        const err = await run([retryable(code), retryable(code)]);
-        expect(err.name).toBe('ThrottledError');
-        expect(err.message).toContain('nothing was charged');
-        expect(err.message).toContain(code);
-      }
+      failure: { detail: 'd', hint: 'Send it again.', ...failure },
     });
 
-    it('keeps the rows when the failure is final, whatever its code', async () => {
-      for (const row of [final('internal'), failedRow({ code: 'upstream_unavailable', failure_class: 'internal', retryable: false })]) {
-        const result = await runOk([row]);
-        expect(result.status).toBe('ok');
-        expect(result.claims[0]).toEqual(expect.objectContaining({ verdict: 'Error', confidence: 'low', passed: null }));
-      }
-    });
-
-    it('reads the class when the block states no retryable, and the code only for an earlier-shape row', async () => {
-      const byClass = failedRow({ code: 'whatever', failure_class: 'upstream_unavailable' });
-      expect((await run([byClass])).name).toBe('ThrottledError');
-      const finalByClass = failedRow({ code: 'upstream_unavailable', failure_class: 'internal' });
-      expect((await runOk([finalByClass])).status).toBe('ok');
-      // No class, no flag, a code the earlier shape used: the earlier rule.
-      const bare = failedRow({ code: 'timeout' });
-      expect((await run([bare])).name).toBe('ThrottledError');
-      const unknown = failedRow({ code: 'something_new' });
-      expect((await runOk([unknown])).status).toBe('ok');
-    });
-
-    it('returns a mixed result, since a verdict row was charged: an unresolved row stays a row with its code', async () => {
-      const result = await runOk([{ claim: 'A', status: 'completed', verdict: 'True', confidence: 'high' }, retryable()]);
-      expect(result.claims[1]).toEqual(expect.objectContaining({ verdict: 'Error', error_code: 'upstream_unavailable' }));
-      expect(result.claims[0].passed).toBe(true);
-    });
-
-    it('a row that found no public record: passed is empty, every declared key is there, and it is a row', async () => {
-      const noRecord = {
-        claim: 'The Smalltown council approved the bridge budget in 2019.',
-        language: 'en',
-        status: 'completed',
-        verdict: 'No Public Record',
-        confidence: 'medium',
-        verification_url: null,
-        rationale: 'Nothing the reviewers found records the vote.',
-        dissent: null,
-        suggested_rewrite: null,
-        more_claims: [],
-        failure: null,
-      };
-      const result = await runOk([noRecord, final()]);
-      const declared = App.creates.assess.operation.outputFields.find((f) => f.key === 'claims').children.map((c) => c.key);
-      expect(result.status).toBe('ok');
-      expect(result.claims[0]).toEqual(
-        expect.objectContaining({ verdict: 'No Public Record', confidence: 'medium', passed: null, error_code: '' }),
+    it('replays with ThrottledError when every finding is retryable, or top-level failure is retryable', async () => {
+      LenzClient.mockImplementation(() =>
+        mockClient({
+          check: jest.fn().mockResolvedValue({
+            status: 'completed',
+            findings: [failedFinding({ code: 'upstream_unavailable', failure_class: 'upstream_unavailable', retryable: true })],
+          }),
+        }),
       );
-      for (const row of result.claims) for (const key of declared) expect(row).toHaveProperty(key);
-      // Not a failed claim and not "nothing to check".
-      expect(result.not_a_claim).toBe(false);
-      const alone = await runOk([noRecord]);
-      expect(alone.claims[0].passed).toBeNull();
-    });
-  });
+      const err1 = await captureCreateError(App.creates.assess.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { text: 'A' },
+      });
+      expect(err1.name).toBe('ThrottledError');
+      expect(err1.message).toContain('nothing was charged');
 
-  // Every row key is present on every row — including on a response from a
-  // server old enough not to send the new keys at all.
-  it('emits every declared row key even when the API omits them', () => {
-    const declared = App.creates.assess.operation.outputFields
-      .find((f) => f.key === 'claims')
-      .children.map((c) => c.key);
-    const client = mockClient({
-      assess: jest.fn().mockResolvedValue({ claims: [{ claim: 'A', verdict: 'True' }] }),
-    });
-    LenzClient.mockImplementation(() => client);
-
-    return appTester(App.creates.assess.operation.perform, {
-      authData: { access_token: 'lenz_good' },
-      inputData: { text: 'A' },
-    }).then((result) => {
-      for (const key of declared) {
-        expect(result.claims[0]).toHaveProperty(key);
-      }
-    });
-  });
-
-  // lenz-io 2.12.0 gave `assess` a 45s floor: `max(client timeoutMs, 45s)`
-  // unless the call passes its own. Left alone, that carries the request
-  // past Zapier's ~30s step limit and undoes the budget client.js sets. The
-  // pin is invisible in any other test because the client is mocked, so it
-  // gets its own.
-  it('pins the per-call timeout so the SDK floor cannot exceed the Zapier budget', async () => {
-    const { CALL_TIMEOUT_MS } = require('../client');
-    const client = mockClient({ assess: jest.fn().mockResolvedValue({ claims: [] }) });
-    LenzClient.mockImplementation(() => client);
-
-    await appTester(App.creates.assess.operation.perform, {
-      authData: { access_token: 'lenz_good' },
-      inputData: { text: 'A' },
+      LenzClient.mockImplementation(() =>
+        mockClient({
+          check: jest.fn().mockResolvedValue({
+            status: 'failed',
+            findings: [],
+            failure: { code: 'upstream_unavailable', failure_class: 'upstream_unavailable', retryable: true },
+          }),
+        }),
+      );
+      const err2 = await captureCreateError(App.creates.assess.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { text: 'A' },
+      });
+      expect(err2.name).toBe('ThrottledError');
     });
 
-    expect(client.assess).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: CALL_TIMEOUT_MS }));
-    expect(CALL_TIMEOUT_MS).toBeLessThan(30000);
+    it('handles non-retryable top-level failure and cancelled checks as Error rows', async () => {
+      LenzClient.mockImplementation(() =>
+        mockClient({
+          check: jest.fn().mockResolvedValue({
+            status: 'failed',
+            findings: [],
+            failure: { code: 'internal', detail: 'Boom.', failure_class: 'internal', retryable: false },
+          }),
+        }),
+      );
+      const outFailed = await appTester(App.creates.assess.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { text: 'A' },
+      });
+      expect(outFailed.claims[0]).toMatchObject({ verdict: 'Error', error_code: 'internal', passed: null });
+
+      LenzClient.mockImplementation(() =>
+        mockClient({
+          check: jest.fn().mockResolvedValue({ status: 'cancelled', findings: [], failure: null }),
+        }),
+      );
+      const outCancelled = await appTester(App.creates.assess.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { text: 'A' },
+      });
+      expect(outCancelled.claims[0]).toMatchObject({ verdict: 'Error', error_code: 'cancelled', passed: null });
+    });
+
+    it('emits every declared row key even when the API omits optional keys', async () => {
+      const declared = App.creates.assess.operation.outputFields.find((f) => f.key === 'claims').children.map((c) => c.key);
+      LenzClient.mockImplementation(() =>
+        mockClient({
+          check: jest.fn().mockResolvedValue({
+            status: 'completed',
+            findings: [{ index: 0, verifier: 'fact', statement: 'A', status: 'completed', verdict: 'Accurate' }],
+          }),
+        }),
+      );
+      const result = await appTester(App.creates.assess.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { text: 'A' },
+      });
+      for (const key of declared) expect(result.claims[0]).toHaveProperty(key);
+    });
+
+    it('pins the per-call timeout to CALL_TIMEOUT_MS', async () => {
+      const { CALL_TIMEOUT_MS } = require('../client');
+      const client = mockClient({ check: jest.fn().mockResolvedValue({ status: 'completed', findings: [] }) });
+      LenzClient.mockImplementation(() => client);
+
+      await appTester(App.creates.assess.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { text: 'A' },
+      });
+
+      expect(client.check).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: CALL_TIMEOUT_MS }));
+      expect(CALL_TIMEOUT_MS).toBeLessThan(30000);
+    });
   });
 });
 
@@ -1930,29 +1649,32 @@ describe('language "auto"', () => {
 
     it('assess sends it unchanged, or no language key when empty', async () => {
       const client = mockClient({
-        assess: jest.fn().mockResolvedValue({ claims: [{ claim: 'x', verdict: 'True', confidence: 'high' }] }),
+        check: jest.fn().mockResolvedValue({
+          status: 'completed',
+          findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Accurate', confidence: 'high' }],
+        }),
       });
       LenzClient.mockImplementation(() => client);
       await appTester(App.creates.assess.operation.perform, {
         authData,
         inputData: { text: 'Die Erde ist rund.', language },
       });
-      expect(sentBody(client.assess.mock.calls[0][0])).toEqual(expected);
+      expect(sentBody(client.check.mock.calls[0][0])).toEqual(expected);
     });
 
     it('verify_claim sends it unchanged, or no language key when empty', async () => {
-      const client = mockClient({ verify: jest.fn().mockResolvedValue({ task_id: 'task_1' }) });
+      const client = mockClient({ check: jest.fn().mockResolvedValue({ check_id: 'chk_1', verifier: 'fact', status: 'queued' }) });
       LenzClient.mockImplementation(() => client);
       await appTester(App.creates.verify_claim.operation.perform, {
         authData,
         inputData: { claim: 'Die Erde ist rund.', language },
       });
-      expect(sentBody(client.verify.mock.calls[0][0])).toEqual(expected);
+      expect(sentBody(client.check.mock.calls[0][0])).toEqual(expected);
     });
 
     it('extract_claims sends it unchanged, or no language key when empty', async () => {
       const client = mockClient({
-        extract: jest.fn().mockResolvedValue({ status: 'ready', claims: [{ claim: 'A', positions: null }] }),
+        extract: jest.fn().mockResolvedValue({ status: 'ready', statements: [{ statement: 'A', positions: null }] }),
       });
       LenzClient.mockImplementation(() => client);
       await appTester(App.creates.extract_claims.operation.perform, {
@@ -1983,32 +1705,35 @@ describe('language "auto"', () => {
 describe('every performResume branch emits every key the sample promises', () => {
   const SAMPLE_KEYS = Object.keys(App.creates.verify_claim.operation.sample);
 
-  const resumeWith = async (status) => {
-    LenzClient.mockImplementation(() => mockClient({ getStatus: jest.fn().mockResolvedValue(status) }));
+  const resumeWith = async (check) => {
+    LenzClient.mockImplementation(() => mockClient({ getCheck: jest.fn().mockResolvedValue(check) }));
     return appTester(App.creates.verify_claim.operation.performResume, {
       authData: { access_token: 'lenz_good' },
-      outputData: { task_id: 'task_123' },
+      outputData: { task_id: 'chk_123' },
     });
   };
 
   it.each([
-    ['completed', { status: 'completed', result: { verdict: 'True', sources: [] } }],
-    ['needs_input', { status: 'needs_input', reason: 'multi_claim', claims: [] }],
-    ['needs_input/duplicate', { status: 'needs_input', reason: 'duplicate_found', similar_claims: [] }],
-    ['failed', { status: 'failed', error: 'boom' }],
-    ['processing', { status: 'processing' }],
-    ['unknown status', { status: 'something_new' }],
-  ])('%s', async (_label, status) => {
-    const result = await resumeWith(status);
+    [
+      'completed',
+      {
+        status: 'completed',
+        findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Accurate', fact: { sources: [] } }],
+      },
+    ],
+    ['failed', { status: 'failed', findings: [], failure: { code: 'internal', detail: 'boom' } }],
+    ['cancelled', { status: 'cancelled', findings: [], failure: null }],
+    ['running', { status: 'running', findings: [] }],
+    ['unknown status', { status: 'something_new', findings: [] }],
+  ])('%s', async (_label, check) => {
+    const result = await resumeWith(check);
     const missing = SAMPLE_KEYS.filter((k) => !(k in result));
     expect(missing).toEqual([]);
   });
 
-  // The kickoff return is what Zapier parks as outputData and shows the user
-  // if the callback never arrives, so it is bound by the same rule.
   it('perform (kickoff)', async () => {
     LenzClient.mockImplementation(() =>
-      mockClient({ verify: jest.fn().mockResolvedValue({ task_id: 'task_123' }) }),
+      mockClient({ check: jest.fn().mockResolvedValue({ check_id: 'chk_123', verifier: 'fact', status: 'queued' }) }),
     );
     const result = await appTester(App.creates.verify_claim.operation.perform, {
       authData: { access_token: 'lenz_good' },
@@ -2018,42 +1743,50 @@ describe('every performResume branch emits every key the sample promises', () =>
   });
 });
 
-// #22 — fields the API always sends that this action used to drop on the
-// floor. Every one of these is unconditionally present in
-// the verification detail endpoint, so
-// there is no branch where asking for them is speculative.
 describe('the completed verdict carries what the API actually sends', () => {
   const COMPLETED = {
+    check_id: 'chk_123',
+    verifier: 'fact',
     status: 'completed',
-    result: {
-      verdict: 'True',
-      language: 'es',
-      warnings: ['Sources disagree on the exact figure.'],
-      created_at: '2026-07-14T12:00:00Z',
-      sources: [
-        {
-          source_name: 'Tour Eiffel',
-          title: 'Official site',
-          url: 'https://www.toureiffel.paris',
-          snippet: 'The tower stands 330 metres tall.',
-          date: '2026-01-15',
+    result: 'clean',
+    language: 'es',
+    warnings: [{ code: 'note', verifier: 'fact', message: 'Sources disagree on the exact figure.' }],
+    created_at: '2026-07-14T12:00:00Z',
+    findings: [
+      {
+        index: 0,
+        verifier: 'fact',
+        statement: 'The Eiffel Tower is 330 metres tall.',
+        status: 'completed',
+        triage: 'ok',
+        verdict: 'Accurate',
+        confidence: 'high',
+        rationale: 'Confirmed.',
+        fact: {
+          url: 'https://lenz.io/workbench/ab12cd34',
+          sources: [
+            {
+              source_name: 'Tour Eiffel',
+              title: 'Official site',
+              url: 'https://www.toureiffel.paris',
+              snippet: 'The tower stands 330 metres tall.',
+              date: '2026-01-15',
+            },
+          ],
         },
-      ],
-    },
+        failure: null,
+      },
+    ],
   };
 
-  const resume = async (status) => {
-    LenzClient.mockImplementation(() =>
-      mockClient({ getStatus: jest.fn().mockResolvedValue(status) }),
-    );
+  const resume = async (check) => {
+    LenzClient.mockImplementation(() => mockClient({ getCheck: jest.fn().mockResolvedValue(check) }));
     return appTester(App.creates.verify_claim.operation.performResume, {
       authData: { access_token: 'lenz_good' },
-      outputData: { task_id: 'task_123' },
+      outputData: { task_id: 'chk_123' },
     });
   };
 
-  // snippet is the quotable half of a citation; dropping it meant a Zap could
-  // link a source but never quote it.
   it('keeps all source fields, including origin', async () => {
     const result = await resume(COMPLETED);
     expect(result.sources[0]).toEqual({
@@ -2072,17 +1805,16 @@ describe('the completed verdict carries what the API actually sends', () => {
     expect(result.created_at).toBe('2026-07-14T12:00:00Z');
   });
 
-  // Bare strings on the wire, wrapped as line items so a Zap can iterate them
-  // — the same treatment Candidate Readings gets, and for the same reason.
-  it('wraps warnings as line items rather than bare strings', async () => {
+  it('wraps warnings as line items', async () => {
     const result = await resume(COMPLETED);
     expect(result.warnings).toEqual([{ text: 'Sources disagree on the exact figure.' }]);
   });
 
-  // An older server, or a claim stored before a field existed, must not
-  // produce `undefined` — that is the missing-vs-empty trap again.
-  it('falls back to empty rather than undefined when the server omits them', async () => {
-    const result = await resume({ status: 'completed', result: { verdict: 'True' } });
+  it('falls back to empty rather than undefined when optional fields are omitted', async () => {
+    const result = await resume({
+      status: 'completed',
+      findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Accurate' }],
+    });
     expect(result.language).toBe('');
     expect(result.warnings).toEqual([]);
     expect(result.created_at).toBe('');
@@ -2090,13 +1822,16 @@ describe('the completed verdict carries what the API actually sends', () => {
   });
 });
 
-// #22 — assess echoes the language per claim and dropped it.
 describe('assess carries the per-claim language echo', () => {
   it('passes language through on each claim', async () => {
     LenzClient.mockImplementation(() =>
       mockClient({
-        assess: jest.fn().mockResolvedValue({
-          claims: [{ claim: 'x', verdict: 'True', confidence: 'high', language: 'de' }],
+        check: jest.fn().mockResolvedValue({
+          check_id: 'chk_de',
+          verifier: 'fact',
+          status: 'completed',
+          language: 'de',
+          findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Accurate', confidence: 'high' }],
         }),
       }),
     );
@@ -2108,13 +1843,16 @@ describe('assess carries the per-claim language echo', () => {
   });
 });
 
-
-// Lenz#916: `suggested_rewrite`, NOT `suggested_revision` (the issue's name):
-// the API, both SDKs and /review send `suggested_rewrite`, and a Zapier key can
-// never be renamed once users map it.
 describe('suggested_rewrite', () => {
-  const resume = async (result) => {
-    const client = mockClient({ getStatus: jest.fn().mockResolvedValue({ status: 'completed', result }) });
+  const resume = async (finding) => {
+    const client = mockClient({
+      getCheck: jest.fn().mockResolvedValue({
+        check_id: 't1',
+        verifier: 'fact',
+        status: 'completed',
+        findings: [{ index: 0, verifier: 'fact', status: 'completed', ...finding }],
+      }),
+    });
     LenzClient.mockImplementation(() => client);
     return appTester(App.creates.verify_claim.operation.performResume, {
       authData: { access_token: 'lenz_good' },
@@ -2122,28 +1860,25 @@ describe('suggested_rewrite', () => {
     });
   };
 
-  it('passes a False claim\'s rewrite through', async () => {
+  it('passes an Inaccurate claim rewrite through', async () => {
     const out = await resume({
-      verification_id: 'v1',
-      claim: 'The Amazon produces 20% of the world\'s oxygen.',
-      verdict: 'False',
-      suggested_rewrite: 'The Amazon produces roughly 6-9% of the world\'s oxygen.',
+      statement: "The Amazon produces 20% of the world's oxygen.",
+      verdict: 'Inaccurate',
+      suggestion: { rewrite: "The Amazon produces roughly 6-9% of the world's oxygen." },
     });
-    expect(out.suggested_rewrite).toBe('The Amazon produces roughly 6-9% of the world\'s oxygen.');
+    expect(out.suggested_rewrite).toBe("The Amazon produces roughly 6-9% of the world's oxygen.");
   });
 
-  // A true claim's null, and a server too old to send the key, must both
-  // leave the field present and empty so a Zap that maps it does not break.
   it.each([
-    ['null (a true claim)', { verdict: 'True', suggested_rewrite: null }],
-    ['absent (an older server)', { verdict: 'True' }],
-  ])('is an empty string when %s', async (_name, result) => {
-    const out = await resume({ verification_id: 'v1', claim: 'x', ...result });
+    ['null suggestion (an Accurate claim)', { verdict: 'Accurate', suggestion: null }],
+    ['absent suggestion', { verdict: 'Accurate' }],
+  ])('is an empty string when %s', async (_name, finding) => {
+    const out = await resume({ statement: 'x', ...finding });
     expect(out).toHaveProperty('suggested_rewrite', '');
   });
 
   it('is present and empty on a run that has no verdict yet', async () => {
-    const client = mockClient({ getStatus: jest.fn().mockResolvedValue({ status: 'processing' }) });
+    const client = mockClient({ getCheck: jest.fn().mockResolvedValue({ check_id: 't1', status: 'running', findings: [] }) });
     LenzClient.mockImplementation(() => client);
     const out = await appTester(App.creates.verify_claim.operation.performResume, {
       authData: { access_token: 'lenz_good' },
@@ -2152,26 +1887,41 @@ describe('suggested_rewrite', () => {
     expect(out).toHaveProperty('suggested_rewrite', '');
   });
 
-  it('is on the New Verification trigger, empty when null', async () => {
+  it('is present on the New Verification trigger, empty when absent', async () => {
     const client = mockClient({
       request: jest.fn().mockResolvedValue({
         items: [
-          { verification_id: 'a', claim: 'x', suggested_rewrite: 'y' },
-          { verification_id: 'b', claim: 'x', suggested_rewrite: null },
+          { check_id: 'a', verifier: 'fact', status: 'completed', result: 'clean' },
+          { check_id: 'b', verifier: 'fact', status: 'completed', result: 'issues_found' },
         ],
       }),
+      getCheck: jest.fn(async (id) => ({
+        check_id: id,
+        verifier: 'fact',
+        status: 'completed',
+        findings: [
+          {
+            index: 0,
+            verifier: 'fact',
+            statement: 'x',
+            status: 'completed',
+            verdict: id === 'a' ? 'Accurate' : 'Inaccurate',
+            suggestion: id === 'a' ? null : { rewrite: 'y' },
+          },
+        ],
+      })),
     });
     LenzClient.mockImplementation(() => client);
     const rows = await appTester(App.triggers.new_verification.operation.perform, {
       authData: { access_token: 'lenz_good' },
     });
-    expect(rows.map((r) => r.suggested_rewrite)).toEqual(['y', '']);
+    expect(rows.map((r) => r.suggested_rewrite)).toEqual(['', 'y']);
   });
 });
 
 describe('url (Lenz Page)', () => {
-  const resume = async (status) => {
-    const client = mockClient({ getStatus: jest.fn().mockResolvedValue(status) });
+  const resume = async (check) => {
+    const client = mockClient({ getCheck: jest.fn().mockResolvedValue(check) });
     LenzClient.mockImplementation(() => client);
     return appTester(App.creates.verify_claim.operation.performResume, {
       authData: { access_token: 'lenz_good' },
@@ -2179,32 +1929,43 @@ describe('url (Lenz Page)', () => {
     });
   };
 
-  it('passes a completed verification\'s claim page URL through', async () => {
+  it('passes a completed finding fact.url through', async () => {
     const out = await resume({
+      check_id: 't1',
       status: 'completed',
-      result: {
-        verification_id: 'ab12cd34',
-        claim: 'The Eiffel Tower is 330 metres tall.',
-        verdict: 'True',
-        url: 'https://lenz.io/c/the-eiffel-tower-is-330-metres-tall-ab12cd34',
-      },
+      findings: [
+        {
+          index: 0,
+          verifier: 'fact',
+          statement: 'The Eiffel Tower is 330 metres tall.',
+          status: 'completed',
+          verdict: 'Accurate',
+          fact: { url: 'https://lenz.io/workbench/ab12cd34', sources: [] },
+        },
+      ],
     });
-    expect(out.url).toBe('https://lenz.io/c/the-eiffel-tower-is-330-metres-tall-ab12cd34');
+    expect(out.url).toBe('https://lenz.io/workbench/ab12cd34');
   });
 
   it.each([
-    ['null url', { status: 'completed', result: { verdict: 'True', url: null } }],
-    ['omitted url (older server)', { status: 'completed', result: { verdict: 'True' } }],
-    ['failed', { status: 'failed', error: 'boom' }],
-    ['needs_input', { status: 'needs_input', reason: 'multi_claim', claims: [] }],
-  ])('emits an empty string when %s', async (_name, status) => {
-    const out = await resume(status);
+    [
+      'null url',
+      { status: 'completed', findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Accurate', fact: { url: null } }] },
+    ],
+    [
+      'omitted url',
+      { status: 'completed', findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Accurate' }] },
+    ],
+    ['failed', { status: 'failed', findings: [], failure: { code: 'internal', detail: 'boom' } }],
+    ['running', { status: 'running', findings: [] }],
+  ])('emits an empty string when %s', async (_name, check) => {
+    const out = await resume(check);
     expect(out).toHaveProperty('url', '');
   });
 
   it('emits an empty string on perform kickoff', async () => {
     LenzClient.mockImplementation(() =>
-      mockClient({ verify: jest.fn().mockResolvedValue({ task_id: 'task_123' }) }),
+      mockClient({ check: jest.fn().mockResolvedValue({ check_id: 'chk_123', verifier: 'fact', status: 'queued' }) }),
     );
     const result = await appTester(App.creates.verify_claim.operation.perform, {
       authData: { access_token: 'lenz_good' },
@@ -2299,5 +2060,585 @@ describe('mapSuppliedSources', () => {
       },
     ];
     expect(mapSuppliedSources(rows)).toEqual([{ text: 'Doc 3' }]);
+  });
+});
+
+describe('creates.review_draft context', () => {
+  it('forwards trimmed context, omits blank context, and keeps conditional reviewKey parity', async () => {
+    const client = mockClient({
+      review: jest.fn().mockResolvedValue({ review_id: 'rev_ctx_1', status: 'queued' }),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    const run = (inputData) =>
+      appTester(App.creates.review_draft.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData,
+        meta: { zap: { id: 42 } },
+      });
+
+    await run({ text: 'It grew 12% in Q4.' });
+    await run({ text: 'It grew 12% in Q4.', context: '   \n\t  ' });
+    await run({ text: 'It grew 12% in Q4.', context: '  Acme Corp Q4 2025 Report  ' });
+    await run({ text: 'It grew 12% in Q4.', context: 'Beta Corp Q4 2025 Report' });
+
+    const calls = client.review.mock.calls.map(([arg]) => arg);
+    expect(calls[0]).not.toHaveProperty('context');
+    expect(calls[1]).not.toHaveProperty('context');
+    expect(calls[2].context).toBe('Acme Corp Q4 2025 Report');
+    expect(calls[3].context).toBe('Beta Corp Q4 2025 Report');
+
+    // Omitted and blank context produce the exact same idempotency key (legacy parity).
+    expect(calls[1].idempotencyKey).toBe(calls[0].idempotencyKey);
+    // Present context and different context values produce distinct keys.
+    expect(calls[2].idempotencyKey).not.toBe(calls[0].idempotencyKey);
+    expect(calls[3].idempotencyKey).not.toBe(calls[2].idempotencyKey);
+  });
+
+  it('accepts 1,500 Unicode code points (including astral emoji) and halts above 1,500', async () => {
+    const client = mockClient({
+      review: jest.fn().mockResolvedValue({ review_id: 'rev_ctx_emoji', status: 'queued' }),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    const exact = '😀'.repeat(1500);
+    expect(exact.length).toBe(3000);
+    await appTester(App.creates.review_draft.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { text: 'It launched last year.', context: ` ${exact} ` },
+    });
+    expect(client.review).toHaveBeenCalledTimes(1);
+    expect(client.review.mock.calls[0][0].context).toBe(exact);
+
+    client.review.mockClear();
+    for (const over of ['a'.repeat(1501), '😀'.repeat(1501)]) {
+      const err = await captureCreateError(App.creates.review_draft.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { text: 'It launched last year.', context: over },
+      });
+      expect(err).not.toBeNull();
+      expect(err.name).toBe('HaltedError');
+      expect(err.message).toMatch(/Context can be at most 1500 characters, got 1501/);
+    }
+    expect(client.review).not.toHaveBeenCalled();
+
+    // During editor Test (isLoadingSample), raises AppError instead of HaltedError.
+    const sampleErr = await captureCreateError(App.creates.review_draft.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { text: 'It launched last year.', context: 'a'.repeat(1501) },
+      meta: { isLoadingSample: true },
+    });
+    expect(sampleErr).not.toBeNull();
+    expect(sampleErr.name).toBe('AppError');
+    expect(sampleErr.message).toMatch(/Context can be at most 1500 characters, got 1501/);
+  });
+
+  it('rejects file mode + non-empty context BEFORE downloading or uploading the file', async () => {
+    const mockFetch = jest.fn();
+    const client = mockClient({
+      reviewFile: jest.fn(),
+      review: jest.fn(),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mockFetch;
+    try {
+      const err = await captureCreateError(App.creates.review_draft.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { file: 'https://example.com/report.pdf', context: 'Q4 briefing' },
+      });
+      expect(err).not.toBeNull();
+      expect(err.name).toBe('HaltedError');
+      expect(err.message).toMatch(/Context is only supported for Text reviews, not File uploads/);
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(client.reviewFile).not.toHaveBeenCalled();
+
+      const sampleErr = await captureCreateError(App.creates.review_draft.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { file: 'https://example.com/report.pdf', context: 'Q4 briefing' },
+        meta: { isLoadingSample: true },
+      });
+      expect(sampleErr).not.toBeNull();
+      expect(sampleErr.name).toBe('AppError');
+      expect(sampleErr.message).toMatch(/Context is only supported for Text reviews, not File uploads/);
+      expect(mockFetch).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('allows file mode when context is blank whitespace', async () => {
+    const dns = require('node:dns');
+    const dnsSpy = jest
+      .spyOn(dns.promises, 'lookup')
+      .mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
+    const mockFetch = jest.fn().mockResolvedValue(
+      new Response(Buffer.from('%PDF-1.4 content'), {
+        status: 200,
+        headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="report.pdf"' },
+      }),
+    );
+    const client = mockClient({
+      reviewFile: jest.fn().mockResolvedValue({ review_id: 'rev_file_blank_ctx', status: 'queued' }),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mockFetch;
+    try {
+      const result = await appTester(App.creates.review_draft.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { file: 'https://example.com/report.pdf', context: '   ' },
+      });
+      expect(result).toMatchObject({ review_id: 'rev_file_blank_ctx', status: 'queued' });
+      expect(dnsSpy).toHaveBeenCalledWith('example.com', { all: true });
+      expect(client.reviewFile).toHaveBeenCalledTimes(1);
+    } finally {
+      dnsSpy.mockRestore();
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+describe('creates.review_draft exclude_sources', () => {
+  it('trims exclude_sources, omits when blank, and uses sorted conditional reviewKey parity', async () => {
+    const client = mockClient({
+      review: jest.fn().mockResolvedValue({ review_id: 'rev_excl_1', status: 'queued' }),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    const run = (inputData) =>
+      appTester(App.creates.review_draft.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData,
+        meta: { zap: { id: 42 } },
+      });
+
+    await run({ text: 'Revenue grew 12% in Q4.' });
+    await run({ text: 'Revenue grew 12% in Q4.', exclude_sources: ['   ', ''] });
+    await run({
+      text: 'Revenue grew 12% in Q4.',
+      exclude_sources: ['  b.com  ', '', 'a.com'],
+    });
+    await run({
+      text: 'Revenue grew 12% in Q4.',
+      exclude_sources: ['a.com', 'b.com'],
+    });
+    await run({
+      text: 'Revenue grew 12% in Q4.',
+      exclude_sources: ['c.com'],
+    });
+
+    const calls = client.review.mock.calls.map(([arg]) => arg);
+    expect(calls[0]).not.toHaveProperty('exclude_sources');
+    expect(calls[1]).not.toHaveProperty('exclude_sources');
+    // Normalized and sorted consistently for both payload and reviewKey.
+    expect(calls[2].exclude_sources).toEqual(['a.com', 'b.com']);
+    expect(calls[3].exclude_sources).toEqual(['a.com', 'b.com']);
+    expect(calls[4].exclude_sources).toEqual(['c.com']);
+
+    expect(calls[1].idempotencyKey).toBe(calls[0].idempotencyKey);
+    expect(calls[2].idempotencyKey).not.toBe(calls[0].idempotencyKey);
+    expect(calls[3].idempotencyKey).toBe(calls[2].idempotencyKey);
+    expect(calls[4].idempotencyKey).not.toBe(calls[2].idempotencyKey);
+  });
+
+  it('forwards excludeSources on file mode and omits when blank', async () => {
+    const dns = require('node:dns');
+    const dnsSpy = jest
+      .spyOn(dns.promises, 'lookup')
+      .mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
+    const mockFetch = jest.fn().mockImplementation(async () =>
+      new Response(Buffer.from('%PDF-1.4 content'), {
+        status: 200,
+        headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="report.pdf"' },
+      }),
+    );
+    const client = mockClient({
+      reviewFile: jest.fn().mockResolvedValue({ review_id: 'rev_file_excl', status: 'queued' }),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mockFetch;
+    try {
+      await appTester(App.creates.review_draft.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: {
+          file: 'https://example.com/report.pdf',
+          exclude_sources: ['  acme.com  ', 'https://example.com/self'],
+        },
+        meta: { zap: { id: 7 } },
+      });
+      await appTester(App.creates.review_draft.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: {
+          file: 'https://example.com/report.pdf',
+          exclude_sources: ['   '],
+        },
+        meta: { zap: { id: 7 } },
+      });
+      expect(dnsSpy).toHaveBeenCalledWith('example.com', { all: true });
+      expect(client.reviewFile).toHaveBeenCalledTimes(2);
+      expect(client.reviewFile.mock.calls[0][0].excludeSources).toEqual([
+        'acme.com',
+        'https://example.com/self',
+      ]);
+      expect(client.reviewFile.mock.calls[1][0]).not.toHaveProperty('excludeSources');
+      expect(client.reviewFile.mock.calls[0][0].idempotencyKey).not.toBe(
+        client.reviewFile.mock.calls[1][0].idempotencyKey,
+      );
+    } finally {
+      dnsSpy.mockRestore();
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('accepts 20 entries and rejects >20 entries before any download or API call', async () => {
+    const mockFetch = jest.fn();
+    const client = mockClient({
+      review: jest.fn().mockResolvedValue({ review_id: 'rev_20', status: 'queued' }),
+      reviewFile: jest.fn(),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    const twenty = Array.from({ length: 20 }, (_, i) => `ex${i}.com`);
+    await appTester(App.creates.review_draft.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { text: 'Draft text.', exclude_sources: twenty },
+    });
+    expect(client.review).toHaveBeenCalledTimes(1);
+    expect(client.review.mock.calls[0][0].exclude_sources).toHaveLength(20);
+
+    client.review.mockClear();
+    const twentyOne = Array.from({ length: 21 }, (_, i) => `ex${i}.com`);
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mockFetch;
+    try {
+      const liveTextErr = await captureCreateError(App.creates.review_draft.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { text: 'Draft text.', exclude_sources: twentyOne },
+      });
+      expect(liveTextErr.name).toBe('HaltedError');
+      expect(liveTextErr.message).toMatch(/Exclude Sources accepts at most 20 entries, got 21/);
+
+      const liveFileErr = await captureCreateError(App.creates.review_draft.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { file: 'https://example.com/report.pdf', exclude_sources: twentyOne },
+      });
+      expect(liveFileErr.name).toBe('HaltedError');
+      expect(liveFileErr.message).toMatch(/Exclude Sources accepts at most 20 entries, got 21/);
+
+      const sampleErr = await captureCreateError(App.creates.review_draft.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { text: 'Draft text.', exclude_sources: twentyOne },
+        meta: { isLoadingSample: true },
+      });
+      expect(sampleErr.name).toBe('AppError');
+      expect(sampleErr.message).toMatch(/Exclude Sources accepts at most 20 entries, got 21/);
+
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(client.review).not.toHaveBeenCalled();
+      expect(client.reviewFile).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+describe('creates.extract_claims context', () => {
+  it('forwards trimmed context, omits blank context, and keeps conditional idempotencyKey parity', async () => {
+    const client = mockClient({
+      extract: jest.fn().mockResolvedValue({
+        status: 'ready',
+        statements: [{ statement: 'Acme Corp grew 12% in Q4.', positions: null }],
+      }),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    const run = (inputData) =>
+      appTester(App.creates.extract_claims.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData,
+        meta: { zap: { id: 55 } },
+      });
+
+    await run({ text: 'It grew 12% in Q4.' });
+    await run({ text: 'It grew 12% in Q4.', context: '   \n\t  ' });
+    await run({ text: 'It grew 12% in Q4.', context: '  Acme Corp Q4 2025 Earnings  ' });
+    await run({ text: 'It grew 12% in Q4.', context: 'Beta Corp Q4 2025 Earnings' });
+
+    const calls = client.extract.mock.calls.map(([arg]) => arg);
+    expect(calls[0]).not.toHaveProperty('context');
+    expect(calls[1]).not.toHaveProperty('context');
+    expect(calls[2].context).toBe('Acme Corp Q4 2025 Earnings');
+    expect(calls[3].context).toBe('Beta Corp Q4 2025 Earnings');
+
+    expect(calls[1].idempotencyKey).toBe(calls[0].idempotencyKey);
+    expect(calls[2].idempotencyKey).not.toBe(calls[0].idempotencyKey);
+    expect(calls[3].idempotencyKey).not.toBe(calls[2].idempotencyKey);
+  });
+
+  it('encodes replay-key fields unambiguously so focus delimiters never collide with context', async () => {
+    const client = mockClient({
+      extract: jest.fn().mockResolvedValue({
+        status: 'ready',
+        statements: [{ statement: 'Sales grew 12%.', positions: null }],
+      }),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    const run = (inputData) =>
+      appTester(App.creates.extract_claims.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData,
+        meta: { zap: { id: 56 } },
+      });
+
+    await run({ text: 'Sales grew 12%.', focus: 'sales|ctx:Q1' });
+    await run({ text: 'Sales grew 12%.', focus: 'sales', context: 'Q1' });
+
+    const [first, second] = client.extract.mock.calls.map(([arg]) => arg);
+    expect(first.idempotencyKey).toMatch(/^[0-9a-f]{64}$/);
+    expect(second.idempotencyKey).toMatch(/^[0-9a-f]{64}$/);
+    expect(first.idempotencyKey).not.toBe(second.idempotencyKey);
+  });
+
+  it('omits hourly replayKey for bare-URL extractions and rejects bare URL + non-empty context', async () => {
+    const client = mockClient({
+      extract: jest.fn().mockResolvedValue({
+        status: 'ready',
+        statements: [{ statement: 'Revenue grew 12%.', positions: null }],
+      }),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    // Bare URL without context: omits idempotencyKey so client.extract mints a fresh key per call.
+    await appTester(App.creates.extract_claims.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { text: 'https://example.com/article' },
+      meta: { zap: { id: 57 } },
+    });
+    expect(client.extract).toHaveBeenCalledTimes(1);
+    expect(client.extract.mock.calls[0][0]).not.toHaveProperty('idempotencyKey');
+
+    // Bare URL + non-empty context: rejected on both live run and editor sample before API call.
+    client.extract.mockClear();
+    for (const urlText of ['https://example.com/article', '  HTTP://EXAMPLE.COM/page  ']) {
+      const liveErr = await captureCreateError(App.creates.extract_claims.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { text: urlText, context: 'Q4 Earnings' },
+      });
+      expect(liveErr).not.toBeNull();
+      expect(liveErr.name).toBe('HaltedError');
+      expect(liveErr.message).toMatch(/Context is only supported for Text extractions, not bare URLs/);
+    }
+    const sampleErr = await captureCreateError(App.creates.extract_claims.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { text: 'https://example.com/article', context: 'Q4 Earnings' },
+      meta: { isLoadingSample: true },
+    });
+    expect(sampleErr).not.toBeNull();
+    expect(sampleErr.name).toBe('AppError');
+    expect(sampleErr.message).toMatch(/Context is only supported for Text extractions, not bare URLs/);
+    expect(client.extract).not.toHaveBeenCalled();
+
+    // Prose containing a URL + context is allowed.
+    await appTester(App.creates.extract_claims.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: {
+        text: 'See https://example.com/article for Q4 numbers.',
+        context: 'Acme Corp Q4 2025 Earnings',
+      },
+      meta: { zap: { id: 57 } },
+    });
+    expect(client.extract).toHaveBeenCalledTimes(1);
+    expect(client.extract.mock.calls[0][0].context).toBe('Acme Corp Q4 2025 Earnings');
+    expect(client.extract.mock.calls[0][0].idempotencyKey).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('accepts 1,500 Unicode code points (including astral emoji) and halts above 1,500', async () => {
+    const client = mockClient({
+      extract: jest.fn().mockResolvedValue({
+        status: 'ready',
+        statements: [{ statement: 'It launched last year.', positions: null }],
+      }),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    const exact = '😀'.repeat(1500);
+    expect(exact.length).toBe(3000);
+    await appTester(App.creates.extract_claims.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { text: 'It launched last year.', context: ` ${exact} ` },
+    });
+    expect(client.extract).toHaveBeenCalledTimes(1);
+    expect(client.extract.mock.calls[0][0].context).toBe(exact);
+
+    client.extract.mockClear();
+    for (const over of ['a'.repeat(1501), '😀'.repeat(1501)]) {
+      const err = await captureCreateError(App.creates.extract_claims.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { text: 'It launched last year.', context: over },
+      });
+      expect(err).not.toBeNull();
+      expect(err.name).toBe('HaltedError');
+      expect(err.message).toMatch(/Context can be at most 1500 characters, got 1501/);
+    }
+    expect(client.extract).not.toHaveBeenCalled();
+
+    const sampleErr = await captureCreateError(App.creates.extract_claims.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { text: 'It launched last year.', context: 'a'.repeat(1501) },
+      meta: { isLoadingSample: true },
+    });
+    expect(sampleErr).not.toBeNull();
+    expect(sampleErr.name).toBe('AppError');
+    expect(sampleErr.message).toMatch(/Context can be at most 1500 characters, got 1501/);
+  });
+
+  it('rejects file mode + non-empty context BEFORE downloading or uploading, and allows blank context', async () => {
+    const dns = require('node:dns');
+    const mockFetch = jest.fn();
+    const client = mockClient({
+      extractFile: jest.fn().mockResolvedValue({
+        status: 'ready',
+        statements: [{ statement: 'Claim from file.', positions: null }],
+      }),
+      extract: jest.fn(),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mockFetch;
+    try {
+      const err = await captureCreateError(App.creates.extract_claims.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { file: 'https://example.com/report.pdf', context: 'Q4 briefing' },
+      });
+      expect(err).not.toBeNull();
+      expect(err.name).toBe('HaltedError');
+      expect(err.message).toMatch(/Context is only supported for Text extractions, not File uploads/);
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(client.extractFile).not.toHaveBeenCalled();
+
+      const sampleErr = await captureCreateError(App.creates.extract_claims.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { file: 'https://example.com/report.pdf', context: 'Q4 briefing' },
+        meta: { isLoadingSample: true },
+      });
+      expect(sampleErr).not.toBeNull();
+      expect(sampleErr.name).toBe('AppError');
+      expect(sampleErr.message).toMatch(/Context is only supported for Text extractions, not File uploads/);
+      expect(mockFetch).not.toHaveBeenCalled();
+
+      const dnsSpy = jest
+        .spyOn(dns.promises, 'lookup')
+        .mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
+      mockFetch.mockResolvedValueOnce(
+        new Response(Buffer.from('%PDF-1.4 content'), {
+          status: 200,
+          headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="report.pdf"' },
+        }),
+      );
+      try {
+        const res = await appTester(App.creates.extract_claims.operation.perform, {
+          authData: { access_token: 'lenz_good' },
+          inputData: { file: 'https://example.com/report.pdf', context: '   ' },
+        });
+        expect(res).toMatchObject({ status: 'ready', statement: 'Claim from file.' });
+        expect(dnsSpy).toHaveBeenCalledWith('example.com', { all: true });
+        expect(client.extractFile).toHaveBeenCalledTimes(1);
+      } finally {
+        dnsSpy.mockRestore();
+      }
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+describe('creates.review_draft verifiers filter', () => {
+  it('forwards canonical sorted/deduped verifiers on text reviews and omits when blank', async () => {
+    const client = mockClient({
+      review: jest.fn().mockResolvedValue({ review_id: 'rev_ver', status: 'queued' }),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    await appTester(App.creates.review_draft.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { text: 'Draft text.', verifiers: ['logic', 'FACT', 'fact', 'math'] },
+      meta: { zap: { id: 7 } },
+    });
+    await appTester(App.creates.review_draft.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { text: 'Draft text.', verifiers: 'math, logic, fact' },
+      meta: { zap: { id: 7 } },
+    });
+    await appTester(App.creates.review_draft.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { text: 'Draft text.' },
+      meta: { zap: { id: 7 } },
+    });
+
+    expect(client.review.mock.calls[0][0].verifiers).toEqual(['fact', 'math', 'logic']);
+    expect(client.review.mock.calls[1][0].verifiers).toEqual(['fact', 'math', 'logic']);
+    expect(client.review.mock.calls[2][0].verifiers).toBeUndefined();
+    // Same canonical set -> same idempotency key; omitted -> different key.
+    expect(client.review.mock.calls[0][0].idempotencyKey).toBe(client.review.mock.calls[1][0].idempotencyKey);
+    expect(client.review.mock.calls[0][0].idempotencyKey).not.toBe(client.review.mock.calls[2][0].idempotencyKey);
+  });
+
+  it('forwards verifiers to reviewFile on multipart uploads', async () => {
+    const dns = require('node:dns');
+    const originalFetch = globalThis.fetch;
+    const dnsSpy = jest
+      .spyOn(dns.promises, 'lookup')
+      .mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
+    globalThis.fetch = jest.fn().mockResolvedValueOnce(
+      new Response(Buffer.from('%PDF-1.4 content'), {
+        status: 200,
+        headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="report.pdf"' },
+      }),
+    );
+    const client = mockClient({
+      reviewFile: jest.fn().mockResolvedValue({ review_id: 'rev_file_ver', status: 'queued' }),
+    });
+    LenzClient.mockImplementation(() => client);
+
+    try {
+      await appTester(App.creates.review_draft.operation.perform, {
+        authData: { access_token: 'lenz_good' },
+        inputData: { file: 'https://example.com/report.pdf', verifiers: ['visual', 'fact'] },
+      });
+      expect(client.reviewFile).toHaveBeenCalledWith(
+        expect.objectContaining({ verifiers: ['fact', 'visual'] }),
+        expect.any(Object),
+      );
+    } finally {
+      dnsSpy.mockRestore();
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('rejects unknown verifiers before submitting (HaltedError live, AppError on sample)', async () => {
+    const client = mockClient({ review: jest.fn(), usage: jest.fn() });
+    LenzClient.mockImplementation(() => client);
+
+    const liveErr = await captureCreateError(App.creates.review_draft.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { text: 'Draft text.', verifiers: ['fact', 'bogus'] },
+    });
+    expect(liveErr.name).toBe('HaltedError');
+    expect(liveErr.message).toMatch(/Unknown verifier\(s\): bogus/);
+
+    const sampleErr = await captureCreateError(App.creates.review_draft.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+      inputData: { text: 'Draft text.', verifiers: [123] },
+      meta: { isLoadingSample: true },
+    });
+    expect(sampleErr.name).toBe('AppError');
+    expect(client.review).not.toHaveBeenCalled();
   });
 });

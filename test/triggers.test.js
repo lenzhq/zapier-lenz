@@ -12,41 +12,113 @@ const App = require('../index');
 
 const appTester = zapier.createAppTester(App);
 
-// The trigger calls `client.request` directly rather than
-// `client.verifications.list`, because the SDK's list signature is `{ page }`
-// only and cannot express a page size.
-function mockClient(page) {
-  return { request: jest.fn().mockResolvedValue(page) };
+function mockClient(page, getCheckImpl) {
+  return {
+    request: jest.fn().mockResolvedValue(page),
+    ...(getCheckImpl ? { getCheck: jest.fn(getCheckImpl) } : {}),
+  };
 }
 
 describe('triggers.new_verification', () => {
-  it('aliases verification_id to id for Zapier dedupe', async () => {
-    const client = mockClient({
-      items: [
-        { verification_id: 'ab12cd34', claim: 'A', verdict: 'True', created_at: '2026-07-14T12:00:00Z' },
-        { verification_id: 'ef56gh78', claim: 'B', verdict: 'False', created_at: '2026-07-14T11:00:00Z' },
-      ],
-      total: 2,
-      page: 1,
-      page_size: 100,
-    });
+  it('hydrates claim and legacy verdict from GET /checks/{id} and aliases check_id to id', async () => {
+    const details = {
+      ab12cd34: {
+        check_id: 'ab12cd34',
+        verifier: 'fact',
+        status: 'completed',
+        findings: [
+          {
+            index: 0,
+            verifier: 'fact',
+            statement: 'The Eiffel Tower is 330 metres tall.',
+            status: 'completed',
+            verdict: 'Accurate',
+            confidence: 'high',
+            rationale: 'Official figures confirm 330 metres.',
+            suggestion: null,
+            fact: { url: 'https://lenz.io/workbench/11223344', sources: [] },
+          },
+        ],
+      },
+      ef56gh78: {
+        check_id: 'ef56gh78',
+        verifier: 'fact',
+        status: 'completed',
+        findings: [
+          {
+            index: 0,
+            verifier: 'fact',
+            statement: 'Mount Everest is 7,000 metres high.',
+            status: 'completed',
+            verdict: 'Inaccurate',
+            confidence: 'high',
+            rationale: 'It is 8,848.86 metres high.',
+            suggestion: { rewrite: 'Mount Everest is 8,848.86 metres high.' },
+            fact: { url: null, sources: [] },
+          },
+        ],
+      },
+    };
+    const client = mockClient(
+      {
+        items: [
+          {
+            check_id: 'ab12cd34',
+            verifier: 'fact',
+            status: 'completed',
+            result: 'clean',
+            created_at: '2026-07-14T12:00:00Z',
+            completed_at: '2026-07-14T12:01:00Z',
+            language: 'en',
+          },
+          {
+            check_id: 'ef56gh78',
+            verifier: 'fact',
+            status: 'completed',
+            result: 'issues_found',
+            created_at: '2026-07-14T11:00:00Z',
+            completed_at: '2026-07-14T11:02:00Z',
+            language: 'en',
+          },
+        ],
+        total: 2,
+        page: 1,
+        page_size: 100,
+      },
+      async (id) => details[id],
+    );
     LenzClient.mockImplementation(() => client);
 
     const bundle = { authData: { access_token: 'lenz_good' } };
     const result = await appTester(App.triggers.new_verification.operation.perform, bundle);
 
+    expect(client.getCheck).toHaveBeenCalledTimes(2);
     expect(result).toEqual([
-      expect.objectContaining({ id: 'ab12cd34', verification_id: 'ab12cd34', claim: 'A' }),
-      expect.objectContaining({ id: 'ef56gh78', verification_id: 'ef56gh78', claim: 'B' }),
+      expect.objectContaining({
+        id: 'ab12cd34',
+        verification_id: '11223344',
+        check_id: 'ab12cd34',
+        claim: 'The Eiffel Tower is 330 metres tall.',
+        verdict: 'True',
+        confidence: 'high',
+        key_finding: 'Official figures confirm 330 metres.',
+        url: 'https://lenz.io/workbench/11223344',
+        modified_at: null,
+      }),
+      expect.objectContaining({
+        id: 'ef56gh78',
+        verification_id: 'ef56gh78',
+        check_id: 'ef56gh78',
+        claim: 'Mount Everest is 7,000 metres high.',
+        verdict: 'False',
+        suggested_rewrite: 'Mount Everest is 8,848.86 metres high.',
+        modified_at: null,
+      }),
     ]);
+    expect(result[0]).not.toHaveProperty('completed_at');
   });
 
-  // The reason this trigger exists in its current form. Zapier polls every
-  // 1-15 minutes and only reads page 1, so at the API's default of 20 an
-  // account finishing more than 20 checks between polls silently loses the
-  // oldest — they scroll off page 1 and the trigger never sees them. No error,
-  // no gap, nothing to notice.
-  it('asks for the largest page the server allows, not the default 20', async () => {
+  it('asks GET /checks for completed fact checks with page_size 100', async () => {
     const client = mockClient({ items: [], total: 0, page: 1, page_size: 100 });
     LenzClient.mockImplementation(() => client);
 
@@ -57,53 +129,108 @@ describe('triggers.new_verification', () => {
     expect(client.request).toHaveBeenCalledWith(
       expect.objectContaining({
         method: 'GET',
-        path: '/verifications',
-        query: { page: 1, page_size: 100 },
+        path: '/checks',
+        query: { page: 1, page_size: 100, status: 'completed', verifier: 'fact' },
       }),
     );
   });
 
-  it('passes key_finding through and defaults it to "" when the row omits it', async () => {
-    const client = mockClient({
-      items: [
-        { verification_id: 'ab12cd34', claim: 'A', key_finding: 'Official figures confirm 330 metres.' },
-        { verification_id: 'ef56gh78', claim: 'B' },
-      ],
-      total: 2,
-      page: 1,
-      page_size: 100,
-    });
+  it('emits one trigger event per completed finding on multi-statement checks with stable dedupe IDs', async () => {
+    const client = mockClient(
+      {
+        items: [
+          {
+            check_id: 'multi123',
+            verifier: 'fact',
+            status: 'completed',
+            result: 'issues_found',
+            created_at: '2026-07-14T12:00:00Z',
+            completed_at: '2026-07-14T12:01:00Z',
+            language: 'en',
+          },
+        ],
+        total: 1,
+        page: 1,
+        page_size: 100,
+      },
+      async () => ({
+        check_id: 'multi123',
+        verifier: 'fact',
+        status: 'completed',
+        findings: [
+          { index: 0, verifier: 'fact', statement: 'First claim.', status: 'completed', verdict: 'Accurate', confidence: 'high' },
+          { index: 1, verifier: 'fact', statement: 'Second claim.', status: 'completed', verdict: 'Inaccurate', confidence: 'high' },
+        ],
+      }),
+    );
     LenzClient.mockImplementation(() => client);
 
-    const bundle = { authData: { access_token: 'lenz_good' } };
-    const result = await appTester(App.triggers.new_verification.operation.perform, bundle);
+    const rows = await appTester(App.triggers.new_verification.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+    });
 
-    expect(result[0].key_finding).toBe('Official figures confirm 330 metres.');
-    expect(result[1].key_finding).toBe('');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ id: 'multi123', claim: 'First claim.', verdict: 'True' });
+    expect(rows[1]).toMatchObject({ id: 'multi123:1', claim: 'Second claim.', verdict: 'False' });
   });
 
-  it('passes url through and normalizes null or omitted to ""', async () => {
-    const client = mockClient({
-      items: [
-        { verification_id: 'ab12cd34', claim: 'A', url: 'https://lenz.io/c/a-ab12cd34' },
-        { verification_id: 'ef56gh78', claim: 'B', url: null },
-        { verification_id: 'ij90kl12', claim: 'C' },
-      ],
-      total: 3,
-      page: 1,
-      page_size: 100,
-    });
+  it('omits unhydrated checks (failed detail read or >15 cap) so Zapier never marks empty stubs as seen', async () => {
+    const items = Array.from({ length: 18 }, (_, i) => ({
+      check_id: `chk_${String(i).padStart(2, '0')}`,
+      verifier: 'fact',
+      status: 'completed',
+      result: 'clean',
+      created_at: '2026-07-14T12:00:00Z',
+      completed_at: '2026-07-15T00:05:00Z',
+      language: 'en',
+    }));
+    const client = mockClient(
+      { items, total: 18, page: 1, page_size: 100 },
+      async (id) => {
+        if (id === 'chk_01') throw new Error('transient read error');
+        return {
+          check_id: id,
+          verifier: 'fact',
+          status: 'completed',
+          findings: [{ index: 0, verifier: 'fact', statement: `Claim ${id}`, status: 'completed', verdict: 'Accurate', confidence: 'high' }],
+        };
+      },
+    );
     LenzClient.mockImplementation(() => client);
 
-    const bundle = { authData: { access_token: 'lenz_good' } };
-    const result = await appTester(App.triggers.new_verification.operation.perform, bundle);
+    const rows = await appTester(App.triggers.new_verification.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+    });
 
-    expect(result[0].url).toBe('https://lenz.io/c/a-ab12cd34');
-    expect(result[1].url).toBe('');
-    expect(result[2].url).toBe('');
+    // 15 attempted - 1 failed (chk_01) = 14 hydrated; chk_01 and chk_15..17 omitted for next poll
+    expect(client.getCheck).toHaveBeenCalledTimes(15);
+    expect(rows).toHaveLength(14);
+    expect(rows.map((r) => r.id)).not.toContain('chk_01');
+    expect(rows.map((r) => r.id)).not.toContain('chk_15');
+    expect(rows[0].modified_at).toBe('2026-07-15T00:05:00Z');
+    expect(rows[0]).not.toHaveProperty('completed_at');
   });
 
-  it('returns an empty array when there are no verifications yet', async () => {
+  it('throws mapped error when every detail hydration fails so Zapier retries the poll', async () => {
+    const client = mockClient(
+      {
+        items: [{ check_id: 'ab12cd34', verifier: 'fact', status: 'completed', result: 'clean', created_at: '2026-07-14T12:00:00Z' }],
+        total: 1,
+        page: 1,
+        page_size: 100,
+      },
+      async () => {
+        throw new Error('detail outage');
+      },
+    );
+    LenzClient.mockImplementation(() => client);
+
+    await expect(
+      appTester(App.triggers.new_verification.operation.perform, { authData: { access_token: 'lenz_good' } }),
+    ).rejects.toThrow(/detail outage/);
+  });
+
+  it('returns an empty array when there are no checks yet', async () => {
     const client = mockClient({ items: [], total: 0, page: 1, page_size: 100 });
     LenzClient.mockImplementation(() => client);
 
@@ -114,9 +241,6 @@ describe('triggers.new_verification', () => {
   });
 });
 
-// The mocked suite above cannot prove the page size reaches the network: it
-// asserts what we passed to our own mock. This runs the REAL SDK against a
-// stubbed fetch, so the query string is the one the server would actually see.
 describe('triggers.new_verification on the wire', () => {
   let originalFetch;
 
@@ -128,14 +252,14 @@ describe('triggers.new_verification on the wire', () => {
     globalThis.fetch = originalFetch;
   });
 
-  it('puts page_size=100 in the request URL', async () => {
+  it('requests GET /api/v1/checks?page=1&page_size=100&status=completed', async () => {
     const actual = jest.requireActual('lenz-io');
     LenzClient.mockImplementation((opts) => new actual.Lenz(opts));
 
     const spy = jest.fn().mockResolvedValue(
       new Response(JSON.stringify({ items: [], total: 0, page: 1, page_size: 100 }), {
         status: 200,
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
       }),
     );
     globalThis.fetch = spy;
@@ -146,8 +270,10 @@ describe('triggers.new_verification on the wire', () => {
 
     expect(spy).toHaveBeenCalled();
     const url = new URL(spy.mock.calls[0][0]);
-    expect(url.pathname).toContain('/verifications');
+    expect(url.pathname).toBe('/api/v1/checks');
     expect(url.searchParams.get('page_size')).toBe('100');
     expect(url.searchParams.get('page')).toBe('1');
+    expect(url.searchParams.get('status')).toBe('completed');
+    expect(url.searchParams.get('verifier')).toBe('fact');
   });
 });

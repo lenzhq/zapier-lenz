@@ -1,6 +1,6 @@
 {
   "name": "zapier-lenz",
-  "version": "4.1.1",
+  "version": "4.2.0",
   "description": "Check the facts, figures, and citations in your work with Lenz — sourced verdicts and reasoning inside your Zaps.",
   "license": "MIT",
   "engines": {
@@ -15,13 +15,13 @@
     "test": "jest --testTimeout 10000 && zapier-platform validate --without-style"
   },
   "dependencies": {
-    "lenz-io": "^4.5.2",
+    "lenz-io": "^4.6.0",
     "undici": "^6.29.1",
     "zapier-platform-core": "19.1.0"
   },
   "devDependencies": {
     "jest": "^29.6.0",
-    "zapier-platform-cli": "^19.1.0"
+    "zapier-platform-cli": "^19.4.0"
   },
   "overrides": {
     "form-data": "4.0.6",

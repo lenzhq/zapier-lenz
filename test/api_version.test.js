@@ -1,22 +1,7 @@
-/* globals describe, it, expect, jest, beforeAll, afterAll, beforeEach, afterEach */
+/* globals describe, it, expect, jest, beforeAll, beforeEach, afterEach */
 
 // This app asks the Lenz API for responses in the version named by
-// client.js API_VERSION (`2026-10-11`) and reads only that version's shape,
-// into the outputs it has always given.
-//
-// Both halves run the REAL lenz-io client with only `fetch` replaced:
-//
-//  1. Every request names the version: the SDK's calls and the two calls
-//     authentication.js makes itself.
-//  2. Every recorded API response gives exactly the output recorded in
-//     test/fixtures/oracle/outputs.json (`reads` and `starts`) before the app
-//     stopped reading the earlier (`2026-05-13`) shape: every key, in order,
-//     every value.
-//
-// Fixtures: test/fixtures/canonical holds the bodies of each read the actions
-// make; test/fixtures/wire/canonical the calls an action starts with
-// ({ status, headers, body }): receipts and refusals. All are the API's
-// recorded responses with run-specific values replaced.
+// client.js API_VERSION (`2026-10-11`) and calls ONLY canonical endpoints.
 
 const fs = require('fs');
 const path = require('path');
@@ -25,15 +10,13 @@ const zapier = require('zapier-platform-core');
 const App = require('../index');
 const { API_VERSION, USER_AGENT, lenzClient } = require('../client');
 const { runWire } = require('./helpers/wire');
-const { AUTH, loadOracle, normalize } = require('./helpers/oracle');
+const { AUTH, fixtureNames, loadOracle, normalize } = require('./helpers/oracle');
 
 const appTester = zapier.createAppTester(App);
 const VERSION_HEADER = 'x-lenz-api-version';
 const WIRE = path.join(__dirname, 'fixtures', 'wire', 'canonical');
-const ORACLE = loadOracle();
-
-// This file makes about 300 runs, past zapier-platform-core's 250-run memory
-// guard: test/setup.js keeps the guard from ending the process, in every file.
+const FULL_ORACLE = loadOracle();
+const CANONICAL_READS = Object.fromEntries(fixtureNames().map((n) => [n, FULL_ORACLE.reads[n]]));
 
 const json = (status, body, headers = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
@@ -94,30 +77,28 @@ describe('the API version header', () => {
   });
 });
 
-// ─── 2. Every recorded response gives the output it always has ──────────────
+// ─── 2. Every recorded canonical response gives the output it always has ────
 
 const mismatched = (expected, got) =>
   Object.keys(expected).filter((name) => JSON.stringify(normalize(got[name])) !== JSON.stringify(expected[name]));
 
-describe('reads: the output each recorded response has always given', () => {
+describe('reads: the output each recorded canonical response has always given', () => {
   let run;
   beforeAll(async () => {
     run = await runWire({ App, appTester, jest });
   });
 
-  it('covers every recorded response', () => {
-    expect(Object.keys(run.outputs).sort()).toEqual(Object.keys(ORACLE.reads).sort());
-    expect(Object.keys(run.outputs).length).toBeGreaterThan(100);
+  it('covers every recorded canonical response', () => {
+    expect(Object.keys(run.outputs).sort()).toEqual(Object.keys(CANONICAL_READS).sort());
+    expect(Object.keys(run.outputs).length).toBeGreaterThan(50);
   });
 
   it('gives the recorded outputs, serialized (key order included)', () => {
-    expect(mismatched(ORACLE.reads, run.outputs)).toEqual([]);
+    expect(mismatched(CANONICAL_READS, run.outputs)).toEqual([]);
   });
 
   it('reads nothing back when the signed callback carries the result', () => {
-    // A needs_input callback is always read from the status route, and an
-    // oversized review callback carries no review: both read by id.
-    const byId = ['webhook__verification_needs_input_multi_claim', 'webhook__review_completed_oversized_rebuilt'];
+    const byId = ['webhook__review_completed_oversized_rebuilt'];
     const reads = run.calls.filter((c) => c.fixture.startsWith('webhook__') && !byId.includes(c.fixture));
     expect(reads.map((c) => c.fixture)).toEqual([]);
   });
@@ -133,7 +114,6 @@ describe('reads: the output each recorded response has always given', () => {
     expect(reads.filter((n) => !fetched.has(n))).toEqual([]);
     expect(reads.filter((n) => run.outputs[n].__error)).toEqual([]);
     expect(run.calls.filter((c) => c.headers.get('authorization') !== `Bearer ${AUTH.access_token}`)).toEqual([]);
-    expect(Object.keys(run.outputs).filter((n) => /^(review|citecheck)__get/.test(n)).length).toBeGreaterThan(30);
   });
 
   it('names the version on every read', () => {
@@ -142,49 +122,27 @@ describe('reads: the output each recorded response has always given', () => {
   });
 });
 
-// The calls an action starts with: what each returns, or the error Zapier is
-// handed, must be what it has always been.
+// ─── 3. Recorded start responses on canonical routes ────────────────────────
+
 const START = {
-  assess: (App_) => [App_.creates.assess.operation.perform, { authData: AUTH, inputData: { text: 'x' } }],
   extract: (App_) => [App_.creates.extract_claims.operation.perform, { authData: AUTH, inputData: { text: 'x' } }],
-  verify: (App_) => [App_.creates.verify_claim.operation.perform, { authData: AUTH, inputData: { claim: 'x' } }],
   review: (App_) => [App_.creates.review_draft.operation.perform, { authData: AUTH, inputData: { text: 'x' } }],
-  citecheck: (App_) => [App_.creates.check_citations.operation.perform, { authData: AUTH, inputData: { text: 'x' } }],
-  // Testing a callback action in the editor reads /me/usage for one fact:
-  // whether the connection has a webhook signing secret.
   usage: (App_) => [
-    App_.creates.verify_claim.operation.perform,
-    { authData: AUTH, inputData: { claim: 'x' }, meta: { isLoadingSample: true } },
+    App_.creates.review_draft.operation.perform,
+    { authData: AUTH, inputData: { text: 'x' }, meta: { isLoadingSample: true } },
   ],
 };
 
-// Which action makes the call each recorded response answers.
-const ACTION_FOR = {
-  errors__payment_required_assess: 'assess',
-  errors__payment_required_verify: 'verify',
+const CANONICAL_STARTS = {
   review__402_no_credits: 'review',
   review__402_no_credits_exhausted: 'review',
-  citecheck__402_no_credits: 'citecheck',
   errors__rate_limited_extract: 'extract',
   review__429_review_in_flight: 'review',
-  citecheck__429_citecheck_in_flight: 'citecheck',
-  errors__service_unavailable_capacity: 'assess',
   review__503_capacity: 'review',
-  citecheck__503_citations_unavailable: 'citecheck',
-  verify__capacity_503: 'verify',
-  verify__idempotency_conflict_409: 'verify',
   review__idempotency_conflict_409: 'review',
   review__idempotency_conflict_409_existing_review: 'review',
-  verify__webhook_secret_missing_422: 'verify',
   review__422_webhook_secret_missing: 'review',
-  citecheck__422_webhook_secret_missing: 'citecheck',
-  errors__auth_insufficient_scope: 'assess',
-  verify__unauthenticated_401: 'verify',
-  verify__submit_202: 'verify',
-  verify__implicit_dedup_200: 'verify',
   review__receipt_202: 'review',
-  citecheck__receipt_202: 'citecheck',
-  account__me_usage_oauth: 'usage',
 };
 
 const outcome = (err) => {
@@ -198,7 +156,7 @@ const outcome = (err) => {
   return { __error: { name: err.name, message } };
 };
 
-describe('calls an action starts: the answer or error each has always given', () => {
+describe('canonical start calls: recorded receipts and refusals', () => {
   let originalFetch;
   beforeEach(() => {
     originalFetch = globalThis.fetch;
@@ -207,29 +165,21 @@ describe('calls an action starts: the answer or error each has always given', ()
     globalThis.fetch = originalFetch;
   });
 
-  const names = fs
-    .readdirSync(WIRE)
-    .map((f) => f.slice(0, -5))
-    .sort();
-
-  it('every recorded response has an action and a recorded output', () => {
-    expect(names.filter((n) => !ACTION_FOR[n])).toEqual([]);
-    expect(names).toEqual(Object.keys(ORACLE.starts).sort());
-  });
+  const names = Object.keys(CANONICAL_STARTS).sort();
 
   it.each(names)('%s', async (name) => {
     const rec = JSON.parse(fs.readFileSync(path.join(WIRE, `${name}.json`), 'utf-8'));
     const spy = jest.fn().mockResolvedValue(json(rec.status, rec.body, rec.headers));
     globalThis.fetch = spy;
-    const [fn, bundle] = START[ACTION_FOR[name]](App);
+    const [fn, bundle] = START[CANONICAL_STARTS[name]](App);
     const out = await appTester(fn, bundle).then((r) => r, outcome);
     expect(spy).toHaveBeenCalledTimes(1);
     expect(new Headers(spy.mock.calls[0][1].headers).get(VERSION_HEADER)).toBe(API_VERSION);
-    expect(JSON.stringify(normalize(out))).toBe(JSON.stringify(ORACLE.starts[name]));
+    expect(JSON.stringify(normalize(out))).toBe(JSON.stringify(FULL_ORACLE.starts[name]));
   });
 });
 
-// Targeted cases the recorded responses do not cover.
+// Targeted error/balance mapping tests.
 describe('values the API carries differently from the output', () => {
   let originalFetch;
   beforeEach(() => {
@@ -239,11 +189,9 @@ describe('values the API carries differently from the output', () => {
     globalThis.fetch = originalFetch;
   });
 
-  // A citation refusal can state the balance only as `remaining`, counted in
-  // credits on these two calls.
   it.each([
     ['review', 'review_draft'],
-    ['citecheck', 'check_citations'],
+    ['check_citations (draft)', 'check_citations'],
   ])('%s: an out-of-credits refusal still names the balance', async (_label, key) => {
     globalThis.fetch = jest.fn().mockResolvedValue(
       json(402, {
@@ -263,7 +211,7 @@ describe('values the API carries differently from the output', () => {
     expect(err.message).toContain('This call costs 9 checks and you have 7 left.');
   });
 
-  it('a verify refusal does not read `remaining` (checks, not credits) as the balance', async () => {
+  it('a verify_claim refusal does not read `remaining` as credits_remaining', async () => {
     globalThis.fetch = jest
       .fn()
       .mockResolvedValue(json(402, { detail: 'No remaining claim checks.', code: 'no_credits', remaining: 3, cost: 10 }));
@@ -313,11 +261,9 @@ describe('values the API carries differently from the output', () => {
   });
 });
 
-// One place that lists every endpoint this app calls and holds each to the
-// version: the reads, the calls each action starts with, and the two calls
-// authentication.js makes itself (the token endpoint and the webhook-secret
-// read), each through the same fetch.
-describe('every endpoint the app calls sends the version', () => {
+// ─── 4. Exhaustive endpoint allowlist across ALL actions & triggers ─────────
+
+describe('every endpoint the app calls is canonical and sends the version header', () => {
   let originalFetch;
   beforeEach(() => {
     originalFetch = globalThis.fetch;
@@ -326,31 +272,46 @@ describe('every endpoint the app calls sends the version', () => {
     globalThis.fetch = originalFetch;
   });
 
-  it('sends X-Lenz-API-Version: 2026-10-11 on every call', async () => {
+  it('calls ONLY canonical endpoints across every action, trigger, and auth flow, all with X-Lenz-API-Version: 2026-10-11', async () => {
     const seen = [];
     const record = (reply) =>
       jest.fn(async (url, init = {}) => {
         const u = new URL(String(url));
         const route = u.pathname.replace(/\/[0-9a-f]{8,32}(?=\/|$)/g, '/{id}');
         seen.push({ call: `${init.method || 'GET'} ${route}`, version: new Headers(init.headers || {}).get(VERSION_HEADER) });
-        return reply();
+        return reply(u.pathname, init.method || 'GET');
       });
 
-    // Every action's first call, from the recorded receipts and refusals.
-    for (const f of fs.readdirSync(WIRE).sort()) {
-      const name = f.slice(0, -5);
-      const rec = JSON.parse(fs.readFileSync(path.join(WIRE, f), 'utf-8'));
-      globalThis.fetch = record(() => json(rec.status, rec.body, rec.headers));
-      const [fn, bundle] = START[ACTION_FOR[name]](App);
-      await appTester(fn, bundle).catch(() => null);
-    }
-    // Every read: polls, reads by id, the trigger's list.
-    const run = await runWire({ App, appTester, jest });
-    for (const c of run.calls) {
-      const route = new URL(c.url).pathname.replace(/\/[0-9a-f]{8,32}(?=\/|$)/g, '/{id}');
-      seen.push({ call: `${c.method} ${route}`, version: c.headers.get(VERSION_HEADER) });
-    }
-    // Connect and refresh.
+    // All create perform + performResume calls and trigger poll
+    globalThis.fetch = record((pathname, method) => {
+      if (pathname === '/api/v1/extract') return json(200, { status: 'ready', statements: [{ statement: 'x', positions: null }] });
+      if (pathname === '/api/v1/review') return json(202, { review_id: 'abcdef12', status: 'queued' });
+      if (pathname === '/api/v1/check') return json(202, { check_id: 'abcdef12', verifier: 'fact', status: 'queued' });
+      if (pathname === '/api/v1/checks' && method === 'GET') return json(200, { items: [], total: 0, page: 1, page_size: 100 });
+      if (pathname.startsWith('/api/v1/checks/')) return json(200, { check_id: 'abcdef12', verifier: 'fact', status: 'completed', result: 'clean', findings: [] });
+      if (pathname.startsWith('/api/v1/reviews/')) return json(200, { review_id: 'abcdef12', status: 'completed', result: 'clean', findings: [], warnings: [], unchecked: [] });
+      if (pathname === '/api/v1/me/usage') return json(200, { plan: 'pro', has_webhook_secret: true });
+      return json(200, {});
+    });
+
+    await appTester(App.creates.review_draft.operation.perform, { authData: AUTH, inputData: { text: 'x' } });
+    await appTester(App.creates.review_draft.operation.performResume, { authData: AUTH, outputData: { review_id: 'abcdef12' } });
+    await appTester(App.creates.extract_claims.operation.perform, { authData: AUTH, inputData: { text: 'x' } });
+    await appTester(App.creates.check_statements.operation.perform, { authData: AUTH, inputData: { text: 'x' } });
+    await appTester(App.creates.check_statements.operation.performResume, { authData: AUTH, outputData: { check_id: 'abcdef12' } });
+    await appTester(App.creates.assess.operation.perform, { authData: AUTH, inputData: { text: 'x' } });
+    await appTester(App.creates.verify_claim.operation.perform, { authData: AUTH, inputData: { claim: 'x' } });
+    await appTester(App.creates.verify_claim.operation.performResume, { authData: AUTH, outputData: { task_id: 'abcdef12' } });
+    await appTester(App.creates.check_citations.operation.perform, { authData: AUTH, inputData: { text: 'x' } });
+    await appTester(App.creates.check_citations.operation.perform, {
+      authData: AUTH,
+      inputData: { pairs: [{ statement: 'x', url: 'https://example.org' }] },
+    });
+    await appTester(App.creates.check_citations.operation.performResume, { authData: AUTH, outputData: { citecheck_id: 'abcdef12' } });
+    await appTester(App.triggers.new_verification.operation.perform, { authData: AUTH });
+    await appTester(App.authentication.test, { authData: AUTH });
+
+    // OAuth connect & refresh
     const env = { ...process.env };
     process.env.CLIENT_ID = 'zapier-client';
     process.env.CLIENT_SECRET = 's3cret';
@@ -368,20 +329,16 @@ describe('every endpoint the app calls sends the version', () => {
     }
 
     const calls = [...new Set(seen.map((s) => s.call))].sort();
-    // Exactly these: a new endpoint joins the list when the app starts calling it.
     expect(calls).toEqual([
-      'GET /api/v1/citechecks/{id}',
+      'GET /api/v1/checks',
+      'GET /api/v1/checks/{id}',
       'GET /api/v1/me/usage',
       'GET /api/v1/me/webhook-secret',
       'GET /api/v1/reviews/{id}',
-      'GET /api/v1/verifications',
-      'GET /api/v1/verify/status/{id}',
-      'POST /api/v1/assess',
-      'POST /api/v1/citecheck',
+      'POST /api/v1/check',
       'POST /api/v1/extract',
       'POST /api/v1/oauth/token',
       'POST /api/v1/review',
-      'POST /api/v1/verify',
     ]);
     expect(seen.filter((s) => s.version !== API_VERSION)).toEqual([]);
   });
