@@ -20,6 +20,15 @@ New Zaps build on three actions, matching the Lenz API (`POST /api/v1/review`, `
 | **Extract Claims** | `POST /api/v1/extract`, `/api/v1/extract/file` | Atomic, self-contained verifiable statements extracted from text, a URL, or a file without checking them: `status`, `statement` (**Primary Statement**), `statements[]`, and `language`. Useful before fanning out to **Check Statements** with custom filters or per-statement context. |
 | **Check Statements** | `POST /api/v1/check` | Runs one verifier (`fact`, `citation`, `math`, or `logic`) on 1 to 20 statements or statement–source pairs. Returns `clean`, `outcome`, `findings[]`, `finding_count`, `issue_count`, and `credits_charged` (**Checks Charged**). Runs via Zapier's signed callback. |
 
+Around them:
+
+| Operation | Type | Maps to | Returns |
+|---|---|---|---|
+| **New Review Completed** | Trigger | `GET /api/v1/reviews?status=completed` | One item per completed review started from Zapier, n8n or the API, newest first: `review_id`, `result`, `clean`, and the counts from `stats`. No findings: add **Find Review** for those. |
+| **Find Review** | Search | `GET /api/v1/reviews/{id}` | The same output as **Review a Draft**, for a review found by its Review ID. |
+| **Find Check** | Search | `GET /api/v1/checks/{id}` | The same output as **Check Statements**, for a check found by its Check ID. |
+| **Export Review** | Action | `GET /api/v1/reviews/{id}/export` | The completed review as a Zapier **File**: `docx` (the draft with the findings marked) or `pdf` (the sign-off report), plus `filename`, `content_type`, `format`, and, for Word, `source` (`original` or `rebuilt`). |
+
 ### Review a Draft
 
 **Review a Draft** checks an entire document in one step and groups what it checked into `findings[]` (`Document -> Statements -> Verifiers -> Findings -> Issues -> Suggestions`):
@@ -43,6 +52,7 @@ New Zaps build on three actions, matching the Lenz API (`POST /api/v1/review`, `
 **Extract Claims** pulls verifiable statements out of **Text** (up to 50,000 characters, or one public web page, Google Doc, PDF, YouTube video, image, or audio URL) or **File** (`.docx`, `.pdf` up to 300 pages with optional **Start Page** / **End Page**, `.html`, `.md`, `.txt`, image, or audio up to 10 MB).
 
 - **Focus (`focus`)**: optional hint up to 300 characters (for example, `pricing and headcount`), at no extra check cost. It selects only from statements Lenz already extracted; it never invents or rewrites statements. When nothing matches, `status` is `no_match` with an empty `statements[]` list rather than falling back to unfocused statements.
+- **Locate (`locate`)**: when `true`, keeps only the statements Lenz can trace back to the input and returns where each is made in **Locations** (`locations[]`: `{statement, positions[]}`, each position `{start, end, text}`; on a file `start`/`end` are `null` and `text` is the matched passage). A statement found nowhere in the input, or with a different figure, is dropped; if that leaves none, `status` is `not_a_claim` and `message` says Locate may be why. If Lenz cannot locate the statements, all of them are returned, `locations` is empty and `message` says so. Off by default; adds a few seconds.
 - A Zap step has a ~30-second execution ceiling and fetching a slow external URL can approach it; for long web pages, pass the page text directly when you already have it.
 
 ### Check Statements
@@ -54,6 +64,15 @@ New Zaps build on three actions, matching the Lenz API (`POST /api/v1/review`, `
 - **Shared Context (`shared_context`) and per-item Context (`items[].context`)**: entity or scope disambiguation up to 1,000 characters for `fact` (used to frame the statement, never treated as evidence), or surrounding prose and tables up to 10,000 characters for `math` and `logic`. Ignored on `citation`.
 - **Exclude Sources (`exclude_sources`)**: up to 20 HTTP(S) URLs, DOIs, or bare domains (`example.com`) excluded from web evidence when `verifier` is `fact` — useful when checking your own published page so Lenz does not cite the draft back to itself.
 - **Citation item fields**: when `verifier` is `citation`, each item accepts `statement` plus `url`, `doi`, `cite`, `item_source_text`, and `item_published_date` (`YYYY-MM-DD`).
+
+### New Review Completed, Find Review, Find Check
+
+- **New Review Completed** polls `GET /api/v1/reviews` (the 100 newest completed per poll) and fires once per review, deduped on `review_id`. A review still running is skipped until it completes: Zapier never re-sends an id it has seen. The scope is the account's API reviews, whichever key or integration started them; reviews run in the Workbench are not listed.
+- **Find Review** and **Find Check** return one item, shaped exactly as **Review a Draft** and **Check Statements** shape theirs, so a step mapped from one maps from the other. An unknown (`404`) or expired (`410`) ID returns no item, so Zapier's own "found / not found" handling runs. A job still running is returned as it stands, with `status` saying so.
+
+### Export Review
+
+**Export Review** downloads a completed review and returns it as a Zapier **File** for a following Gmail, Outlook, Slack, Google Drive or Dropbox step. **Format** is `docx` (default: the draft with findings and suggested edits marked in it) or `pdf` (the sign-off report). A review of a URL can only be exported as `pdf`. A review that is still running is tried again after a minute. When Lenz refuses for good (`409`: did not complete, a URL review as `docx`, or nothing to mark), or the Review ID is unknown or expired (`404`/`410`), the step halts with the reason rather than counting as an error.
 
 ## Checks and pricing
 

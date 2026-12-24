@@ -507,3 +507,7 @@ module.exports = {
     ],
   },
 };
+
+// The same shaping for searches/find_check.js. Non-enumerable, so it is not
+// part of the Zapier definition: the schema and `zapier validate` never see it.
+Object.defineProperty(module.exports, 'shapeCheck', { value: shapeCheck });

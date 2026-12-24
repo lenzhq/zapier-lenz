@@ -492,6 +492,7 @@ describe('Canonical API finalization: repo-wide zero-deprecated endpoint & scope
   const ALL_PRODUCTION_FILES = [
     ...fs.readdirSync(path.join(ROOT, 'creates')).filter((f) => f.endsWith('.js')).map((f) => `creates/${f}`),
     ...fs.readdirSync(path.join(ROOT, 'triggers')).filter((f) => f.endsWith('.js')).map((f) => `triggers/${f}`),
+    ...fs.readdirSync(path.join(ROOT, 'searches')).filter((f) => f.endsWith('.js')).map((f) => `searches/${f}`),
     ...fs.readdirSync(path.join(ROOT, 'lib')).filter((f) => f.endsWith('.js')).map((f) => `lib/${f}`),
     'authentication.js',
     'client.js',

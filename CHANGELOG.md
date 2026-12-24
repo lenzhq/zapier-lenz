@@ -10,6 +10,12 @@ mechanics live in [README.md](README.md#building-and-pushing).
 - Feature: **Review a Draft** and **Extract Claims** accept `.html`, `.htm`, `.md`, `.markdown` and `.txt` files.
 - Feature: findings carry **Citation Reason** (`citation_reason`): why a citation is `Unsupported` (for example `doi_not_found`, `quote_not_in_source`) or `Not checked` (for example `login_required`).
 - Docs: the README describes `triage` and `result` as Lenz computes them.
+- Feature: **New Review Completed** trigger. Fires once for each completed review started from Zapier, n8n or the Lenz API, with its result and counts (triage counts, Completed Checks, Failed Checks, Unchecked, Sources Read, Checks Charged). Reviews run in the Workbench are not included. Add **Find Review** with its Review ID to get the findings.
+- Feature: **Find Review** and **Find Check**, the app's first searches. They look up a review (by its ID or Workbench link) or a check (by its ID) and return the same output as **Review a Draft** or **Check Statements**. An unknown or expired ID gives no result, so the Zap's own found / not-found path runs.
+- Feature: **Export Review** action. Returns a completed review as a file the next step can attach or save: a Word document with the findings marked in the draft, or a PDF sign-off report. A review of a URL can only be a PDF. **Source** says whether Lenz marked the uploaded file itself (`original`) or built the document from the text (`rebuilt`).
+- Feature: **Locate** on **Extract Claims**. When on, keeps only the statements Lenz can trace back to the input and outputs where each is made (**Locations**). Off by default; a Zap that does not set it sends what it always has.
+- Feature: **Reference** in the **Verifiers** list on **Review a Draft**: checks cross-references inside the document, such as a clause that points to a missing schedule (#120).
+- Update: internal only. The app uses lenz-io 4.6.0 (was 3.6.0). Outputs are unchanged.
 
 ## 4.2.0 (2026-12-16)
 

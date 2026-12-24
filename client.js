@@ -109,10 +109,12 @@ const lenzClient = (bundle) => {
   });
 
   // The app's own multipart calls (lib/upload.js), on the same token,
-  // User-Agent, API version and budget as every SDK call. They REPLACE
-  // lenz-io 3.6's native extractFile/reviewFile, which take (file, options)
-  // where the actions pass ({ file, filename, contentType, ... }, options) and
-  // lack the app's 409 receipt and replay-key handling. A real client carries
+  // User-Agent, API version and budget as every SDK call. They REPLACE the
+  // SDK's native extractFile/reviewFile, which take (file, options) where the
+  // actions pass ({ file, filename, contentType, ... }, options), and keep the
+  // app's 409 receipt and replay-key handling. lenz-io 4.6 sends the same
+  // form fields (page range, max_checks, suggest_edits); moving to it is a
+  // separate change, because it changes what is sent on a replay. A real client carries
   // the SDK's as prototype methods, so only an OWN property (a test's
   // stand-in client) is kept.
   const own = (name) => Object.prototype.hasOwnProperty.call(client, name);
@@ -174,9 +176,10 @@ const lenzClient = (bundle) => {
   }
 
   // POST /review with the canonical top-level `max_checks` and
-  // `suggest_edits`. lenz-io 3.6's `review()` sends only the deprecated
-  // `escalate` policy, which caps the fact checks alone and never runs the
-  // citation check unless asked separately.
+  // `suggest_edits`. Written when the SDK's `review()` sent only the
+  // deprecated `escalate` policy (lenz-io 3.6). lenz-io 4.6 sends
+  // `max_checks` and `suggest_edits` too; this stays the app's own so the
+  // body, and with it every replay, is unchanged by the SDK upgrade.
   if (!own('review')) {
     client.review = async (input = {}, options = {}) => {
       const {

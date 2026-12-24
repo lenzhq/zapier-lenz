@@ -1250,6 +1250,128 @@ describe('creates.extract_claims', () => {
     expect(RECEIVABLE).toContain(App.creates.extract_claims.operation.sample.status);
   });
 
+  // Locate: off by default and sent only when on, so a Zap that never sets it
+  // keeps its wire format and its replay key.
+  describe('locate', () => {
+    const AUTH_X = { authData: { access_token: 'lenz_good' } };
+    const useClient = (over) => {
+      const client = mockClient(over);
+      LenzClient.mockImplementation(() => client);
+      return client;
+    };
+    const okExtract = () =>
+      jest.fn().mockResolvedValue({ status: 'ready', statements: [{ statement: 'A', positions: null }] });
+
+    it('sends locate: true when Locate is on', async () => {
+      const client = useClient({ extract: okExtract() });
+      await appTester(App.creates.extract_claims.operation.perform, {
+        ...AUTH_X,
+        inputData: { text: 'some text', locate: true },
+      });
+      expect(client.extract).toHaveBeenCalledWith(expect.objectContaining({ locate: true }));
+    });
+
+    it("accepts 'true' from a mapped value", async () => {
+      const client = useClient({ extract: okExtract() });
+      await appTester(App.creates.extract_claims.operation.perform, {
+        ...AUTH_X,
+        inputData: { text: 'some text', locate: 'true' },
+      });
+      expect(client.extract.mock.calls[0][0].locate).toBe(true);
+    });
+
+    it('omits locate when off or blank, so the wire format is unchanged', async () => {
+      for (const locate of [undefined, false, 'false', '']) {
+        const client = useClient({ extract: okExtract() });
+        await appTester(App.creates.extract_claims.operation.perform, {
+          ...AUTH_X,
+          inputData: { text: 'some text', locate },
+        });
+        expect('locate' in client.extract.mock.calls[0][0]).toBe(false);
+      }
+    });
+
+    it('outputs where each statement is made when the API located them', async () => {
+      const positions = [{ start: 0, end: 4, text: 'A is' }];
+      useClient({
+        extract: jest.fn().mockResolvedValue({ status: 'ready', statements: [{ statement: 'A', positions }] }),
+      });
+      const result = await appTester(App.creates.extract_claims.operation.perform, {
+        ...AUTH_X,
+        inputData: { text: 'A is so', locate: true },
+      });
+      expect(result.locations).toEqual([{ statement: 'A', claim: 'A', positions }]);
+    });
+
+    it.each([
+      [true, /Locate off/],
+      [false, /^$/],
+    ])('says an empty list may be Locate’s doing (Locate %s)', async (locate, message) => {
+      useClient({ extract: jest.fn().mockResolvedValue({ status: 'no_checkable_claim', statements: [] }) });
+      const out = await appTester(App.creates.extract_claims.operation.perform, {
+        ...AUTH_X,
+        inputData: { text: 'some text', locate },
+      });
+      expect(out.status).toBe('not_a_claim');
+      expect(out.message).toMatch(message);
+    });
+
+    it.each([
+      [true, /not applied/],
+      [false, /^$/],
+    ])('says when Lenz could not locate the statements (Locate %s)', async (locate, message) => {
+      useClient({ extract: okExtract() });
+      const out = await appTester(App.creates.extract_claims.operation.perform, {
+        ...AUTH_X,
+        inputData: { text: 'some text', locate },
+      });
+      expect(out).toMatchObject({ status: 'ready', locations: null });
+      expect(out.message).toMatch(message);
+    });
+
+    it('gives a text extraction its own replay key when on, distinct from a Context of "locate"', async () => {
+      const key = async (extra) => {
+        const client = useClient({ extract: okExtract() });
+        await appTester(App.creates.extract_claims.operation.perform, {
+          ...AUTH_X,
+          inputData: { text: 'some text', ...extra },
+        });
+        return client.extract.mock.calls[0][0].idempotencyKey;
+      };
+      const keys = [await key({}), await key({ locate: true }), await key({ context: 'locate' })];
+      expect(keys.every(Boolean)).toBe(true);
+      expect(new Set(keys).size).toBe(3);
+    });
+
+    it('sends locate on a file and adds it to the replay key only when on', async () => {
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = jest.fn().mockImplementation(
+        async () =>
+          new Response(Buffer.from('%PDF-1.4 body'), {
+            status: 200,
+            headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="d.pdf"' },
+          }),
+      );
+      try {
+        const run = async (locate) => {
+          const client = useClient({ extractFile: okExtract() });
+          await appTester(App.creates.extract_claims.operation.perform, {
+            ...AUTH_X,
+            inputData: { file: 'https://example.com/d.pdf', ...(locate ? { locate: true } : {}) },
+          });
+          return client.extractFile.mock.calls[0];
+        };
+        const [onInput, onOpts] = await run(true);
+        const [offInput, offOpts] = await run(false);
+        expect(onInput.locate).toBe(true);
+        expect('locate' in offInput).toBe(false);
+        expect(onOpts.idempotencyKey).not.toBe(offOpts.idempotencyKey);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+  });
+
   // Focus (#18). The 300-char cap is the server's, and it 422s rather than
   // truncating — a silently shortened focus would return a subset of the
   // claims with nothing to show it happened.

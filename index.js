@@ -1,12 +1,16 @@
 const authentication = require('./authentication');
 
 const newVerification = require('./triggers/new_verification');
+const newReview = require('./triggers/new_review');
 const verifyClaim = require('./creates/verify_claim');
 const assess = require('./creates/assess');
 const extractClaims = require('./creates/extract_claims');
 const reviewDraft = require('./creates/review_draft');
 const checkCitations = require('./creates/check_citations');
 const checkStatements = require('./creates/check_statements');
+const exportReview = require('./creates/export_review');
+const findReview = require('./searches/find_review');
+const findCheck = require('./searches/find_check');
 
 module.exports = {
   // This is just shorthand to reference the installed dependencies you have.
@@ -28,15 +32,20 @@ module.exports = {
   },
 
   triggers: {
+    [newReview.key]: newReview,
     [newVerification.key]: newVerification,
   },
 
-  searches: {},
+  searches: {
+    [findReview.key]: findReview,
+    [findCheck.key]: findCheck,
+  },
 
   creates: {
     [reviewDraft.key]: reviewDraft,
     [extractClaims.key]: extractClaims,
     [checkStatements.key]: checkStatements,
+    [exportReview.key]: exportReview,
     [verifyClaim.key]: verifyClaim,
     [assess.key]: assess,
     [checkCitations.key]: checkCitations,
