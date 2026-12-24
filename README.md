@@ -24,10 +24,10 @@ Around them:
 
 | Operation | Type | Maps to | Returns |
 |---|---|---|---|
-| **New Review Completed** | Trigger | `GET /api/v1/reviews` | One item per completed review of the account's API (Zapier, n8n, your own code), newest first: `review_id`, `outcome`, `result`, `clean`, and the counts from `stats`. No findings: add **Find Review** for those. |
+| **New Review Completed** | Trigger | `GET /api/v1/reviews?status=completed` | One item per completed review started from Zapier, n8n or the API, newest first: `review_id`, `result`, `clean`, and the counts from `stats`. No findings: add **Find Review** for those. |
 | **Find Review** | Search | `GET /api/v1/reviews/{id}` | The same output as **Review a Draft**, for a review found by its Review ID. |
 | **Find Check** | Search | `GET /api/v1/checks/{id}` | The same output as **Check Statements**, for a check found by its Check ID. |
-| **Export Annotated Review** | Action | `GET /api/v1/reviews/{id}/export?format=docx` | The completed review as a `.docx` with the findings marked, as a Zapier **File**, plus `filename`, `content_type`, `format`, and `source` (`original` or `rebuilt`). |
+| **Export Review** | Action | `GET /api/v1/reviews/{id}/export` | The completed review as a Zapier **File**: `docx` (the draft with the findings marked) or `pdf` (the sign-off report), plus `filename`, `content_type`, `format`, and, for Word, `source` (`original` or `rebuilt`). |
 
 ### Review a Draft
 
@@ -66,12 +66,12 @@ Around them:
 
 ### New Review Completed, Find Review, Find Check
 
-- **New Review Completed** polls `GET /api/v1/reviews` (100 per poll, newest first) and fires once per review whose `status` is `completed`, deduped on `review_id`. A review still running is skipped until it completes: Zapier never re-sends an id it has seen. The scope is the account's API reviews, whichever key or integration started them.
+- **New Review Completed** polls `GET /api/v1/reviews` (the 100 newest completed per poll) and fires once per review, deduped on `review_id`. A review still running is skipped until it completes: Zapier never re-sends an id it has seen. The scope is the account's API reviews, whichever key or integration started them; reviews run in the Workbench are not listed.
 - **Find Review** and **Find Check** return one item, shaped exactly as **Review a Draft** and **Check Statements** shape theirs, so a step mapped from one maps from the other. An unknown (`404`) or expired (`410`) ID returns no item, so Zapier's own "found / not found" handling runs. A job still running is returned as it stands, with `status` saying so.
 
-### Export Annotated Review
+### Export Review
 
-**Export Annotated Review** downloads a completed review as a Word document with the findings marked and returns it as a Zapier **File** (stored with `z.stashFile`) for a following Gmail, Outlook, Slack, Google Drive or Dropbox step. A review that has not finished or has nothing to mark (`409`), and an unknown or expired Review ID (`404`/`410`), halt the step with a plain message rather than counting as an error: running it again gives the same answer.
+**Export Review** downloads a completed review and returns it as a Zapier **File** for a following Gmail, Outlook, Slack, Google Drive or Dropbox step. **Format** is `docx` (default: the draft with findings and suggested edits marked in it) or `pdf` (the sign-off report). A review of a URL can only be exported as `pdf`. When Lenz refuses an export (`409`: still running, did not complete, a URL review as `docx`, or nothing to mark), or the Review ID is unknown or expired (`404`/`410`), the step halts with the reason rather than counting as an error: running it again gives the same answer.
 
 ## Checks and pricing
 

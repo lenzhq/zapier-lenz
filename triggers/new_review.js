@@ -10,7 +10,7 @@ const { isObject, statCount, triageCounts, TRIAGE_COUNT_FIELDS } = require('../l
 // triggers/new_verification.js.
 const PAGE_SIZE = 100;
 
-// One review as the list gives it. The list carries the outcome and the
+// One review as the list gives it. The list carries the result and the
 // counts, not the findings: a Zap that needs those adds Find Review with this
 // Review ID, rather than this trigger reading up to 100 reviews in full on
 // every poll.
@@ -21,12 +21,8 @@ const shapeListItem = (item) => {
     id: item.review_id,
     review_id: item.review_id,
     status: item.status,
-    // Same derivation as Review a Draft (creates/review_draft.js).
-    outcome: result === 'needs_review' ? 'issues_found' : result,
     result,
     clean: result === 'clean',
-    checked: statCount(item.stats, 'checked'),
-    issues: statCount(item.stats, 'issues'),
     failed: statCount(item.stats, 'failed'),
     unchecked: statCount(item.stats, 'unchecked'),
     sources: statCount(item.stats, 'sources'),
@@ -45,7 +41,7 @@ const shapeListItem = (item) => {
 // again once it completed.
 const perform = async (z, bundle) => {
   const page = await lenzClient(bundle)
-    .listReviews({ page: 1, pageSize: PAGE_SIZE })
+    .listReviews({ page: 1, pageSize: PAGE_SIZE, status: 'completed' })
     .catch((err) => mapLenzError(z, err));
   const items = page && Array.isArray(page.items) ? page.items : [];
   return items.filter((item) => isObject(item) && item.review_id && item.status === 'completed').map(shapeListItem);
@@ -55,11 +51,8 @@ const SAMPLE = {
   id: 'rev_9f2c1a',
   review_id: 'rev_9f2c1a',
   status: 'completed',
-  outcome: 'issues_found',
-  result: 'needs_review',
+  result: 'issues_found',
   clean: false,
-  checked: 14,
-  issues: 2,
   failed: 0,
   unchecked: 1,
   sources: 37,
@@ -81,7 +74,7 @@ module.exports = {
   display: {
     label: 'New Review Completed',
     description:
-      "Triggers when a review of your Lenz account's API finishes, including reviews started from Zapier, n8n or your own code. Gives the outcome and the counts; add Find Review with the Review ID to get the findings.",
+      'Triggers when a review started from Zapier, n8n or the Lenz API completes. Reviews run in the Workbench on lenz.io are not included. Gives the result and the counts; add Find Review with the Review ID to get the findings.',
   },
   operation: {
     type: 'polling',
@@ -91,11 +84,8 @@ module.exports = {
       { key: 'id', label: 'ID' },
       { key: 'review_id', label: 'Review ID' },
       { key: 'status', label: 'Status' },
-      { key: 'outcome', label: 'Outcome' },
       { key: 'result', label: 'Result' },
       { key: 'clean', label: 'Clean', type: 'boolean' },
-      { key: 'checked', label: 'Statements Checked', type: 'integer' },
-      { key: 'issues', label: 'Issues', type: 'integer' },
       { key: 'failed', label: 'Failed Checks', type: 'integer' },
       { key: 'unchecked', label: 'Unchecked', type: 'integer' },
       { key: 'sources', label: 'Sources Read', type: 'integer' },

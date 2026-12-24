@@ -87,12 +87,48 @@ describe('creates.export_review', () => {
     });
   });
 
-  it('halts, without counting as an error, when the review has nothing to export yet (409)', async () => {
-    serve(() => json({ detail: 'Review is not complete.', code: 'not_ready' }, 409));
+  it('exports the PDF sign-off report when Format is PDF', async () => {
+    const calls = serve(
+      () =>
+        new Response(Buffer.from('%PDF-1.7'), {
+          status: 200,
+          headers: {
+            'content-type': 'application/pdf',
+            'content-disposition': 'attachment; filename="lenz-report-rev_1.pdf"',
+            'x-lenz-api-version': '2026-10-11',
+          },
+        }),
+    );
+    const out = await run(makeZ(), { review_id: 'rev_1', format: 'PDF' });
+    expect(calls[0].url.searchParams.get('format')).toBe('pdf');
+    expect(out).toMatchObject({
+      file: STASHED,
+      filename: 'lenz-report-rev_1.pdf',
+      content_type: 'application/pdf',
+      format: 'pdf',
+      source: '',
+    });
+  });
+
+  it('halts on an unknown Format, before any request', async () => {
+    const calls = serve(() => json({}, 200));
+    const err = await capture(makeZ(), { review_id: 'rev_1', format: 'odt' });
+    expect(err.name).toBe('HaltedError');
+    expect(err.message).toContain('odt');
+    expect(calls).toHaveLength(0);
+  });
+
+  it.each([
+    ['not_ready', 'The review is still running.', false],
+    ['not_exportable', 'URL reviews cannot be exported as a document.', true],
+  ])('halts with the reason Lenz gives, without counting as an error (409 %s)', async (code, detail, hinted) => {
+    serve(() => json({ detail, code }, 409));
     const z = makeZ();
     const err = await capture(z, { review_id: 'rev_1' });
     expect(err.name).toBe('HaltedError');
     expect(err.message).toContain('rev_1');
+    expect(err.message).toContain(detail);
+    expect(err.message.includes('set Format to PDF')).toBe(hinted);
     expect(z.stashFile).not.toHaveBeenCalled();
   });
 

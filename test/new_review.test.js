@@ -56,7 +56,7 @@ afterEach(() => {
 // The real SDK, with only `fetch` replaced: what reaches the API and how the
 // response comes back out.
 describe('triggers.new_review', () => {
-  it('asks for the first page, 100 reviews, newest first', async () => {
+  it('asks for the 100 newest completed reviews', async () => {
     const calls = serve({ items: [], total: 0, page: 1, page_size: 100 });
     await appTester(trigger.perform, { authData: AUTH });
     expect(calls).toHaveLength(1);
@@ -64,9 +64,10 @@ describe('triggers.new_review', () => {
     expect(calls[0].url.pathname).toBe('/api/v1/reviews');
     expect(calls[0].url.searchParams.get('page')).toBe('1');
     expect(calls[0].url.searchParams.get('page_size')).toBe('100');
+    expect(calls[0].url.searchParams.get('status')).toBe('completed');
   });
 
-  it('gives each completed review, deduped on its Review ID, with the same outcome rule as Review a Draft', async () => {
+  it('gives each completed review, deduped on its Review ID, without the fields the API deprecated', async () => {
     serve({ items: [item()], total: 1, page: 1, page_size: 100 });
     const out = await appTester(trigger.perform, { authData: AUTH });
     expect(out).toEqual([
@@ -74,11 +75,8 @@ describe('triggers.new_review', () => {
         id: 'rev_1',
         review_id: 'rev_1',
         status: 'completed',
-        outcome: 'issues_found',
         result: 'needs_review',
         clean: false,
-        checked: 14,
-        issues: 2,
         failed: 0,
         unchecked: 1,
         sources: 37,
@@ -110,13 +108,13 @@ describe('triggers.new_review', () => {
     });
     const out = await appTester(trigger.perform, { authData: AUTH });
     expect(out.map((r) => r.id)).toEqual(['d']);
-    expect(out[0]).toMatchObject({ clean: true, outcome: 'clean' });
+    expect(out[0]).toMatchObject({ clean: true, result: 'clean' });
   });
 
   it('reads missing stats and credits as zero rather than leaving fields out', async () => {
     serve({ items: [item({ stats: null, credits: null })], total: 1, page: 1, page_size: 100 });
     const [out] = await appTester(trigger.perform, { authData: AUTH });
-    for (const key of ['checked', 'issues', 'failed', 'unchecked', 'sources', 'domains', 'credits_charged']) {
+    for (const key of ['triage_fix', 'completed_count', 'failed', 'unchecked', 'sources', 'domains', 'credits_charged']) {
       expect(out[key]).toBe(0);
     }
   });

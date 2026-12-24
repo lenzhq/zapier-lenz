@@ -1303,6 +1303,20 @@ describe('creates.extract_claims', () => {
       expect(result.locations).toEqual([{ statement: 'A', claim: 'A', positions }]);
     });
 
+    it('gives a text extraction its own replay key when on, distinct from a Context of "locate"', async () => {
+      const key = async (extra) => {
+        const client = useClient({ extract: okExtract() });
+        await appTester(App.creates.extract_claims.operation.perform, {
+          ...AUTH_X,
+          inputData: { text: 'some text', ...extra },
+        });
+        return client.extract.mock.calls[0][0].idempotencyKey;
+      };
+      const keys = [await key({}), await key({ locate: true }), await key({ context: 'locate' })];
+      expect(keys.every(Boolean)).toBe(true);
+      expect(new Set(keys).size).toBe(3);
+    });
+
     it('sends locate on a file and adds it to the replay key only when on', async () => {
       const originalFetch = globalThis.fetch;
       globalThis.fetch = jest.fn().mockImplementation(

@@ -5,13 +5,13 @@ mechanics live in [README.md](README.md#building-and-pushing).
 
 ## [Unreleased]
 
-Adds what the lenz-io 4.5 SDK offers and the app did not. Nothing an existing Zap maps changes.
+Adds what the lenz-io 4.6 SDK offers and the app did not. Nothing an existing Zap maps changes.
 
-- Feature: **New Review Completed** trigger. Fires once for each review of the account's API that completes, including reviews started from Zapier, n8n or your own code, with its outcome and counts (Statements Checked, Issues, Failed Checks, Unchecked, Sources Read, triage counts, Checks Charged). Add **Find Review** with its Review ID to get the findings.
+- Feature: **New Review Completed** trigger. Fires once for each completed review started from Zapier, n8n or the Lenz API, with its result and counts (triage counts, Completed Checks, Failed Checks, Unchecked, Sources Read, Checks Charged). Reviews run in the Workbench are not included. Add **Find Review** with its Review ID to get the findings.
 - Feature: **Find Review** and **Find Check**, the app's first searches. They look up a review or check by its ID and return the same output as **Review a Draft** or **Check Statements**. An unknown or expired ID gives no result, so the Zap's own found / not-found path runs.
-- Feature: **Export Annotated Review** action. Returns a completed review as a Word document (.docx) with the findings marked, as a file the next step can attach or save. **Source** says whether Lenz marked the uploaded file itself (`original`) or built the document from the text (`rebuilt`).
+- Feature: **Export Review** action. Returns a completed review as a file the next step can attach or save: a Word document with the findings marked in the draft, or a PDF sign-off report. A review of a URL can only be a PDF. **Source** says whether Lenz marked the uploaded file itself (`original`) or built the document from the text (`rebuilt`).
 - Feature: **Locate** on **Extract Claims**. When on, keeps only the statements Lenz can trace back to the input and outputs where each is made (**Locations**). Off by default; a Zap that does not set it sends what it always has.
-- Update: internal only. The app uses lenz-io 4.5.2 (was 3.6.0). Outputs are unchanged.
+- Update: internal only. The app uses lenz-io 4.6.0 (was 3.6.0). Outputs are unchanged.
 
 ## 4.2.0 (2026-12-16)
 
