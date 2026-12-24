@@ -3,12 +3,13 @@
 User-facing changes to the Lenz integration for Zapier. Build and release
 mechanics live in [README.md](README.md#building-and-pushing).
 
-## [Unreleased]
+## 4.3.0 (2026-12-24)
 
 - Fix: **Check Statements** said Math and Logic cost 0 checks when clean. They cost 1 check per statement, clean or not. (Inside **Review a Draft**, clean ones are still 0.)
 - Update: **Max Checks** on **Review a Draft** no longer stops at 100. A number above 100 used to be lowered to 100; it is now used as entered, so a Zap set above 100 can check, and cost, more than before. Blank is still 30.
 - Feature: **Review a Draft** and **Extract Claims** accept `.html`, `.htm`, `.md`, `.markdown` and `.txt` files.
 - Feature: findings carry **Citation Reason** (`citation_reason`): why a citation is `Unsupported` (for example `doi_not_found`, `quote_not_in_source`) or `Not checked` (for example `login_required`).
+- Feature: findings from the Math and Visual checks carry their details: **Math Reported Value**, **Math Computed Value**, **Math Difference**, **Math Check Kind**, **Visual Exhibit Label**, **Visual Exhibit Value** and **Visual Prose Claim** (#121).
 - Docs: the README describes `triage` and `result` as Lenz computes them.
 - Feature: **New Review Completed** trigger. Fires once for each completed review started from Zapier, n8n or the Lenz API, with its result and counts (triage counts, Completed Checks, Failed Checks, Unchecked, Sources Read, Checks Charged). Reviews run in the Workbench are not included. Add **Find Review** with its Review ID to get the findings.
 - Feature: **Find Review** and **Find Check**, the app's first searches. They look up a review (by its ID or Workbench link) or a check (by its ID) and return the same output as **Review a Draft** or **Check Statements**. An unknown or expired ID gives no result, so the Zap's own found / not-found path runs.
