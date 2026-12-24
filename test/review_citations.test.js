@@ -198,7 +198,7 @@ describe('creates.review_draft perform', () => {
     );
   });
 
-  it('defaults blank max_checks to 30 and clamps values over 100, never sending deprecated escalate/maxCitations', async () => {
+  it('defaults blank max_checks to 30 and sends any higher number as entered, never sending deprecated escalate/maxCitations', async () => {
     const client = mockClient();
     await appTester(review.perform, { authData: AUTH, inputData: { text: 'Draft.', max_checks: '' } });
     await appTester(review.perform, { authData: AUTH, inputData: { text: 'Draft.', max_checks: '250' } });
@@ -214,7 +214,7 @@ describe('creates.review_draft perform', () => {
 
     expect(client.review.mock.calls[0][0].maxChecks).toBe(30);
     expect(client.review.mock.calls[0][0].maxVerifications).toBeUndefined();
-    expect(client.review.mock.calls[1][0].maxChecks).toBe(100);
+    expect(client.review.mock.calls[1][0].maxChecks).toBe(250);
     expect(client.review.mock.calls[2][0].maxChecks).toBe(0);
     // Legacy escalate knobs are ignored; maxCitations: 0 is NOT mapped to max_checks: 0.
     expect(client.review.mock.calls[3][0].maxChecks).toBe(30);

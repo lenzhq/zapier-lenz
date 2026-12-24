@@ -333,7 +333,7 @@ module.exports = {
         type: 'file',
         required: false,
         helpText:
-          'A file (.docx, .pdf up to 300 pages, .png, .jpg, .webp, .mp3, .m4a, .wav, .ogg, or .webm, up to 10 MB) to extract statements from instead of Text. Provide either Text or File, not both.',
+          'A file (.docx, .pdf up to 300 pages, .html, .md, .txt, .png, .jpg, .webp, .mp3, .m4a, .wav, .ogg, or .webm, up to 10 MB) to extract statements from instead of Text. Provide either Text or File, not both.',
       },
       {
         key: 'start_page',
