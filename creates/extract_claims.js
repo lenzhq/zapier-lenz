@@ -122,7 +122,7 @@ const normaliseFocus = (raw) => String(raw || '').replace(/\s+/g, ' ').trim();
 // rule above, which exists precisely so we refuse nothing the server takes.
 const focusLength = (focus) => [...focus].length;
 
-const formatExtraction = (result) => {
+const formatExtraction = (result, { locate = false } = {}) => {
   // `no_match` means claims WERE found and the focus excluded all of
   // them. The unfocused list is deliberately never substituted, so an
   // empty result here is a real answer rather than a failure — but it
@@ -132,7 +132,7 @@ const formatExtraction = (result) => {
   // it is declared in outputFields, so omitting it on the other paths
   // would be the missing-vs-empty trap again (a Filter treats "does not
   // exist" and "is empty" as different conditions).
-  const message =
+  let message =
     result && result.status === 'no_match'
       ? 'Claims were found, but none of them fall within your Focus. Widen or reword it ' +
         'and run again — the unfocused claims are deliberately not substituted.'
@@ -141,6 +141,19 @@ const formatExtraction = (result) => {
   // of its own, but if the API ever adds one (say, explaining a
   // `not_a_claim`) it must not be silently blanked by the spread below.
   const shaped = shapeExtraction(result || {});
+  // With Locate on, two answers look like others unless they are named. An
+  // empty list may mean Locate dropped every statement, not that the input has
+  // none: the API reports both the same way. And when Lenz could not locate
+  // anything it returns the full list, without the filtering Locate promises.
+  if (locate && shaped.status === 'not_a_claim') {
+    message =
+      'No statement could be traced back to the input. Either it has nothing to check, or Locate left out ' +
+      'every statement found. Run again with Locate off to tell which.';
+  } else if (locate && shaped.statements.length > 0 && shaped.locations === null) {
+    message =
+      'Lenz could not locate the statements this time, so Locate was not applied: this is every statement ' +
+      'found, including any that cannot be traced back to the input.';
+  }
   return {
     ...shaped,
     message: message || (result && result.message) || '',
@@ -277,7 +290,7 @@ const perform = async (z, bundle) => {
           timeoutMs: Math.max(1000, deadline - Date.now()),
         },
       );
-      return formatExtraction(result);
+      return formatExtraction(result, { locate });
     } catch (err) {
       return mapLenzError(z, err, { isSample });
     }
@@ -324,7 +337,7 @@ const perform = async (z, bundle) => {
       // creates/assess.js pins its 45s floor the same way.
       timeoutMs: CALL_TIMEOUT_MS,
     })
-    .then(formatExtraction)
+    .then((result) => formatExtraction(result, { locate }))
     .catch((err) => mapLenzError(z, err, { isSample }));
 };
 
@@ -339,7 +352,7 @@ module.exports = {
     // labels. This description is the only place a user building a Filter on
     // Status can learn what to compare against.
     description:
-      'Extracts the verifiable statements from text, an uploaded file, or a public web page, Google Doc, PDF, YouTube video, image, or audio URL, without checking them. Costs 1 check when at least one statement is extracted and not cached (0 checks when none are found or cached). Status is "ready" when statements were found, "not_a_claim" when none were, or "no_match" when a Focus excluded all of them.',
+      'Extracts the verifiable statements from text, an uploaded file, or a public web page, Google Doc, PDF, YouTube video, image, or audio URL, without checking them. Costs 1 check when at least one statement is extracted and not cached (0 checks when none are found or cached). Status is "ready" when statements were found, "not_a_claim" when none were (or when Locate left all of them out), or "no_match" when a Focus excluded all of them.',
   },
   operation: {
     inputFields: [
@@ -390,7 +403,7 @@ module.exports = {
         type: 'boolean',
         required: false,
         helpText:
-          'When true, keeps only the statements Lenz can trace back to the input and says where each is made (Locations: the passage, and Start / End character offsets for text; on a file only the passage is given). A statement found nowhere in the input, or found with a different figure, is left out. Adds a few seconds. Off by default.',
+          'When true, keeps only the statements Lenz can trace back to the input and says where each is made (Locations: the passage, and Start / End character offsets for text; on a file only the passage is given). A statement found nowhere in the input, or found with a different figure, is left out. If Lenz cannot locate them, every statement is returned and Message says so. Adds a few seconds. Off by default.',
       },
       {
         key: 'context',

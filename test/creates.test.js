@@ -1303,6 +1303,32 @@ describe('creates.extract_claims', () => {
       expect(result.locations).toEqual([{ statement: 'A', claim: 'A', positions }]);
     });
 
+    it.each([
+      [true, /Locate off/],
+      [false, /^$/],
+    ])('says an empty list may be Locate’s doing (Locate %s)', async (locate, message) => {
+      useClient({ extract: jest.fn().mockResolvedValue({ status: 'no_checkable_claim', statements: [] }) });
+      const out = await appTester(App.creates.extract_claims.operation.perform, {
+        ...AUTH_X,
+        inputData: { text: 'some text', locate },
+      });
+      expect(out.status).toBe('not_a_claim');
+      expect(out.message).toMatch(message);
+    });
+
+    it.each([
+      [true, /not applied/],
+      [false, /^$/],
+    ])('says when Lenz could not locate the statements (Locate %s)', async (locate, message) => {
+      useClient({ extract: okExtract() });
+      const out = await appTester(App.creates.extract_claims.operation.perform, {
+        ...AUTH_X,
+        inputData: { text: 'some text', locate },
+      });
+      expect(out).toMatchObject({ status: 'ready', locations: null });
+      expect(out.message).toMatch(message);
+    });
+
     it('gives a text extraction its own replay key when on, distinct from a Context of "locate"', async () => {
       const key = async (extra) => {
         const client = useClient({ extract: okExtract() });

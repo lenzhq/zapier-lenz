@@ -10,6 +10,24 @@ const { reviewIdFrom } = require('../lib/find');
 const FORMATS = ['docx', 'pdf'];
 const DEFAULT_FORMAT = 'docx';
 
+// Zapier ends the step at about 30 seconds. Unlike the app's other calls, the
+// API answer is not the end of the work here: the file still has to be stored,
+// which is two more requests. So the export gets less than the usual budget;
+// past it the step is replayed instead of being cut off as a hard error.
+const EXPORT_TIMEOUT_MS = 20000;
+const REPLAY_SECONDS = 60;
+
+// `z.stashFile` throws a plain Error: `Got 503 - ...` when the storage refuses
+// the upload, or a network error. Those pass, and exporting again is free. Its
+// other errors (a file over Zapier's size limit) are final.
+const isTransientStashError = (err) => {
+  const text = `${(err && err.code) || ''} ${(err && err.name) || ''} ${(err && err.message) || ''}`;
+  return (
+    /\bGot (408|429|5\d\d)\b/.test(text) ||
+    /ECONN|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|EPIPE|socket hang up|fetch failed|FetchError|AbortError|TimeoutError/i.test(text)
+  );
+};
+
 // What the editor's Test returns: no review is read and no file is stored, so
 // a Test click never needs a finished review. Every declared field is here so
 // it can be mapped.
@@ -40,13 +58,20 @@ const perform = async (z, bundle) => {
 
   let exported;
   try {
-    exported = await lenzClient(bundle).exportReview(reviewId, { format });
+    exported = await lenzClient(bundle).exportReview(reviewId, { format, timeoutMs: EXPORT_TIMEOUT_MS });
   } catch (err) {
     const status = err instanceof LenzError ? Number(err.statusCode) : 0;
-    // Each is a state of the review, not a fault: retrying the same step
+    // Still running: the same export works once the review is done.
+    if (status === 409 && err.code === 'not_ready') {
+      throw new z.errors.ThrottledError(
+        `Review ${reviewId} is still running, so it cannot be exported yet. Trying again in ${REPLAY_SECONDS}s.`,
+        REPLAY_SECONDS,
+      );
+    }
+    // The rest are states of the review, not faults: retrying the same step
     // gives the same answer, so it halts instead of counting as an error. The
-    // API says which state (still running, did not complete, a web page,
-    // nothing to mark), so its sentence is passed on.
+    // API says which state (did not complete, a web page, nothing to mark), so
+    // its sentence is passed on.
     if (status === 409) {
       const hint =
         format === 'docx' && err.code === 'not_exportable'
@@ -61,7 +86,16 @@ const perform = async (z, bundle) => {
   }
 
   const bytes = Buffer.from(exported.data);
-  const file = await z.stashFile(bytes, bytes.length, exported.filename, exported.content_type);
+  let file;
+  try {
+    file = await z.stashFile(bytes, bytes.length, exported.filename, exported.content_type);
+  } catch (err) {
+    if (!isTransientStashError(err)) throw err;
+    throw new z.errors.ThrottledError(
+      `Zapier could not store the exported file (temporary failure). Trying again in ${REPLAY_SECONDS}s.`,
+      REPLAY_SECONDS,
+    );
+  }
   return {
     review_id: reviewId,
     file,

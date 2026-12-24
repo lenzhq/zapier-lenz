@@ -52,7 +52,7 @@ Around them:
 **Extract Claims** pulls verifiable statements out of **Text** (up to 50,000 characters, or one public web page, Google Doc, PDF, YouTube video, image, or audio URL) or **File** (`.docx`, `.pdf` up to 300 pages with optional **Start Page** / **End Page**, `.html`, `.md`, `.txt`, image, or audio up to 10 MB).
 
 - **Focus (`focus`)**: optional hint up to 300 characters (for example, `pricing and headcount`), at no extra check cost. It selects only from statements Lenz already extracted; it never invents or rewrites statements. When nothing matches, `status` is `no_match` with an empty `statements[]` list rather than falling back to unfocused statements.
-- **Locate (`locate`)**: when `true`, keeps only the statements Lenz can trace back to the input and returns where each is made in **Locations** (`locations[]`: `{statement, positions[]}`, each position `{start, end, text}`; on a file `start`/`end` are `null` and `text` is the matched passage). A statement found nowhere in the input, or with a different figure, is dropped. Off by default; adds a few seconds.
+- **Locate (`locate`)**: when `true`, keeps only the statements Lenz can trace back to the input and returns where each is made in **Locations** (`locations[]`: `{statement, positions[]}`, each position `{start, end, text}`; on a file `start`/`end` are `null` and `text` is the matched passage). A statement found nowhere in the input, or with a different figure, is dropped; if that leaves none, `status` is `not_a_claim` and `message` says Locate may be why. If Lenz cannot locate the statements, all of them are returned, `locations` is empty and `message` says so. Off by default; adds a few seconds.
 - A Zap step has a ~30-second execution ceiling and fetching a slow external URL can approach it; for long web pages, pass the page text directly when you already have it.
 
 ### Check Statements
@@ -72,7 +72,7 @@ Around them:
 
 ### Export Review
 
-**Export Review** downloads a completed review and returns it as a Zapier **File** for a following Gmail, Outlook, Slack, Google Drive or Dropbox step. **Format** is `docx` (default: the draft with findings and suggested edits marked in it) or `pdf` (the sign-off report). A review of a URL can only be exported as `pdf`. When Lenz refuses an export (`409`: still running, did not complete, a URL review as `docx`, or nothing to mark), or the Review ID is unknown or expired (`404`/`410`), the step halts with the reason rather than counting as an error: running it again gives the same answer.
+**Export Review** downloads a completed review and returns it as a Zapier **File** for a following Gmail, Outlook, Slack, Google Drive or Dropbox step. **Format** is `docx` (default: the draft with findings and suggested edits marked in it) or `pdf` (the sign-off report). A review of a URL can only be exported as `pdf`. A review that is still running is tried again after a minute. When Lenz refuses for good (`409`: did not complete, a URL review as `docx`, or nothing to mark), or the Review ID is unknown or expired (`404`/`410`), the step halts with the reason rather than counting as an error.
 
 ## Checks and pricing
 

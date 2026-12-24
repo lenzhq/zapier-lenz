@@ -119,7 +119,7 @@ describe('creates.export_review', () => {
   });
 
   it.each([
-    ['not_ready', 'The review is still running.', false],
+    ['nothing_to_mark', 'Nothing to mark in this review.', false],
     ['not_exportable', 'URL reviews cannot be exported as a document.', true],
   ])('halts with the reason Lenz gives, without counting as an error (409 %s)', async (code, detail, hinted) => {
     serve(() => json({ detail, code }, 409));
@@ -130,6 +130,53 @@ describe('creates.export_review', () => {
     expect(err.message).toContain(detail);
     expect(err.message.includes('set Format to PDF')).toBe(hinted);
     expect(z.stashFile).not.toHaveBeenCalled();
+  });
+
+  it('tries again later when the review is still running (409 not_ready)', async () => {
+    serve(() => json({ detail: 'The review is still running.', code: 'not_ready' }, 409));
+    const z = makeZ();
+    const err = await capture(z, { review_id: 'rev_1' });
+    expect(err.name).toBe('ThrottledError');
+    expect(err.message).toContain('still running');
+    expect(z.stashFile).not.toHaveBeenCalled();
+  });
+
+  const serveDocument = () =>
+    serve(
+      () =>
+        new Response(Buffer.from('PK\u0003\u0004 docx bytes'), {
+          status: 200,
+          headers: { 'content-type': DOCX, 'x-lenz-api-version': '2026-10-11' },
+        }),
+    );
+
+  it.each([
+    ['a refused upload', new Error('Got 503 - Service Unavailable')],
+    ['a dropped connection', Object.assign(new Error('request failed'), { code: 'ECONNRESET' })],
+  ])('tries again later when storing the file fails on %s', async (_, failure) => {
+    serveDocument();
+    const z = makeZ();
+    z.stashFile.mockRejectedValue(failure);
+    const err = await capture(z, { review_id: 'rev_1' });
+    expect(err.name).toBe('ThrottledError');
+  });
+
+  it('does not retry a storage error that will not pass', async () => {
+    serveDocument();
+    const z = makeZ();
+    const failure = new Error('150000000 bytes is too big, 125829120 is the max for streaming data.');
+    z.stashFile.mockRejectedValue(failure);
+    expect(await capture(z, { review_id: 'rev_1' })).toBe(failure);
+  });
+
+  it('leaves time to store the file inside the 30 seconds Zapier gives a step', async () => {
+    const { Lenz } = require('lenz-io');
+    const spy = jest
+      .spyOn(Lenz.prototype, 'exportReview')
+      .mockResolvedValue({ data: new Uint8Array([1]), filename: 'a.docx', content_type: DOCX, format: 'docx', source: null });
+    await run(makeZ(), { review_id: 'rev_1' });
+    expect(spy.mock.calls[0][1].timeoutMs).toBeLessThanOrEqual(20000);
+    spy.mockRestore();
   });
 
   it.each([404, 410])('halts with a plain message when the review is unknown or expired (%s)', async (status) => {
