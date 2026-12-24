@@ -1548,6 +1548,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -1580,6 +1581,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -1651,6 +1653,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -1683,6 +1686,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "The check did not finish inside its time budget.",
           "failure_reason": "upstream_unavailable"
@@ -1767,6 +1771,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -1799,6 +1804,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -1831,6 +1837,7 @@
           "cited_reference": "a statement",
           "cited_url": "https://example.org/statement",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -1902,6 +1909,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -1934,6 +1942,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -1966,6 +1975,7 @@
           "cited_reference": "a statement",
           "cited_url": "https://example.org/statement",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2037,6 +2047,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2069,6 +2080,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2101,6 +2113,7 @@
           "cited_reference": "a statement",
           "cited_url": "https://example.org/statement",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2172,6 +2185,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "contradicted",
           "snippet": "The source says so.",
           "error": "",
           "failure_reason": ""
@@ -2254,6 +2268,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2286,6 +2301,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2318,6 +2334,7 @@
           "cited_reference": "a statement",
           "cited_url": "https://example.org/statement",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2389,6 +2406,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2421,6 +2439,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2505,6 +2524,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2537,6 +2557,7 @@
           "cited_reference": "a statement",
           "cited_url": "https://example.org/statement",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2646,6 +2667,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2717,6 +2739,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2749,6 +2772,7 @@
           "cited_reference": "a statement",
           "cited_url": "https://example.org/statement",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2833,6 +2857,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2865,6 +2890,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2897,6 +2923,7 @@
           "cited_reference": "a statement",
           "cited_url": "https://example.org/statement",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -2968,6 +2995,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3000,6 +3028,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3032,6 +3061,7 @@
           "cited_reference": "a statement",
           "cited_url": "https://example.org/statement",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3103,6 +3133,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3224,6 +3255,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3256,6 +3288,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3327,6 +3360,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3359,6 +3393,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3430,6 +3465,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3462,6 +3498,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3546,6 +3583,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3578,6 +3616,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3649,6 +3688,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3681,6 +3721,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3713,6 +3754,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3809,6 +3851,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3841,6 +3884,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "A service the check depends on was unavailable.",
           "failure_reason": "upstream_unavailable"
@@ -3873,6 +3917,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -3905,6 +3950,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -4001,6 +4047,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -4033,6 +4080,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -4065,6 +4113,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "A service the check depends on was unavailable.",
           "failure_reason": "upstream_unavailable"
@@ -4161,6 +4210,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -4193,6 +4243,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -4264,6 +4315,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -4335,6 +4387,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -4367,6 +4420,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -4438,6 +4492,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -4509,6 +4564,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "A service the check depends on was unavailable.",
           "failure_reason": "upstream_unavailable"
@@ -4541,6 +4597,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "A service the check depends on was unavailable.",
           "failure_reason": "upstream_unavailable"
@@ -4688,6 +4745,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -4720,6 +4778,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -4804,6 +4863,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -4888,6 +4948,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -4972,6 +5033,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -5081,6 +5143,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -5113,6 +5176,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -5209,6 +5273,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -5241,6 +5306,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -5337,6 +5403,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -5408,6 +5475,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -5440,6 +5508,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -6371,6 +6440,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -6455,6 +6525,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -8391,6 +8462,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -8423,6 +8495,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -8494,6 +8567,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -8526,6 +8600,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "The check did not finish inside its time budget.",
           "failure_reason": "upstream_unavailable"
@@ -8610,6 +8685,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -8642,6 +8718,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -8674,6 +8751,7 @@
           "cited_reference": "a statement",
           "cited_url": "https://example.org/statement",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -8745,6 +8823,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -8777,6 +8856,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -8809,6 +8889,7 @@
           "cited_reference": "a statement",
           "cited_url": "https://example.org/statement",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -8880,6 +8961,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -8912,6 +8994,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -8944,6 +9027,7 @@
           "cited_reference": "a statement",
           "cited_url": "https://example.org/statement",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9015,6 +9099,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "contradicted",
           "snippet": "The source says so.",
           "error": "",
           "failure_reason": ""
@@ -9097,6 +9182,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9129,6 +9215,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9161,6 +9248,7 @@
           "cited_reference": "a statement",
           "cited_url": "https://example.org/statement",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9232,6 +9320,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9264,6 +9353,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9348,6 +9438,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9380,6 +9471,7 @@
           "cited_reference": "a statement",
           "cited_url": "https://example.org/statement",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9489,6 +9581,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9560,6 +9653,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9592,6 +9686,7 @@
           "cited_reference": "a statement",
           "cited_url": "https://example.org/statement",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9676,6 +9771,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9708,6 +9804,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9740,6 +9837,7 @@
           "cited_reference": "a statement",
           "cited_url": "https://example.org/statement",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9811,6 +9909,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9843,6 +9942,7 @@
           "cited_reference": "a report from the ministry",
           "cited_url": "https://example.gov/report-2024",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9875,6 +9975,7 @@
           "cited_reference": "a statement",
           "cited_url": "https://example.org/statement",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -9946,6 +10047,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10067,6 +10169,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10099,6 +10202,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10170,6 +10274,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10202,6 +10307,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10273,6 +10379,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10305,6 +10412,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10389,6 +10497,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10421,6 +10530,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10492,6 +10602,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10524,6 +10635,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10556,6 +10668,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10652,6 +10765,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10684,6 +10798,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "A service the check depends on was unavailable.",
           "failure_reason": "upstream_unavailable"
@@ -10716,6 +10831,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10748,6 +10864,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10844,6 +10961,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10876,6 +10994,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -10908,6 +11027,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "A service the check depends on was unavailable.",
           "failure_reason": "upstream_unavailable"
@@ -11004,6 +11124,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -11036,6 +11157,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -11107,6 +11229,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -11178,6 +11301,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -11210,6 +11334,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -11281,6 +11406,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -11352,6 +11478,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "A service the check depends on was unavailable.",
           "failure_reason": "upstream_unavailable"
@@ -11384,6 +11511,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "A service the check depends on was unavailable.",
           "failure_reason": "upstream_unavailable"
@@ -11531,6 +11659,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -11563,6 +11692,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -11647,6 +11777,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -11731,6 +11862,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -11815,6 +11947,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -11924,6 +12057,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -11956,6 +12090,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -12052,6 +12187,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -12084,6 +12220,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -12180,6 +12317,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -12251,6 +12389,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -12283,6 +12422,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -13214,6 +13354,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""
@@ -13298,6 +13439,7 @@
           "cited_reference": "",
           "cited_url": "",
           "cited_doi": "",
+          "citation_reason": "",
           "snippet": "",
           "error": "",
           "failure_reason": ""

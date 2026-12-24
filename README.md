@@ -26,7 +26,7 @@ New Zaps build on three actions, matching the Lenz API (`POST /api/v1/review`, `
 
 - **Draft (`text`) or File (`file`)** — provide one, never both:
   - **Draft**: plain text up to **150,000 characters** (longer text is truncated and `input_truncated` is `true`), or one public `http(s)` URL to a web page, Google Doc, PDF (`.pdf`), YouTube video, image (`.png`, `.jpg`, `.jpeg`, `.webp`), or audio recording (`.mp3`, `.m4a`, `.wav`, `.ogg`, `.webm`), read up to **50,000 characters**. Pages behind a login cannot be fetched.
-  - **File**: `.docx`, `.pdf` up to **300 pages**, `.png`, `.jpg`, `.webp`, `.mp3`, `.m4a`, `.wav`, `.ogg`, or `.webm` up to **10 MB**, passed from an earlier step or as a public HTTPS URL.
+  - **File**: `.docx`, `.pdf` up to **300 pages**, `.html`, `.md`, `.txt`, `.png`, `.jpg`, `.webp`, `.mp3`, `.m4a`, `.wav`, `.ogg`, or `.webm` up to **10 MB**, passed from an earlier step or as a public HTTPS URL.
   - **Start Page (PDF)** / **End Page (PDF)** (`start_page`, `end_page`): optional 1-indexed inclusive page bounds (`1` to `300`) for PDF file uploads. Lenz reads the document's opening context and trailing bibliography alongside the selected page range.
 - **Five verifiers in one pass**:
   - `fact` — adaptive multi-model fact verification against primary and authoritative sources. When a statement runs through the full four-stage pipeline (`Framing → Research → Panel Review → Conclusion`, where multiple models from different vendors research external sources and three independent reviewers score source quality, evidence fit, and claim precision), the finding includes `url` (`https://lenz.io/workbench/<id>`) linking to the full trace in the Workbench.
@@ -34,12 +34,12 @@ New Zaps build on three actions, matching the Lenz API (`POST /api/v1/review`, `
   - `math` — checks table totals, percentages, rates, and cross-section arithmetic against the draft itself.
   - `visual` — checks figures, charts, and tables in `.pdf` and `.docx` uploads against the surrounding prose.
   - `logic` — checks closed-book internal logical consistency across the document.
-- **Max Checks (`max_checks`)**: unified check budget from `0` to `100` across every verifier (blank defaults to `30`; numbers above `100` clamp to `100`). Extracted statements and citations past this budget are returned in **Unchecked Items** (`unchecked[]`: `{verifier, index, statement, citation}`), ready to pass into a follow-up **Check Statements** step.
+- **Max Checks (`max_checks`)**: unified check budget, `0` or more, across every verifier. Blank sends `30` (the API itself checks everything when `max_checks` is omitted; this app always sends a budget so a long draft never costs more than expected). Enter a higher number to check more. Extracted statements and citations past this budget are returned in **Unchecked Items** (`unchecked[]`: `{verifier, index, statement, citation}`), ready to pass into a follow-up **Check Statements** step.
 - **Suggest Edits (`suggest_edits`)**: when `true`, findings with a suggested rewrite also include minimal character-offset replacements (`findings[].suggested_edits`: `{start, end, text, replacement}`) in the response language at no extra check cost.
 
 ### Extract Claims
 
-**Extract Claims** pulls verifiable statements out of **Text** (up to 50,000 characters, or one public web page, Google Doc, PDF, YouTube video, image, or audio URL) or **File** (`.docx`, `.pdf` up to 300 pages with optional **Start Page** / **End Page**, image, or audio up to 10 MB).
+**Extract Claims** pulls verifiable statements out of **Text** (up to 50,000 characters, or one public web page, Google Doc, PDF, YouTube video, image, or audio URL) or **File** (`.docx`, `.pdf` up to 300 pages with optional **Start Page** / **End Page**, `.html`, `.md`, `.txt`, image, or audio up to 10 MB).
 
 - **Focus (`focus`)**: optional hint up to 300 characters (for example, `pricing and headcount`), at no extra check cost. It selects only from statements Lenz already extracted; it never invents or rewrites statements. When nothing matches, `status` is `no_match` with an empty `statements[]` list rather than falling back to unfocused statements.
 - A Zap step has a ~30-second execution ceiling and fetching a slow external URL can approach it; for long web pages, pass the page text directly when you already have it.
@@ -60,7 +60,7 @@ Every account draws from one pool of **checks** (`1 action = 1 check`):
 
 - **Fact check** (`Review a Draft` fact findings and `Check Statements` with `fact`): **1 check** per statement checked. Full four-stage escalations inside `/review` and `/check` are prepaid (**0 extra checks**).
 - **Citation check** (`Review a Draft` citation findings and `Check Statements` with `citation`): **1 check** per checked citation. Sources Lenz could not fetch or read and cached judgments are refunded (**0 checks**).
-- **Internal verifiers (`math`, `visual`, `logic`)**: inside **Review a Draft**, **0 checks** when clean — clean checks pass silently without emitting a finding — and **1 check** only when an issue (`is_issue: true`) is surfaced; standalone **Check Statements** (`math` or `logic`) costs **1 check** per completed item.
+- **Internal verifiers (`math`, `visual`, `logic`)**: inside **Review a Draft**, **0 checks** when clean — clean checks pass silently without emitting a finding — and **1 check** only when an issue is surfaced; standalone **Check Statements** (`math` or `logic`) costs **1 check** per completed item, clean or not.
 - **Extract Claims**: **1 check** per uncached call that returns at least one statement; **0 checks** when no checkable statements are found or on a cache hit (bounded by a 1,000 calls/day limit). Extraction inside **Review a Draft** carries no separate extraction charge.
 - **Per-account verdict cache**: **0 checks** (cache hits return near-instantly). Fact-check verdicts are cached strictly per account — never shared across customers — for **24 hours** by default, and **1 hour** for time-sensitive statements.
 
@@ -73,13 +73,16 @@ For backwards compatibility with existing Zaps, the wire key for the step's cost
 | Field | Where | Values |
 |---|---|---|
 | `status` | Review a Draft, Check Statements | `completed` or `failed` once terminal (`cancelled` jobs map to `failed` with `failure_class: "cancelled"`). If Zapier resumes a step early — for example when a warranted check inside a review emits a `certificate.timestamped` webhook before the review finishes — `status` reflects the in-progress state (`queued`, `assessing`, `verifying`, or `running`) and `message` gives the ID so you can read it later. Filter on `status` = `completed` before acting on results. |
-| `outcome` | Review a Draft, Check Statements | `clean` (no `is_issue: true` findings and no failed checks), `issues_found` (at least one finding has `is_issue: true`), `incomplete` (some checks failed while the rest were clean), or `unchecked`. |
-| `clean` | Review a Draft, Check Statements | `true` when `outcome` is `clean`; `false` otherwise. Note: on **Review a Draft**, if `citations_skipped` is non-empty (`url_input`, `switched_off`, or `insufficient_credits`), `clean` covers only the checks that ran. |
+| `result` | Review a Draft, Check Statements | `incomplete` (a check failed), `issues_found` (at least one finding has `triage` `fix`), `needs_review` (none to fix, at least one to `review`), `clean`, or `unchecked`, in that order of precedence. Empty until the run ends. |
+| `outcome` | Review a Draft, Check Statements | Kept for existing Zaps: `result`, with `needs_review` reported as `issues_found`. New Zaps should use `result`. |
+| `clean` | Review a Draft, Check Statements | `true` when `result` is `clean`; `false` otherwise. Note: on **Review a Draft**, if `citations_skipped` is non-empty (`url_input`, `switched_off`, or `insufficient_credits`), `clean` covers only the checks that ran. |
 | `findings[].verifier` | Review a Draft, Check Statements | `fact`, `citation`, `math`, `visual` (PDF/DOCX uploads on Review a Draft), or `logic`. |
 | `findings[].review_index` (**Review Index**) | Review a Draft, Check Statements | Optional 0-based index within the parent review for this verifier (usable as `review_index` when calling **Check Statements** with `review_id` for `fact`, `citation`, `math`, or `logic`, not `visual`). Empty (`null`) on standalone checks without `review_id` or on `visual` findings. |
 | `findings[].verdict` | Accuracy verifiers (`fact`, `math`, `visual`, `logic`) | `Accurate`, `Mostly accurate`, `Mixed`, `Mostly inaccurate`, `Inaccurate`, or `No Public Record`. `No Public Record` means no public record in the evidence settles the statement — it is an answer, not a failure and not `Inaccurate`. |
 | `findings[].verdict` | Citation verifier (`citation`) | `Supported`, `Partly supported`, `Contradicted`, `Unsupported`, or `Not checked`. |
-| `findings[].is_issue` | Review a Draft, Check Statements | `true` when the finding requires attention before sign-off or publication (`Inaccurate`, `Mostly inaccurate`, `Mixed`, or low-confidence `No Public Record` on accuracy verifiers; `Contradicted`, `Unsupported`, or `Partly supported` with reference mismatches on `citation`; and every surfaced `math`, `visual`, or `logic` finding). Branch on `is_issue` rather than enumerating verdict strings. |
+| `findings[].triage` | Review a Draft, Check Statements | What to do with the finding, from its verdict and confidence together: `fix` (an issue: `Inaccurate` or `Mostly inaccurate` at high or medium confidence, or a citation that is `Contradicted` or `Unsupported`), `review` (needs a closer look: `Mixed`, `No Public Record`, any low-confidence verdict, `Partly supported`), `ok`, or `not_checked`. Branch on `triage` rather than enumerating verdict strings. |
+| `findings[].is_issue` | Review a Draft, Check Statements | Kept for existing Zaps: `true` when `triage` is `fix` or `review`. |
+| `findings[].citation_reason` (**Citation Reason**) | Review a Draft, Check Statements | Why a citation is `Unsupported` (`doi_not_found`, `page_not_found`, `quote_not_in_source`, `not_in_source`, `metadata_mismatch`) or `Not checked` (for example `login_required`, `blocked`, `no_text`). Empty otherwise. |
 | `findings[].passed` | Review a Draft, Check Statements | `true` for `Accurate`, `Mostly accurate`, and `Supported`; `false` for issues; empty when `verdict` is `No Public Record`, `Not checked`, or the check failed. |
 | `findings[].confidence` | Review a Draft, Check Statements | `high`, `medium`, or `low` on accuracy verifiers (reflecting reviewer agreement and certainty, distinct from the 1–10 score shown on full Workbench reports); empty on `citation`. |
 | `findings[].rationale` | Review a Draft, Check Statements | Concise explanation of the finding, leading with the specific fact, figure, date, or source comparison. |
@@ -158,7 +161,7 @@ Every error ends with `(Lenz request <id>)` — include that ID when contacting 
 ```
 [CMS / Google Drive trigger] ──▶ [Lenz: Review a Draft] ──▶ [Paths by Zapier]
   new draft or .docx/.pdf          Max Checks: 30              ├─ clean is true ──▶ publish
-                                   Suggest Edits: true         └─ is_issue ──▶ post findings + Workbench link to Slack
+                                   Suggest Edits: true         └─ otherwise ─▶ post findings + Workbench link to Slack
 ```
 
 1. Trigger when a draft enters review (for example, a new Google Doc, `.docx`/`.pdf` in Drive, or CMS webhook).

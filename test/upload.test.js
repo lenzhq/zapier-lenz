@@ -1074,6 +1074,47 @@ describe('lib/upload.js', () => {
     });
   });
 
+  describe('HTML, Markdown and plain text files', () => {
+    const serve = (type, body, name) =>
+      jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: new Headers({
+          'Content-Type': type,
+          ...(name ? { 'Content-Disposition': `attachment; filename="${name}"` } : {}),
+        }),
+        arrayBuffer: async () => Buffer.from(body),
+      });
+    const get = (url, fetchImpl) => downloadFileUrl(zStub, url, { fetchImpl });
+
+    it.each([
+      ['page.html', 'text/html', 'text/html'],
+      ['page.htm', 'application/octet-stream', 'text/html'],
+      ['notes.md', 'text/plain', 'text/markdown'],
+      ['notes.markdown', 'application/octet-stream', 'text/markdown'],
+      ['NOTES.TXT', 'text/plain; charset=utf-8', 'text/plain'],
+    ])('accepts %s served as %s', async (name, served, expected) => {
+      const res = await get('https://example.com/download', serve(served, 'Revenue grew 12%.', name));
+      expect(res).toMatchObject({ filename: name, contentType: expected });
+    });
+
+    // An expired link or a login page answers 200 with HTML. Reviewing that
+    // page as if it were the draft would charge for, and report on, the wrong
+    // document.
+    it('refuses an unnamed HTML page', async () => {
+      await expect(
+        get('https://example.com/download', serve('text/html', '<html><body>Sign in</body></html>')),
+      ).rejects.toThrow(UNSUPPORTED_FILE_TYPE_MESSAGE);
+    });
+
+    it('still names a file by a supported type the server states, over a text extension', () => {
+      expect(normalizeFilenameAndMime('export.html', 'application/pdf')).toEqual({
+        filename: 'export.html.pdf',
+        contentType: 'application/pdf',
+      });
+    });
+  });
+
   describe('IPv6 ranges that carry or reach internal addresses', () => {
     it.each([
       ['2002:a9fe:a9fe::', '6to4 wrapping 169.254.169.254'],

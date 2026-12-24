@@ -151,6 +151,7 @@ const SAMPLE = {
       cited_reference: '',
       cited_url: '',
       cited_doi: '',
+      citation_reason: '',
       snippet: '',
       error: '',
       failure_reason: '',
@@ -605,7 +606,7 @@ module.exports = {
         type: 'file',
         required: false,
         helpText:
-          'A document, image, or audio file to review (.docx, .pdf up to 300 pages, .png, .jpg, .webp, .mp3, .m4a, .wav, .ogg, .webm up to 10 MB) passed from a previous step or as a public HTTPS link. PDF and DOCX uploads also check figures, charts, and tables against the text. Provide either Text or File, not both.',
+          'A document, image, or audio file to review (.docx, .pdf up to 300 pages, .html, .md, .txt, .png, .jpg, .webp, .mp3, .m4a, .wav, .ogg, .webm up to 10 MB) passed from a previous step or as a public HTTPS link. PDF and DOCX uploads also check figures, charts, and tables against the text. Provide either Text or File, not both.',
       },
       {
         key: 'start_page',
@@ -631,7 +632,7 @@ module.exports = {
         required: false,
         placeholder: '30',
         helpText:
-          'Maximum number of checks to run across all five verifiers (fact, citation, math, visual on PDF/DOCX uploads, and logic), from 0 to 100. Leave blank for 30; numbers above 100 count as 100. Fact and checked citation findings cost 1 check each; clean math, visual, and logic checks pass silently at 0 checks and cost 1 check only when an issue is surfaced. Any extracted statements or citations beyond this budget are listed in Unchecked Items so a follow-up Check Statements step can run them. Checks Charged reports what the review spent.',
+          'Maximum number of checks to run across all five verifiers (fact, citation, math, visual on PDF/DOCX uploads, and logic), 0 or more. Leave blank for 30; to check everything in a long draft, enter a higher number. Fact and checked citation findings cost 1 check each; clean math, visual, and logic checks pass silently at 0 checks and cost 1 check only when an issue is surfaced. Any extracted statements or citations beyond this budget are listed in Unchecked Items so a follow-up Check Statements step can run them. Checks Charged reports what the review spent.',
       },
       {
         key: 'verifiers',

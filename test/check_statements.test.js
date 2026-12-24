@@ -1290,3 +1290,33 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
     });
   });
 });
+
+describe('citation_reason', () => {
+  const { shapeFinding, FINDING_CHILDREN } = require('../lib/shapes');
+  const finding = (citation, verdict) => ({ verifier: 'citation', status: 'completed', verdict, citation });
+
+  it('says why a citation is unsupported or not checked', () => {
+    expect(shapeFinding(finding({ reason: 'doi_not_found' }, 'Unsupported')).citation_reason).toBe('doi_not_found');
+    expect(shapeFinding(finding({ reason: 'login_required' }, 'Not checked')).citation_reason).toBe('login_required');
+  });
+
+  it('is present and empty when there is no reason, and on other verifiers', () => {
+    expect(shapeFinding(finding({ reason: null }, 'Supported')).citation_reason).toBe('');
+    expect(shapeFinding({ verifier: 'fact', verdict: 'Accurate' }).citation_reason).toBe('');
+  });
+
+  it('can be mapped', () => {
+    expect(FINDING_CHILDREN).toContainEqual({ key: 'citation_reason', label: 'Citation Reason' });
+  });
+});
+
+// POST /check charges every completed math or logic item, clean or not. Only
+// inside a review are clean ones free.
+it('Check Statements states a check cost for math and logic', () => {
+  const field = App.creates.check_statements.operation.inputFields.find((f) => f.key === 'verifier');
+  for (const value of ['math', 'logic']) {
+    const { label } = field.choices.find((c) => c.value === value);
+    expect(label).toContain('1 check per statement');
+    expect(label).not.toMatch(/0 checks/);
+  }
+});

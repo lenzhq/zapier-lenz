@@ -3,6 +3,14 @@
 User-facing changes to the Lenz integration for Zapier. Build and release
 mechanics live in [README.md](README.md#building-and-pushing).
 
+## [Unreleased]
+
+- Fix: **Check Statements** said Math and Logic cost 0 checks when clean. They cost 1 check per statement, clean or not. (Inside **Review a Draft**, clean ones are still 0.)
+- Update: **Max Checks** on **Review a Draft** no longer stops at 100. A number above 100 used to be lowered to 100; it is now used as entered, so a Zap set above 100 can check, and cost, more than before. Blank is still 30.
+- Feature: **Review a Draft** and **Extract Claims** accept `.html`, `.htm`, `.md`, `.markdown` and `.txt` files.
+- Feature: findings carry **Citation Reason** (`citation_reason`): why a citation is `Unsupported` (for example `doi_not_found`, `quote_not_in_source`) or `Not checked` (for example `login_required`).
+- Docs: the README describes `triage` and `result` as Lenz computes them.
+
 ## 4.2.0 (2026-12-16)
 
 ### Features
