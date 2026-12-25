@@ -3,7 +3,7 @@
 User-facing changes to the Lenz integration for Zapier. Build and release
 mechanics live in [README.md](README.md#building-and-pushing).
 
-## [Unreleased]
+## 5.0.0 (2026-12-25)
 
 - Feature: **Continue Review** action. Runs the items a completed or cancelled review left unchecked and returns the updated review, in the same output as **Review a Draft**. Choose items by **Item IDs** or by **Verifiers**, or leave both blank to run everything that remains. Costs 0 checks when nothing eligible remains.
 - Feature: **Review a Draft** and **Find Review** output **Item ID** on findings and unchecked items, **Pending Verifiers**, and the review's continuation status, counts and checks charged (`continuation_*`). **Review Index** is still sent for existing Zaps; new Zaps should use **Item ID** with **Continue Review**.
