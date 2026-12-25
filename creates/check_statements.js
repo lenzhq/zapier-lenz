@@ -59,6 +59,7 @@ const SAMPLE = {
   findings: [
     {
       index: 0,
+      item_id: '',
       review_index: 0,
       verifier: 'fact',
       statement: 'The EU AI Act entered into force in March 2024.',
@@ -163,7 +164,9 @@ const fromSignedCheck = (bundle) => {
   return { output: shapeCheck(checkId, checkPayload) };
 };
 
-const parseItems = (z, inputData, verifier = 'fact', reviewId = '') => {
+const ALLOWED_CHECK_VERIFIERS = new Set(['fact', 'citation']);
+
+const parseItems = (inputData, verifier = 'fact') => {
   const out = [];
   const itemKeys = verifier === 'citation' ? ['url', 'doi', 'cite'] : ['context', 'url', 'doi', 'cite'];
   if (Array.isArray(inputData.items)) {
@@ -173,26 +176,8 @@ const parseItems = (z, inputData, verifier = 'fact', reviewId = '') => {
         if (s) out.push({ statement: s });
       } else if (isObject(row)) {
         const statement = typeof row.statement === 'string' ? row.statement.trim() : '';
-        let reviewIdx;
-        if (row.review_index !== undefined && row.review_index !== null) {
-          const rawIdx = String(row.review_index).trim();
-          if (rawIdx !== '') {
-            if (!reviewId) {
-              throw new z.errors.HaltedError('Item Review Index requires a Review ID.');
-            }
-            const idx = Number(rawIdx);
-            if (!/^\d+$/.test(rawIdx) || !Number.isSafeInteger(idx)) {
-              throw new z.errors.HaltedError(
-                `Item Review Index must be a non-negative whole number, got "${rawIdx}".`,
-              );
-            }
-            reviewIdx = idx;
-          }
-        }
-        if (!statement && reviewIdx === undefined) continue;
-        const item = {};
-        if (statement) item.statement = statement;
-        if (reviewIdx !== undefined) item.review_index = reviewIdx;
+        if (!statement) continue;
+        const item = { statement };
         for (const k of itemKeys) {
           if (typeof row[k] === 'string' && row[k].trim()) {
             item[k] = row[k].trim();
@@ -235,7 +220,6 @@ const checkKey = (z, bundle, input, callbackUrl) => {
   ];
   if (input.context) parts.push(`ctx:${input.context}`);
   if (input.exclude_sources) parts.push(`excl:${JSON.stringify(input.exclude_sources)}`);
-  if (input.review_id) parts.push(`rev:${input.review_id}`);
   return replayKey(z, bundle, parts, HOUR_MS);
 };
 
@@ -244,14 +228,22 @@ const perform = async (z, bundle) => {
   const client = lenzClient(bundle);
   const inputData = bundle.inputData || {};
 
+  const rawVerifier = typeof inputData.verifier === 'string' ? inputData.verifier.trim().toLowerCase() : '';
+  const verifier = rawVerifier || 'fact';
+  if (!ALLOWED_CHECK_VERIFIERS.has(verifier)) {
+    const msg = `Check Statements runs the fact or citation verifier, not "${inputData.verifier}". For math or logic, use Review a Draft with Verifiers set to math or logic.`;
+    if (isSample) {
+      throw new z.errors.Error(msg, 'InvalidInput', 422);
+    }
+    throw new z.errors.HaltedError(msg);
+  }
+
   if (isSample) {
     await requireWebhookSecretWhileTesting(z, client, ACTION_LABEL);
     return structuredClone(SAMPLE);
   }
 
-  const verifier = inputData.verifier || 'fact';
-  const reviewId = typeof inputData.review_id === 'string' ? inputData.review_id.trim() : '';
-  const items = parseItems(z, inputData, verifier, reviewId);
+  const items = parseItems(inputData, verifier);
   if (items.length === 0) {
     throw new z.errors.HaltedError('Provide at least one statement in Items or Statement.');
   }
@@ -270,7 +262,7 @@ const perform = async (z, bundle) => {
     ? toBool(inputData.suggest_edits) || toBool(inputData.suggestEdits)
     : toBool(inputData.suggestRewrite);
   const sharedContext =
-    verifier !== 'citation' && typeof inputData.shared_context === 'string' ? inputData.shared_context.trim() : '';
+    verifier === 'fact' && typeof inputData.shared_context === 'string' ? inputData.shared_context.trim() : '';
   const supplied = mapSuppliedSources(inputData.supplied_sources);
   const excludeSources =
     verifier === 'fact' && Array.isArray(inputData.exclude_sources)
@@ -282,7 +274,6 @@ const perform = async (z, bundle) => {
   const input = {
     verifier,
     wait: false,
-    ...(reviewId ? { review_id: reviewId } : {}),
     items,
     ...(sharedContext ? { context: sharedContext } : {}),
     ...(suggestEdits ? { suggestEdits: true } : {}),
@@ -339,7 +330,7 @@ module.exports = {
   display: {
     label: 'Check Statements',
     description:
-      'Checks up to 20 statements with the fact, citation, math, or logic verifier and returns the findings.',
+      'Checks up to 20 statements or statement-source pairs with the fact or citation verifier and returns the findings.',
   },
   operation: {
     inputFields: [
@@ -351,18 +342,9 @@ module.exports = {
         choices: [
           { value: 'fact', sample: 'fact', label: 'Fact — check factual accuracy against independent sources (1 check per statement)' },
           { value: 'citation', sample: 'citation', label: 'Citation — check whether cited sources support statements (1 check per checked citation)' },
-          { value: 'math', sample: 'math', label: 'Math — check arithmetic, percentages, totals, and units (1 check per statement)' },
-          { value: 'logic', sample: 'logic', label: 'Logic — check internal logical consistency (1 check per statement)' },
         ],
-        helpText: 'Which verifier to run on the submitted statements. Leave blank for Fact.',
-      },
-      {
-        key: 'review_id',
-        label: 'Review ID',
-        type: 'string',
-        required: false,
         helpText:
-          'Optional Review ID of an existing review. Inherits its language, excluded sources, supplied sources, and context, and records completed findings on the review.',
+          'Which verifier to run on the submitted statements. Leave blank for Fact. For math or logic, use Review a Draft with Verifiers set to math or logic. To check the remaining items on a review, use Continue Review.',
       },
       {
         key: 'text',
@@ -380,21 +362,14 @@ module.exports = {
             key: 'statement',
             label: 'Statement',
             type: 'text',
-            helpText: 'The statement to check (optional when Review ID and Review Index are set).',
+            helpText: 'The statement to check.',
           },
           {
             key: 'context',
             label: 'Context',
             type: 'text',
             helpText:
-              'Optional context for this statement: brief entity or scope disambiguation (up to 1,000 characters, not evidence) for Fact, or surrounding text/table context (up to 10,000 characters) for Math and Logic.',
-          },
-          {
-            key: 'review_index',
-            label: 'Review Index',
-            type: 'integer',
-            helpText:
-              'Optional 0-based index within the parent review for this verifier (with Review ID; usable for fact, citation, math, and logic, not visual).',
+              'Optional context for this statement: brief entity or scope disambiguation (up to 1,000 characters, not evidence). Fact only; ignored on Citation.',
           },
           {
             key: 'url',
@@ -434,7 +409,7 @@ module.exports = {
         type: 'text',
         required: false,
         helpText:
-          'Optional shared context applied to any statement without its own item Context: brief entity or scope disambiguation (up to 1,000 characters, not evidence) for Fact, or surrounding text/table context (up to 10,000 characters) for Math and Logic.',
+          'Optional shared context applied to any statement without its own item Context: brief entity or scope disambiguation (up to 1,000 characters, not evidence). Fact only; ignored on Citation.',
       },
       {
         key: 'exclude_sources',

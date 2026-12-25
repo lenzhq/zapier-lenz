@@ -352,7 +352,7 @@ module.exports = {
     // labels. This description is the only place a user building a Filter on
     // Status can learn what to compare against.
     description:
-      'Extracts the verifiable statements from text, an uploaded file, or a public web page, Google Doc, PDF, YouTube video, image, or audio URL, without checking them. Costs 1 check when at least one statement is extracted and not cached (0 checks when none are found or cached). Status is "ready" when statements were found, "not_a_claim" when none were (or when Locate left all of them out), or "no_match" when a Focus excluded all of them.',
+      'Extracts the verifiable factual statements from text, an uploaded file, or a public web page, Google Doc, PDF, YouTube video, image, or audio URL, without checking them. To check a whole document across all six verifiers, use Review a Draft. Costs 1 check when at least one statement is extracted and not cached (0 checks when none are found or cached). Status is "ready" when statements were found, "not_a_claim" when none were (or when Locate left all of them out), or "no_match" when a Focus excluded all of them.',
   },
   operation: {
     inputFields: [
@@ -362,7 +362,7 @@ module.exports = {
         type: 'text',
         required: false,
         helpText:
-          "The text to extract statements from (up to 50,000 characters), or a single public web page, Google Doc, PDF, YouTube video, image, or audio URL. Lenz reads the page, a Google Doc, a PDF (.pdf), a YouTube video's transcript, an image (.png, .jpg, .jpeg, .webp), or an audio recording (.mp3, .m4a, .wav, .ogg, .webm), and extracts the statements from its first 50,000 characters; pages behind a login can't be read. A Zap step has 30 seconds and a page read can take longer, so for a long page send its text instead. Provide either Text or File, not both.",
+          "The text to extract factual statements from (up to 50,000 characters), or a single public web page, Google Doc, PDF, YouTube video, image, or audio URL. Lenz reads the page, a Google Doc, a PDF (.pdf), a YouTube video's transcript, an image (.png, .jpg, .jpeg, .webp), or an audio recording (.mp3, .m4a, .wav, .ogg, .webm), and extracts the factual statements from its first 50,000 characters; pages behind a login can't be read. A Zap step has 30 seconds and a page read can take longer, so for a long page send its text instead. Provide either Text or File, not both.",
       },
       {
         key: 'file',
@@ -370,7 +370,7 @@ module.exports = {
         type: 'file',
         required: false,
         helpText:
-          'A file (.docx, .pdf up to 300 pages, .html, .md, .txt, .png, .jpg, .webp, .mp3, .m4a, .wav, .ogg, or .webm, up to 10 MB) to extract statements from instead of Text. Provide either Text or File, not both.',
+          'A file (.docx, .pdf up to 300 pages, .html, .md, .txt, .png, .jpg, .webp, .mp3, .m4a, .wav, .ogg, or .webm, up to 10 MB) to extract factual statements from instead of Text. Provide either Text or File, not both.',
       },
       {
         key: 'start_page',

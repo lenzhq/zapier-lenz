@@ -22,8 +22,13 @@ const {
   EMPTY_COVERAGE,
   EMPTY_TRIAGE_COUNTS,
   TRIAGE_COUNT_FIELDS,
+  EMPTY_CONTINUATION,
+  CONTINUATION_FIELDS,
+  ALL_VERIFIERS,
+  parseVerifiers,
   isFindingIssue,
   shapeFinding,
+  shapeContinuation,
   statCount,
   triageCounts,
   shapeWarnings,
@@ -34,6 +39,7 @@ const {
   isTerminal,
   outputStatus,
   jobFailure,
+  optionalInteger,
   checksLimit,
   DEFAULT_MAX_CHECKS,
 } = require('../lib/jobs');
@@ -50,8 +56,6 @@ const {
 const ACTION_LABEL = 'Review a Draft';
 const MAX_CONTEXT_CHARS = 1500;
 const MAX_EXCLUDE_SOURCES = 20;
-const ALL_VERIFIERS = ['fact', 'citation', 'math', 'visual', 'logic', 'reference'];
-const ALLOWED_VERIFIERS = new Set(ALL_VERIFIERS);
 
 const parseExcludeSources = (raw) =>
   Array.isArray(raw)
@@ -60,30 +64,6 @@ const parseExcludeSources = (raw) =>
         .filter(Boolean)
         .sort()
     : [];
-
-const parseVerifiers = (raw) => {
-  if (raw === undefined || raw === null) return { verifiers: [], invalid: [] };
-  const rawItems = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : [raw];
-  const chosen = new Set();
-  const invalid = [];
-  for (const item of rawItems) {
-    if (typeof item !== 'string') {
-      invalid.push(String(item));
-      continue;
-    }
-    const clean = item.trim().toLowerCase();
-    if (!clean) continue;
-    if (ALLOWED_VERIFIERS.has(clean)) {
-      chosen.add(clean);
-    } else {
-      invalid.push(clean);
-    }
-  }
-  return {
-    verifiers: ALL_VERIFIERS.filter((v) => chosen.has(v)),
-    invalid,
-  };
-};
 
 // Every key on every branch, so a Filter built on the sample behaves the same
 // on a live run whichever way the review ends (see test/schema.test.js).
@@ -94,6 +74,8 @@ const EMPTY_RESULT = {
   finding_count: 0,
   findings: [],
   unchecked: [],
+  pending_verifiers: [],
+  ...EMPTY_CONTINUATION,
   issue_count: 0,
   issues: [],
   citation_issue_count: 0,
@@ -129,6 +111,7 @@ const SAMPLE = {
   findings: [
     {
       index: 0,
+      item_id: 'itm_sample_fact_0',
       review_index: 0,
       verifier: 'fact',
       statement: 'The EU AI Act entered into force in March 2024.',
@@ -165,6 +148,8 @@ const SAMPLE = {
     },
   ],
   unchecked: [],
+  pending_verifiers: [],
+  ...EMPTY_CONTINUATION,
   issue_count: 1,
   issues: [
     {
@@ -212,6 +197,7 @@ const SAMPLE = {
 const shapeUncheckedItem = (row) => {
   const item = isObject(row) ? row : {};
   return {
+    item_id: typeof item.item_id === 'string' ? item.item_id : '',
     verifier: typeof item.verifier === 'string' ? item.verifier : '',
     index: typeof item.index === 'number' ? item.index : 0,
     statement: typeof item.statement === 'string' ? item.statement : '',
@@ -228,6 +214,9 @@ const shapeReview = (reviewId, review) => {
   const rawFindings = Array.isArray(r.findings) ? r.findings.filter(isObject) : [];
   const findings = rawFindings.map(shapeFinding);
   const unchecked = Array.isArray(r.unchecked) ? r.unchecked.map(shapeUncheckedItem) : [];
+  const pendingVerifiers = Array.isArray(r.pending_verifiers)
+    ? r.pending_verifiers.filter((v) => typeof v === 'string' && v.trim()).map((v) => v.trim())
+    : [];
   const warnings = shapeWarnings(r.warnings);
   const citationSkipWarning = warnings.find(
     (w) => w.verifier === 'citation' && w.code && w.code !== 'limit_exceeded',
@@ -284,6 +273,8 @@ const shapeReview = (reviewId, review) => {
     finding_count: findings.length,
     findings,
     unchecked,
+    pending_verifiers: pendingVerifiers,
+    ...shapeContinuation(r.continuation),
     issue_count: issues.length,
     issues,
     citation_issue_count: citationIssues.length,
@@ -488,6 +479,14 @@ const perform = async (z, bundle) => {
     );
   }
 
+  const rawMaxChecks = inputData.max_checks ?? inputData.maxChecks;
+  const parsedMaxChecks = optionalInteger(rawMaxChecks);
+  if (parsedMaxChecks !== undefined && parsedMaxChecks < 1) {
+    failInput(
+      `Max Checks must be 1 or more (received ${parsedMaxChecks}). To extract factual statements without checking them, use Extract Claims.`,
+    );
+  }
+
   // Editor testing never runs a real two-to-four-minute review and never
   // spends credits: only the free webhook-secret check, then the sample.
   if (isSample) {
@@ -639,7 +638,7 @@ module.exports = {
         required: false,
         placeholder: '30',
         helpText:
-          'Maximum number of checks to run across all six verifiers (fact, citation, math, visual on PDF/DOCX uploads, logic, and reference), 0 or more. Leave blank for 30; to check everything in a long draft, enter a higher number. Fact and checked citation findings cost 1 check each; clean math, visual, logic, and reference checks pass silently at 0 checks and cost 1 check only when an issue is surfaced. Any extracted statements or citations beyond this budget are listed in Unchecked Items so a follow-up Check Statements step can run them. Checks Charged reports what the review spent.',
+          'Maximum number of checks to run across all six verifiers (fact, citation, math, visual on PDF/DOCX uploads, logic, and reference), 1 or more. Leave blank for 30; to check everything in a long draft, enter a higher number. Fact and checked citation findings cost 1 check each; clean math, visual, logic, and reference checks pass silently at 0 checks and cost 1 check only when an issue is surfaced. Any extracted statements or citations beyond this budget are listed in Unchecked Items so a follow-up Continue Review step can run them. To extract factual statements without checking them, use Extract Claims. Checks Charged reports what the review spent.',
       },
       {
         key: 'verifiers',
@@ -718,12 +717,15 @@ module.exports = {
         label: 'Unchecked Items',
         list: true,
         children: [
+          { key: 'item_id', label: 'Item ID' },
           { key: 'verifier', label: 'Verifier' },
           { key: 'index', label: 'Index', type: 'integer' },
           { key: 'statement', label: 'Statement' },
           { key: 'citation', label: 'Citation' },
         ],
       },
+      { key: 'pending_verifiers', label: 'Pending Verifiers', list: true },
+      ...CONTINUATION_FIELDS,
       { key: 'issue_count', label: 'Issue Count', type: 'integer' },
       {
         key: 'issues',

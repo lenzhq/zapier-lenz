@@ -6,6 +6,7 @@ const verifyClaim = require('./creates/verify_claim');
 const assess = require('./creates/assess');
 const extractClaims = require('./creates/extract_claims');
 const reviewDraft = require('./creates/review_draft');
+const continueReview = require('./creates/continue_review');
 const checkCitations = require('./creates/check_citations');
 const checkStatements = require('./creates/check_statements');
 const exportReview = require('./creates/export_review');
@@ -43,6 +44,7 @@ module.exports = {
 
   creates: {
     [reviewDraft.key]: reviewDraft,
+    [continueReview.key]: continueReview,
     [extractClaims.key]: extractClaims,
     [checkStatements.key]: checkStatements,
     [exportReview.key]: exportReview,

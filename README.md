@@ -16,9 +16,9 @@ New Zaps build on three actions, matching the Lenz API (`POST /api/v1/review`, `
 
 | Action | Maps to | Returns |
 |---|---|---|
-| **Review a Draft** | `POST /api/v1/review`, `/api/v1/review/file` | Whole-document review across all six verifiers (`fact`, `citation`, `math`, `visual`, `logic`, `reference`). Returns `clean`, `outcome`, `findings[]` (with optional span replacements in `suggested_edits`), `unchecked[]` for items beyond `Max Checks`, and `credits_charged` (**Checks Charged**). Runs via Zapier's signed callback. |
-| **Extract Claims** | `POST /api/v1/extract`, `/api/v1/extract/file` | Atomic, self-contained verifiable statements extracted from text, a URL, or a file without checking them: `status`, `statement` (**Primary Statement**), `statements[]`, and `language`. Useful before fanning out to **Check Statements** with custom filters or per-statement context. |
-| **Check Statements** | `POST /api/v1/check` | Runs one verifier (`fact`, `citation`, `math`, or `logic`) on 1 to 20 statements or statement–source pairs. Returns `clean`, `outcome`, `findings[]`, `finding_count`, `issue_count`, and `credits_charged` (**Checks Charged**). Runs via Zapier's signed callback. |
+| **Review a Draft** | `POST /api/v1/review`, `/api/v1/review/file` | Whole-document review across all six verifiers (`fact`, `citation`, `math`, `visual`, `logic`, `reference`). Returns `clean`, `outcome`, `findings[]` (with optional span replacements in `suggested_edits`), `unchecked[]` for items beyond `Max Checks`, `pending_verifiers`, and `credits_charged` (**Checks Charged**). Runs via Zapier's signed callback. |
+| **Extract Claims** | `POST /api/v1/extract`, `/api/v1/extract/file` | Atomic, self-contained verifiable factual statements extracted from text, a URL, or a file without checking them: `status`, `statement` (**Primary Statement**), `statements[]`, and `language`. Useful before fanning out to **Check Statements** with custom filters or per-statement context. |
+| **Check Statements** | `POST /api/v1/check` | Runs one verifier (`fact` or `citation`) on 1 to 20 statements or statement–source pairs. Returns `clean`, `outcome`, `findings[]`, `finding_count`, `issue_count`, and `credits_charged` (**Checks Charged**). Runs via Zapier's signed callback. |
 
 Around them:
 
@@ -27,6 +27,7 @@ Around them:
 | **New Review Completed** | Trigger | `GET /api/v1/reviews?status=completed` | One item per completed review started from Zapier, n8n or the API, newest first: `review_id`, `result`, `clean`, and the counts from `stats`. No findings: add **Find Review** for those. |
 | **Find Review** | Search | `GET /api/v1/reviews/{id}` | The same output as **Review a Draft**, for a review found by its Review ID. |
 | **Find Check** | Search | `GET /api/v1/checks/{id}` | The same output as **Check Statements**, for a check found by its Check ID. |
+| **Continue Review** | Action | `POST /api/v1/reviews/{review_id}/continue` | The updated review, in the same output as **Review a Draft**, after running items the review left unchecked. |
 | **Export Review** | Action | `GET /api/v1/reviews/{id}/export` | The completed review as a Zapier **File**: `docx` (the draft with the findings marked) or `pdf` (the sign-off report), plus `filename`, `content_type`, `format`, and, for Word, `source` (`original` or `rebuilt`). |
 
 ### Review a Draft
@@ -44,12 +45,21 @@ Around them:
   - `visual` — checks figures, charts, and tables in `.pdf` and `.docx` uploads against the surrounding prose.
   - `logic` — checks closed-book internal logical consistency across the document.
   - `reference` — checks internal cross-references across the document for missing or misdirected sections, clauses, schedules, tables, and figures.
-- **Max Checks (`max_checks`)**: unified check budget, `0` or more, across every verifier. Blank sends `30` (the API itself checks everything when `max_checks` is omitted; this app always sends a budget so a long draft never costs more than expected). Enter a higher number to check more. Extracted statements and citations past this budget are returned in **Unchecked Items** (`unchecked[]`: `{verifier, index, statement, citation}`), ready to pass into a follow-up **Check Statements** step.
+- **Max Checks (`max_checks`)**: unified check budget, `1` or more, across every verifier. Blank sends `30` (the API itself checks everything when `max_checks` is omitted; this app always sends a budget so a long draft never costs more than expected). Enter a higher number to check more. `0` is rejected: to extract factual statements without checking them, use **Extract Claims**. Extracted statements and citations past this budget are returned in **Unchecked Items** (`unchecked[]`: `{item_id, verifier, index, statement, citation}`), ready for a follow-up **Continue Review** step.
 - **Suggest Edits (`suggest_edits`)**: when `true`, findings with a suggested rewrite also include minimal character-offset replacements (`findings[].suggested_edits`: `{start, end, text, replacement}`) in the response language at no extra check cost.
+
+### Continue Review
+
+**Continue Review** runs items that a completed or cancelled review left unchecked, and returns the updated review in the same shape as **Review a Draft** and **Find Review**:
+
+- **Review ID (`review_id`)**: the review's ID or Workbench link. The continuation inherits the original review's `visibility`, `language`, `supplied_sources`, and `exclude_sources`.
+- **Item IDs (`item_ids`) or Verifiers (`verifiers`)**, never both: up to 200 `item_id` values from `unchecked[]` or from failed `findings[]` that were not charged, or a subset of the six verifiers. Leave both blank to run everything left in `unchecked[]` and resume discovery for any verifier in `pending_verifiers`.
+- **Max Checks (`max_checks`)**: the most checks this continuation may run, `1` or more. Blank runs all eligible items.
+- When nothing eligible remains, the step returns the review immediately and costs **0 checks**. A continuation that outlasts the step is picked up again every 45 seconds until it completes.
 
 ### Extract Claims
 
-**Extract Claims** pulls verifiable statements out of **Text** (up to 50,000 characters, or one public web page, Google Doc, PDF, YouTube video, image, or audio URL) or **File** (`.docx`, `.pdf` up to 300 pages with optional **Start Page** / **End Page**, `.html`, `.md`, `.txt`, image, or audio up to 10 MB).
+**Extract Claims** pulls verifiable factual statements out of **Text** (up to 50,000 characters, or one public web page, Google Doc, PDF, YouTube video, image, or audio URL) or **File** (`.docx`, `.pdf` up to 300 pages with optional **Start Page** / **End Page**, `.html`, `.md`, `.txt`, image, or audio up to 10 MB). It does not check them. To check a whole document across all six verifiers, use **Review a Draft**.
 
 - **Focus (`focus`)**: optional hint up to 300 characters (for example, `pricing and headcount`), at no extra check cost. It selects only from statements Lenz already extracted; it never invents or rewrites statements. When nothing matches, `status` is `no_match` with an empty `statements[]` list rather than falling back to unfocused statements.
 - **Locate (`locate`)**: when `true`, keeps only the statements Lenz can trace back to the input and returns where each is made in **Locations** (`locations[]`: `{statement, positions[]}`, each position `{start, end, text}`; on a file `start`/`end` are `null` and `text` is the matched passage). A statement found nowhere in the input, or with a different figure, is dropped; if that leaves none, `status` is `not_a_claim` and `message` says Locate may be why. If Lenz cannot locate the statements, all of them are returned, `locations` is empty and `message` says so. Off by default; adds a few seconds.
@@ -57,11 +67,10 @@ Around them:
 
 ### Check Statements
 
-**Check Statements** runs a single verifier (`fact`, `citation`, `math`, or `logic`) on a single **Statement** (`text`) or up to 20 line items in **Items** (`items[]`):
+**Check Statements** runs a single verifier (`fact` or `citation`) on a single **Statement** (`text`) or up to 20 line items in **Items** (`items[]`). It is stateless: to check the remaining items on a review, use **Continue Review**.
 
-- **Verifier (`verifier`)**: `fact` (default), `citation`, `math`, or `logic`. Fact checking is unified and adaptive — there is no `depth` parameter, and full four-stage investigations run automatically when needed at no extra check cost.
-- **Review ID (`review_id`) and Review Index (`items[].review_index`)**: attach checks to an existing review (for example, checking overflow rows from `Review a Draft`'s `unchecked[]`). Passing `review_id` inherits that review's language, context, excluded sources, and supplied sources, and records completed findings onto the review in the Workbench.
-- **Shared Context (`shared_context`) and per-item Context (`items[].context`)**: entity or scope disambiguation up to 1,000 characters for `fact` (used to frame the statement, never treated as evidence), or surrounding prose and tables up to 10,000 characters for `math` and `logic`. Ignored on `citation`.
+- **Verifier (`verifier`)**: `fact` (default) or `citation`. For `math` or `logic`, use **Review a Draft** with **Verifiers** set to `math` or `logic`. Fact checking is unified and adaptive — there is no `depth` parameter, and full four-stage investigations run automatically when needed at no extra check cost.
+- **Shared Context (`shared_context`) and per-item Context (`items[].context`)**: entity or scope disambiguation up to 1,000 characters for `fact` (used to frame the statement, never treated as evidence). Ignored on `citation`.
 - **Exclude Sources (`exclude_sources`)**: up to 20 HTTP(S) URLs, DOIs, or bare domains (`example.com`) excluded from web evidence when `verifier` is `fact` — useful when checking your own published page so Lenz does not cite the draft back to itself.
 - **Citation item fields**: when `verifier` is `citation`, each item accepts `statement` plus `url`, `doi`, `cite`, `item_source_text`, and `item_published_date` (`YYYY-MM-DD`).
 
@@ -78,9 +87,10 @@ Around them:
 
 Every account draws from one pool of **checks** (`1 action = 1 check`):
 
-- **Fact check** (`Review a Draft` fact findings and `Check Statements` with `fact`): **1 check** per statement checked. Full four-stage escalations inside `/review` and `/check` are prepaid (**0 extra checks**).
-- **Citation check** (`Review a Draft` citation findings and `Check Statements` with `citation`): **1 check** per checked citation. Sources Lenz could not fetch or read and cached judgments are refunded (**0 checks**).
-- **Internal verifiers (`math`, `visual`, `logic`, `reference`)**: inside **Review a Draft**, **0 checks** when clean — clean checks pass silently without emitting a finding — and **1 check** only when an issue is surfaced; standalone **Check Statements** (`math` or `logic`) costs **1 check** per completed item, clean or not.
+- **Fact check** (`Review a Draft` and `Continue Review` fact findings, and `Check Statements` with `fact`): **1 check** per statement checked. Full four-stage escalations inside `/review` and `/check` are prepaid (**0 extra checks**).
+- **Citation check** (`Review a Draft` and `Continue Review` citation findings, and `Check Statements` with `citation`): **1 check** per checked citation. Sources Lenz could not fetch or read and cached judgments are refunded (**0 checks**).
+- **Internal verifiers (`math`, `visual`, `logic`, `reference`)**: inside **Review a Draft** and **Continue Review**, **0 checks** when clean — clean checks pass silently without emitting a finding — and **1 check** only when an issue is surfaced.
+- **Continue Review**: charges only for what the continuation newly checks, at the rates above; **0 checks** when nothing eligible remains.
 - **Extract Claims**: **1 check** per uncached call that returns at least one statement; **0 checks** when no checkable statements are found or on a cache hit (bounded by a 1,000 calls/day limit). Extraction inside **Review a Draft** carries no separate extraction charge.
 - **Per-account verdict cache**: **0 checks** (cache hits return near-instantly). Fact-check verdicts are cached strictly per account — never shared across customers — for **24 hours** by default, and **1 hour** for time-sensitive statements.
 
@@ -88,7 +98,7 @@ For backwards compatibility with existing Zaps, the wire key for the step's cost
 
 ## Findings and filter values
 
-**Review a Draft** and **Check Statements** emit the same `findings[]` item shape. Every declared output field is present on every result — empty (`""`, `[]`, `0`, or `false`) rather than omitted when it does not apply — because Zapier's **Filter** treats "does not exist" and "is empty" as different conditions.
+**Review a Draft** and **Check Statements** emit the same `findings[]` item shape. **Continue Review** and **Find Review** return the same output as **Review a Draft**, so its rows below apply to them too. Every declared output field is present on every result — empty (`""`, `[]`, `0`, or `false`) rather than omitted when it does not apply — because Zapier's **Filter** treats "does not exist" and "is empty" as different conditions.
 
 | Field | Where | Values |
 |---|---|---|
@@ -96,8 +106,9 @@ For backwards compatibility with existing Zaps, the wire key for the step's cost
 | `result` | Review a Draft, Check Statements | `incomplete` (a check failed), `issues_found` (at least one finding has `triage` `fix`), `needs_review` (none to fix, at least one to `review`), `clean`, or `unchecked`, in that order of precedence. Empty until the run ends. |
 | `outcome` | Review a Draft, Check Statements | Kept for existing Zaps: `result`, with `needs_review` reported as `issues_found`. New Zaps should use `result`. |
 | `clean` | Review a Draft, Check Statements | `true` when `result` is `clean`; `false` otherwise. Note: on **Review a Draft**, if `citations_skipped` is non-empty (`url_input`, `switched_off`, or `insufficient_credits`), `clean` covers only the checks that ran. |
-| `findings[].verifier` | Review a Draft, Check Statements | `fact`, `citation`, `math`, `visual` (PDF/DOCX uploads on Review a Draft), `logic`, or `reference` (Review a Draft). |
-| `findings[].review_index` (**Review Index**) | Review a Draft, Check Statements | Optional 0-based index within the parent review for this verifier (usable as `review_index` when calling **Check Statements** with `review_id` for `fact`, `citation`, `math`, or `logic`, not `visual` or `reference`). Empty (`null`) on standalone checks without `review_id` or on `visual`/`reference` findings. |
+| `findings[].verifier` | Review a Draft, Check Statements | `fact` or `citation`; on Review a Draft also `math`, `visual` (PDF/DOCX uploads), `logic`, or `reference`. |
+| `findings[].item_id` (**Item ID**) | Review a Draft | The item's ID within the review (`itm_...`). Pass the ID of a failed finding that was not charged to **Continue Review** to run it again. |
+| `findings[].review_index` (**Review Index**) | Review a Draft, Check Statements | Kept for existing Zaps: 0-based index within the review for this verifier. New Zaps should use `item_id` with **Continue Review**. Empty (`null`) on standalone checks or on `visual`/`reference` findings. |
 | `findings[].verdict` | Accuracy verifiers (`fact`, `math`, `visual`, `logic`, `reference`) | `Accurate`, `Mostly accurate`, `Mixed`, `Mostly inaccurate`, `Inaccurate`, or `No Public Record`. `No Public Record` means no public record in the evidence settles the statement — it is an answer, not a failure and not `Inaccurate`. |
 | `findings[].verdict` | Citation verifier (`citation`) | `Supported`, `Partly supported`, `Contradicted`, `Unsupported`, or `Not checked`. |
 | `findings[].triage` | Review a Draft, Check Statements | What to do with the finding, from its verdict and confidence together: `fix` (an issue: `Inaccurate` or `Mostly inaccurate` at high or medium confidence, or a citation that is `Contradicted` or `Unsupported`), `review` (needs a closer look: `Mixed`, `No Public Record`, any low-confidence verdict, `Partly supported`), `ok`, or `not_checked`. Branch on `triage` rather than enumerating verdict strings. |
@@ -111,7 +122,9 @@ For backwards compatibility with existing Zaps, the wire key for the step's cost
 | `findings[].searched_pages` (**Sources**) | Review a Draft, Check Statements | `[{title, url}]` — the external sources examined for a `fact` finding. Empty (`[]`) when none apply. |
 | `findings[].url` (**Lenz Page**) | Review a Draft, Check Statements | `https://lenz.io/workbench/<id>` when a full report was generated. Readable by the owning account when `Visibility` is `private`, or by anyone with the link when `unlisted` (never listed publicly or indexed). |
 | `findings[].coverage_*` | Review a Draft, Check Statements (`fact` findings, owner only) | Warranty fields mapped from `fact.coverage` (see [Warranty fields (`fact.coverage`)](#warranty-fields-factcoverage) below). |
-| `unchecked[]` (**Unchecked Items**) | Review a Draft | Overflow statements and citations beyond `Max Checks`: `[{verifier, index, statement, citation}]`. |
+| `unchecked[]` (**Unchecked Items**) | Review a Draft | Overflow statements and citations beyond `Max Checks`: `[{item_id, verifier, index, statement, citation}]`. Run them with **Continue Review**. |
+| `pending_verifiers` (**Pending Verifiers**) | Review a Draft | Verifiers whose discovery **Continue Review** can resume. |
+| `continuation_*` | Review a Draft | The review's continuation: `continuation_run_id`, `continuation_status`, `continuation_total`, `continuation_completed`, `continuation_failed`, `continuation_remaining`, `continuation_credits_charged` (**Continuation Checks Charged**), `continuation_error`, and `continuation_failure_reason`. |
 | `status` | Extract Claims | `ready` when statements were extracted, `not_a_claim` when none were, or `no_match` when a **Focus** excluded all extracted statements. |
 | `statements[]`, `statement` | Extract Claims | `statements[]` holds every extracted item (`[{statement}]`); `statement` (**Primary Statement**) holds the single most check-worthy statement. (`claim` is kept alongside `statement` for existing Zaps.) |
 
@@ -131,12 +144,12 @@ The warranty applies when you publish the checked work or send it to a client, a
 ## Supplied sources, context, and exclusions
 
 - **Supplied Sources (`supplied_sources`)**: supported on **Review a Draft** and **Check Statements**. Pass up to 50 reference documents (up to 500,000 characters total) — each item requires **Source Text** (`source_text`) and accepts optional **Source URL**, **Source DOI**, **Source Citation**, **Source Title**, and **Source Published Date** (`YYYY-MM-DD`). Items with blank **Source Text** are skipped. Lenz checks statements and citations against your reference documents alongside external sources. Checks that use supplied sources bypass the verdict cache, run as `private`, and are not eligible for warranty certificates.
-- **Shared Context and Item Context** (**Check Statements**): disambiguates entities, timeframes, or surrounding tables (`fact` up to 1,000 characters; `math` and `logic` up to 10,000 characters). Context clarifies what the statement asserts; it is never treated as proof that the statement is accurate.
+- **Shared Context and Item Context** (**Check Statements**, `fact` verifier): disambiguates entities or timeframes (up to 1,000 characters). Context clarifies what the statement asserts; it is never treated as proof that the statement is accurate.
 - **Exclude Sources** (**Check Statements**, `fact` verifier): up to 20 URLs, DOIs, or bare domains excluded from search retrieval so self-referential pages or known mirrors cannot corroborate the statement being checked.
 
 ## Languages
 
-Every action offers an optional **Language** dropdown with the **39 output languages** the Lenz API supports:
+**Review a Draft**, **Extract Claims**, and **Check Statements** offer an optional **Language** dropdown with the **39 output languages** the Lenz API supports (**Continue Review** keeps the original review's language):
 
 `en` `es` `de` `fr` `it` `pt` `nl` `sv` `da` `no` `fi` `bg` `sr` `ko` `pl` `ru` `uk` `hi` `ar` `ro` `el` `hu` `cs` `sk` `sl` `mk` `hr` `tr` `sq` `lt` `lv` `et` `be` `ca` `eu` `is` `ga` `cy` `mt`
 
@@ -164,13 +177,16 @@ Zapier disables a Zap after repeated hard errors, so transient conditions and ba
 | Daily `/extract` limit (`429`) or in-flight limit | Waits the stated `Retry-After` and replays | No |
 | Lenz at capacity or upstream providers unavailable (`503`) | Waits the stated `Retry-After` and replays | No |
 | Network drop or untyped `5xx` | Waits 60s and replays | No |
+| Continuation still running (Continue Review) | Waits 45s and replays until it completes | No |
+| Review already running (`409 review_running`, Continue Review) | Waits 60s and replays | No |
+| Review or item cannot be continued (`409 review_not_continuable`, `item_not_continuable`, `zero_retention_mismatch`), or the review is unknown or expired (`404` / `410`) | Halts with the reason | No |
 | Missing webhook secret on the connection | Halts with instructions to reconnect your Lenz account | No |
 | Focus over 300 characters, or both/neither Text and File | Halts with instructions | No |
 | Expired access token (`401`) | Refreshes OAuth token automatically and retries | No |
 | Revoked grant (`invalid_grant`) | Prompts you to reconnect | No |
 | Unreadable input / invalid parameter (`422` / typed `502`) or forbidden resource (`403`) | Fails the run (replaying the same input would fail the same way) | Yes |
 
-**Single attempt and replay safety.** Each step makes one HTTP attempt within a 28-second budget (inside Zapier's ~30-second ceiling) so `Retry-After` waits are handled by Zapier's scheduler rather than sleeping inside the worker. **Review a Draft** and **Check Statements** derive a deterministic `Idempotency-Key` from the run's callback URL and inputs: if Zapier replays a timed-out submission, Lenz returns the job already started rather than charging twice, while a new Zap run of the same text gets a fresh callback URL and runs independently.
+**Single attempt and replay safety.** Each step makes one HTTP attempt within a 28-second budget (inside Zapier's ~30-second ceiling) so `Retry-After` waits are handled by Zapier's scheduler rather than sleeping inside the worker. **Review a Draft** and **Check Statements** derive a deterministic `Idempotency-Key` from the run's callback URL and inputs: if Zapier replays a timed-out submission, Lenz returns the job already started rather than charging twice, while a new Zap run of the same text gets a fresh callback URL and runs independently. **Continue Review** polls for its result within the same 28-second budget instead of waiting for a callback, and its `Idempotency-Key` stays the same across replays.
 
 Every error ends with `(Lenz request <id>)` — include that ID when contacting support.
 
@@ -196,7 +212,7 @@ Every error ends with `(Lenz request <id>)` — include that ID when contacting 
                                                                               Exclude Sources: yourdomain.com
 ```
 
-Use **Extract Claims** + **Check Statements** when you want to narrow extraction with a **Focus**, attach `exclude_sources` or `shared_context`, or run follow-up checks on `Review a Draft`'s `unchecked[]` items by passing `review_id` and `review_index`.
+Use **Extract Claims** + **Check Statements** when you want to narrow extraction with a **Focus**, or attach `exclude_sources` or `shared_context`. To run the `unchecked[]` items from **Review a Draft**, pass its `review_id` to **Continue Review** instead.
 
 ## Legacy actions
 

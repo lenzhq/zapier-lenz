@@ -5,7 +5,12 @@ mechanics live in [README.md](README.md#building-and-pushing).
 
 ## [Unreleased]
 
-- Fix: **Check Statements** said Math and Logic cost 0 checks when clean. They cost 1 check per statement, clean or not. (Inside **Review a Draft**, clean ones are still 0.)
+- Feature: **Continue Review** action. Runs the items a completed or cancelled review left unchecked and returns the updated review, in the same output as **Review a Draft**. Choose items by **Item IDs** or by **Verifiers**, or leave both blank to run everything that remains. Costs 0 checks when nothing eligible remains.
+- Feature: **Review a Draft** and **Find Review** output **Item ID** on findings and unchecked items, **Pending Verifiers**, and the review's continuation status, counts and checks charged (`continuation_*`). **Review Index** is still sent for existing Zaps; new Zaps should use **Item ID** with **Continue Review**.
+- Breaking: **Check Statements** runs **Fact** and **Citation** only. For math or logic, use **Review a Draft** with **Verifiers** set to `math` or `logic`.
+- Breaking: **Check Statements** no longer has **Review ID** or **Review Index**. To check the remaining items on a review, use **Continue Review**.
+- Breaking: **Max Checks** on **Review a Draft** must be 1 or more; 0 is rejected. To extract factual statements without checking them, use **Extract Claims**. Blank is still 30.
+- Docs: **Extract Claims** says that it extracts factual statements. To check a whole document across all six verifiers, use **Review a Draft**.
 - Update: **Max Checks** on **Review a Draft** no longer stops at 100. A number above 100 used to be lowered to 100; it is now used as entered, so a Zap set above 100 can check, and cost, more than before. Blank is still 30.
 - Feature: **Review a Draft** and **Extract Claims** accept `.html`, `.htm`, `.md`, `.markdown` and `.txt` files.
 - Feature: findings carry **Citation Reason** (`citation_reason`): why a citation is `Unsupported` (for example `doi_not_found`, `quote_not_in_source`) or `Not checked` (for example `login_required`).

@@ -139,6 +139,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
 
     expect(App.creates.check_statements.display.hidden).toBeFalsy();
     expect(App.creates.review_draft.display.hidden).toBeFalsy();
+    expect(App.creates.continue_review.display.hidden).toBeFalsy();
     expect(App.creates.extract_claims.display.hidden).toBeFalsy();
   });
 
@@ -261,7 +262,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       expect(checkOp.inputFields.some((f) => f.key === 'depth')).toBe(false);
       const keyWithCtxAndExcl = client.check.mock.calls[1][0].idempotencyKey;
 
-      await appTester(checkOp.perform, {
+      const mathErr = await capture(checkOp.perform, {
         authData: AUTH,
         inputData: {
           verifier: 'math',
@@ -270,8 +271,16 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
           exclude_sources: ['acme.com'],
         },
       });
-      expect(client.check.mock.calls[2][0].context).toBe('Table 1: Total = 100');
-      expect(client.check.mock.calls[2][0].exclude_sources).toBeUndefined();
+      expect(mathErr.name).toBe('HaltedError');
+      expect(mathErr.message).toMatch(/fact or citation verifier, not "math"/);
+
+      const logicSampleErr = await capture(checkOp.perform, {
+        authData: AUTH,
+        inputData: { verifier: 'logic', text: 'Single statement' },
+        meta: { isLoadingSample: true },
+      });
+      expect(logicSampleErr.name).toBe('AppError');
+      expect(JSON.parse(logicSampleErr.message).message).toMatch(/fact or citation verifier, not "logic"/);
 
       await appTester(checkOp.perform, {
         authData: AUTH,
@@ -279,64 +288,33 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
           items: [{ statement: 'Single statement', context: 'Item ctx' }],
         },
       });
-      expect(client.check.mock.calls[3][0].idempotencyKey).not.toBe(keyWithCtxAndExcl);
+      expect(client.check.mock.calls[2][0].idempotencyKey).not.toBe(keyWithCtxAndExcl);
     });
 
-    it('supports review_id and items[].review_index uniformly across verifiers (including optional statement)', async () => {
+    it('omits deprecated review_id and items[].review_index inputs and never forwards them', async () => {
       expect(checkOp.inputFields.some((f) => f.key === 'citation_indexes')).toBe(false);
+      expect(checkOp.inputFields.some((f) => f.key === 'review_id')).toBe(false);
+      const itemsField = checkOp.inputFields.find((f) => f.key === 'items');
+      expect(itemsField.children.some((c) => c.key === 'review_index')).toBe(false);
+
       const client = mockClient();
       await appTester(checkOp.perform, {
         authData: AUTH,
         inputData: {
           verifier: 'fact',
-          review_id: '  rev_xyz  ',
+          review_id: 'rev_xyz',
           items: [{ statement: 'Claim 1', review_index: '4' }, { review_index: '7' }],
         },
       });
       expect(client.check).toHaveBeenLastCalledWith(
         expect.objectContaining({
           verifier: 'fact',
-          review_id: 'rev_xyz',
-          items: [{ statement: 'Claim 1', review_index: 4 }, { review_index: 7 }],
+          items: [{ statement: 'Claim 1' }],
           wait: false,
         }),
       );
-
-      await appTester(checkOp.perform, {
-        authData: AUTH,
-        inputData: {
-          verifier: 'citation',
-          review_id: 'rev_xyz',
-          items: [{ review_index: '0' }, { review_index: '2' }],
-        },
-      });
-      expect(client.check).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          verifier: 'citation',
-          review_id: 'rev_xyz',
-          items: [{ review_index: 0 }, { review_index: 2 }],
-          wait: false,
-        }),
-      );
-      expect(client.check.mock.calls[1][0].citation_indexes).toBeUndefined();
-
-      const missingReview = await capture(checkOp.perform, {
-        authData: AUTH,
-        inputData: { verifier: 'fact', items: [{ review_index: '0' }] },
-      });
-      expect(missingReview.name).toBe('HaltedError');
-      expect(missingReview.message).toMatch(/Review Index requires a Review ID/);
-
-      const badRevIdx = await capture(checkOp.perform, {
-        authData: AUTH,
-        inputData: {
-          verifier: 'fact',
-          review_id: 'rev_xyz',
-          items: [{ statement: 'Stmt', review_index: '-3' }],
-        },
-      });
-      expect(badRevIdx.name).toBe('HaltedError');
-      expect(badRevIdx.message).toMatch(/Review Index must be a non-negative whole number/);
+      expect(client.check.mock.calls[0][0].review_id).toBeUndefined();
+      expect(client.check.mock.calls[0][0].items[0].review_index).toBeUndefined();
     });
 
     it('halts when item count or exclude_sources exceeds limit and errors when check_id is missing', async () => {
@@ -507,15 +485,14 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
 
       const res2 = await client.check({
         verifier: 'citation',
-        review_id: 'rev_xyz',
-        items: [{ review_index: 0 }, { review_index: 3 }],
+        items: [{ statement: 'Cited claim.', url: 'https://example.org/a' }],
       });
       expect(res2.check_id).toBe('chk_replayed');
       expect(calls[1].body).toEqual({
         verifier: 'citation',
-        review_id: 'rev_xyz',
-        items: [{ review_index: 0 }, { review_index: 3 }],
+        items: [{ statement: 'Cited claim.', url: 'https://example.org/a' }],
       });
+      expect(calls[1].body).not.toHaveProperty('review_id');
 
       await expect(client.check({ verifier: 'fact', items: [{ statement: 'Test' }] })).rejects.toThrow();
 
@@ -638,8 +615,8 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         page_title: 'Mount Everest',
       });
       expect(out.unchecked).toEqual([
-        { verifier: 'fact', index: 3, statement: 'Overflow statement.', citation: '' },
-        { verifier: 'citation', index: 2, statement: 'Overflow citation claim.', citation: 'https://example.com/overflow' },
+        { item_id: '', verifier: 'fact', index: 3, statement: 'Overflow statement.', citation: '' },
+        { item_id: '', verifier: 'citation', index: 2, statement: 'Overflow citation claim.', citation: 'https://example.com/overflow' },
       ]);
     });
 
@@ -1310,13 +1287,7 @@ describe('citation_reason', () => {
   });
 });
 
-// POST /check charges every completed math or logic item, clean or not. Only
-// inside a review are clean ones free.
-it('Check Statements states a check cost for math and logic', () => {
+it('Check Statements narrows verifier choices to fact and citation only', () => {
   const field = App.creates.check_statements.operation.inputFields.find((f) => f.key === 'verifier');
-  for (const value of ['math', 'logic']) {
-    const { label } = field.choices.find((c) => c.value === value);
-    expect(label).toContain('1 check per statement');
-    expect(label).not.toMatch(/0 checks/);
-  }
+  expect(field.choices.map((c) => c.value)).toEqual(['fact', 'citation']);
 });
