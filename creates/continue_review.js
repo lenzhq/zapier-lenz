@@ -1,10 +1,14 @@
 'use strict';
 
 const { LenzError } = require('lenz-io');
-const { mapLenzError, withRequestId } = require('../lib/errors');
+const {
+  mapLenzError,
+  withRequestId,
+  DEFAULT_THROTTLE_DELAY,
+  MAX_THROTTLE_DELAY,
+} = require('../lib/errors');
 const { lenzClient, CALL_TIMEOUT_MS } = require('../client');
 const { reviewIdFrom } = require('../lib/find');
-const { replayKey, HOUR_MS } = require('../lib/replay-key');
 const { isTerminal } = require('../lib/jobs');
 const { isObject, parseVerifiers } = require('../lib/shapes');
 const reviewDraft = require('./review_draft');
@@ -40,18 +44,37 @@ const SAMPLE = {
 };
 
 const parseItemIds = (raw) => {
-  if (raw === undefined || raw === null) return [];
-  const rawItems = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : [String(raw)];
+  if (raw === undefined || raw === null) return { ids: [], invalid: [] };
+  if (typeof raw === 'string') {
+    if (!raw.trim()) return { ids: [], invalid: [] };
+    const seen = new Set();
+    const ids = [];
+    for (const part of raw.split(',')) {
+      const clean = part.trim();
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      ids.push(clean);
+    }
+    return { ids, invalid: [] };
+  }
+  if (!Array.isArray(raw)) {
+    return { ids: [], invalid: [raw] };
+  }
   const seen = new Set();
   const ids = [];
-  for (const entry of rawItems) {
-    if (typeof entry !== 'string') continue;
+  const invalid = [];
+  for (const entry of raw) {
+    if (entry === undefined || entry === null) continue;
+    if (typeof entry !== 'string') {
+      invalid.push(entry);
+      continue;
+    }
     const clean = entry.trim();
     if (!clean || seen.has(clean)) continue;
     seen.add(clean);
     ids.push(clean);
   }
-  return ids;
+  return { ids, invalid };
 };
 
 const parseMaxChecks = (raw) => {
@@ -64,15 +87,52 @@ const parseMaxChecks = (raw) => {
   return { value: n, invalid: false };
 };
 
+// Stable Idempotency-Key across every ThrottledError replay of a continuation
+// without a wall-clock bucket: a continuation can run several minutes and
+// straddle an hour boundary, where a rotating bucket would mint a new key and
+// risk starting a second continuation (exceeding max_checks). The server stores
+// the key on the continuation run itself and permits fresh
+// retries automatically when an earlier continuation failed uncharged.
 const continueKey = (z, bundle, reviewId, input) => {
+  const zapId = (bundle.meta && bundle.meta.zap && bundle.meta.zap.id) || '';
   const parts = [
+    zapId,
     'continue_review',
     reviewId,
     input.item_ids ? JSON.stringify(input.item_ids) : '',
     input.verifiers ? JSON.stringify(input.verifiers) : '',
     input.max_checks !== undefined ? String(input.max_checks) : '',
   ];
-  return replayKey(z, bundle, parts, HOUR_MS);
+  return z.hash('sha256', parts.join('|'), 'hex', 'utf8');
+};
+
+const pollRetryDelay = (...candidates) => {
+  const stated = candidates.map(Number).find((n) => Number.isFinite(n) && n > 0);
+  return Math.min(Math.ceil(stated || DEFAULT_THROTTLE_DELAY), MAX_THROTTLE_DELAY);
+};
+
+const mapPollError = (z, err, reviewId, { isSample = false } = {}) => {
+  const status = err instanceof LenzError ? Number(err.statusCode) : 0;
+  // Once POST /continue returned 202, the continuation may already have spent
+  // checks — never emit mapLenzError's "nothing was charged" wording on a
+  // transient 503 during GET polling.
+  if (
+    err instanceof LenzError &&
+    status >= 500 &&
+    (err.code === 'capacity' ||
+      err.code === 'upstream_unavailable' ||
+      err.code === 'citations_unavailable')
+  ) {
+    const delay = pollRetryDelay(err.body && err.body.retry_after, err.retryAfter);
+    throw new z.errors.ThrottledError(
+      withRequestId(
+        err,
+        `Lenz accepted the continuation of review ${reviewId}, but its status is temporarily unavailable. Checking again in ${delay}s.`,
+      ),
+      delay,
+    );
+  }
+  return mapContinueError(z, err, reviewId, { isSample });
 };
 
 const mapContinueError = (z, err, reviewId, { isSample = false } = {}) => {
@@ -126,8 +186,13 @@ const perform = async (z, bundle) => {
     throw new z.errors.HaltedError(msg);
   };
 
-  const itemIds = parseItemIds(inputData.item_ids);
+  const parsedItemIds = parseItemIds(inputData.item_ids);
+  const itemIds = parsedItemIds.ids;
   const parsedVerifiers = parseVerifiers(inputData.verifiers);
+
+  if (parsedItemIds.invalid.length > 0) {
+    failInput('Item IDs must be text values. Map Item ID from Unchecked Items or Findings, not the whole item.');
+  }
 
   if (parsedVerifiers.invalid.length > 0) {
     failInput(
@@ -212,7 +277,7 @@ const perform = async (z, bundle) => {
     }
     const review = await client
       .getReview(reviewId, { runId, timeoutMs: remainingMs })
-      .catch((err) => mapContinueError(z, err, reviewId, { isSample }));
+      .catch((err) => mapPollError(z, err, reviewId, { isSample }));
     return reviewDraft.shapeReview(reviewId, review);
   }
 
@@ -230,7 +295,7 @@ const perform = async (z, bundle) => {
     if (fetchBudgetMs < MIN_POLL_BUDGET_MS) break;
     const latest = await client
       .getReview(reviewId, { runId, timeoutMs: fetchBudgetMs })
-      .catch((err) => mapContinueError(z, err, reviewId, { isSample }));
+      .catch((err) => mapPollError(z, err, reviewId, { isSample }));
     const latestCont = isObject(latest && latest.continuation) ? latest.continuation : null;
     if (latestCont && isTerminal(latestCont.status)) {
       return reviewDraft.shapeReview(reviewId, latest);

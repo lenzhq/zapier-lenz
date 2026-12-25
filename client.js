@@ -325,10 +325,10 @@ const lenzClient = (bundle) => {
     };
   }
 
-  // POST /reviews/{review_id}/continue (Wave A unified review continuation).
+  // POST /reviews/{review_id}/continue.
   // Implemented directly over client.request so it sends Zapier's User-Agent,
-  // Bearer token, and X-Lenz-API-Version: 2026-10-11 without requiring an
-  // unpublished lenz-io SDK release.
+  // Bearer token, and X-Lenz-API-Version: 2026-10-11 without requiring a newer
+  // lenz-io SDK release.
   if (!own('continueReview')) {
     client.continueReview = async (reviewId, input = {}, options = {}) => {
       const {

@@ -25,7 +25,7 @@ const capture = (fn, bundle) =>
   );
 
 const FULL_REVIEW = {
-  review_id: 'rev_wave_a',
+  review_id: 'rev_cont_1',
   status: 'completed',
   result: 'issues_found',
   created_at: '2026-12-25T10:00:00Z',
@@ -117,12 +117,12 @@ describe('creates.continue_review', () => {
     const out = await appTester(op.perform, {
       authData: AUTH,
       inputData: {
-        review_id: 'https://lenz.io/workbench/rev_wave_a?tab=findings',
+        review_id: 'https://lenz.io/workbench/rev_cont_1?tab=findings',
       },
     });
 
     expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe('https://lenz.io/api/v1/reviews/rev_wave_a/continue');
+    expect(calls[0].url).toBe('https://lenz.io/api/v1/reviews/rev_cont_1/continue');
     expect(calls[0].method).toBe('POST');
     expect(calls[0].headers.get('x-lenz-api-version')).toBe(API_VERSION);
     expect(calls[0].headers.get('user-agent')).toBe(USER_AGENT);
@@ -131,7 +131,7 @@ describe('creates.continue_review', () => {
     expect(calls[0].body).toEqual({});
 
     expect(out).toMatchObject({
-      review_id: 'rev_wave_a',
+      review_id: 'rev_cont_1',
       status: 'completed',
       result: 'issues_found',
       pending_verifiers: ['visual'],
@@ -167,7 +167,7 @@ describe('creates.continue_review', () => {
     await appTester(op.perform, {
       authData: AUTH,
       inputData: {
-        review_id: 'rev_wave_a',
+        review_id: 'rev_cont_1',
         item_ids: [' itm_2 ', 'itm_1', 'itm_2', ''],
         max_checks: '10',
       },
@@ -177,7 +177,7 @@ describe('creates.continue_review', () => {
     await appTester(op.perform, {
       authData: AUTH,
       inputData: {
-        review_id: 'rev_wave_a',
+        review_id: 'rev_cont_1',
         item_ids: 'itm_2, itm_1',
         max_checks: '10',
       },
@@ -187,7 +187,7 @@ describe('creates.continue_review', () => {
     await appTester(op.perform, {
       authData: AUTH,
       inputData: {
-        review_id: 'rev_wave_a',
+        review_id: 'rev_cont_1',
         verifiers: ['reference', 'fact', 'citation'],
         max_checks: '5',
       },
@@ -207,7 +207,7 @@ describe('creates.continue_review', () => {
       calls.push({ url: String(url), method: init.method || 'GET' });
       if (calls.length === 1) {
         return json(202, {
-          review_id: 'rev_wave_a',
+          review_id: 'rev_cont_1',
           continuation: {
             run_id: 'cont_123',
             status: 'completed',
@@ -223,12 +223,12 @@ describe('creates.continue_review', () => {
 
     const out = await appTester(op.perform, {
       authData: AUTH,
-      inputData: { review_id: 'rev_wave_a' },
+      inputData: { review_id: 'rev_cont_1' },
     });
 
     expect(calls).toEqual([
-      { url: 'https://lenz.io/api/v1/reviews/rev_wave_a/continue', method: 'POST' },
-      { url: 'https://lenz.io/api/v1/reviews/rev_wave_a?run_id=cont_123', method: 'GET' },
+      { url: 'https://lenz.io/api/v1/reviews/rev_cont_1/continue', method: 'POST' },
+      { url: 'https://lenz.io/api/v1/reviews/rev_cont_1?run_id=cont_123', method: 'GET' },
     ]);
     expect(out.continuation_run_id).toBe('cont_123');
     expect(out.continuation_status).toBe('completed');
@@ -240,7 +240,7 @@ describe('creates.continue_review', () => {
       calls.push({ url: String(url), method: init.method || 'GET' });
       if (calls.length === 1) {
         return json(202, {
-          review_id: 'rev_wave_a',
+          review_id: 'rev_cont_1',
           continuation: {
             run_id: 'cont_poll',
             status: 'queued',
@@ -278,13 +278,13 @@ describe('creates.continue_review', () => {
 
     const out = await appTester(op.perform, {
       authData: AUTH,
-      inputData: { review_id: 'rev_wave_a' },
+      inputData: { review_id: 'rev_cont_1' },
     });
 
     expect(calls).toEqual([
-      { url: 'https://lenz.io/api/v1/reviews/rev_wave_a/continue', method: 'POST' },
-      { url: 'https://lenz.io/api/v1/reviews/rev_wave_a?run_id=cont_poll', method: 'GET' },
-      { url: 'https://lenz.io/api/v1/reviews/rev_wave_a?run_id=cont_poll', method: 'GET' },
+      { url: 'https://lenz.io/api/v1/reviews/rev_cont_1/continue', method: 'POST' },
+      { url: 'https://lenz.io/api/v1/reviews/rev_cont_1?run_id=cont_poll', method: 'GET' },
+      { url: 'https://lenz.io/api/v1/reviews/rev_cont_1?run_id=cont_poll', method: 'GET' },
     ]);
     expect(out.continuation_run_id).toBe('cont_poll');
     expect(out.continuation_status).toBe('completed');
@@ -295,7 +295,7 @@ describe('creates.continue_review', () => {
     globalThis.fetch = jest.fn(async (url) => {
       if (String(url).endsWith('/continue')) {
         return json(202, {
-          review_id: 'rev_wave_a',
+          review_id: 'rev_cont_1',
           continuation: {
             run_id: 'cont_slow',
             status: 'queued',
@@ -320,10 +320,10 @@ describe('creates.continue_review', () => {
 
     const err = await capture(op.perform, {
       authData: AUTH,
-      inputData: { review_id: 'rev_wave_a' },
+      inputData: { review_id: 'rev_cont_1' },
     });
     expect(err.name).toBe('ThrottledError');
-    expect(err.message).toContain('The continuation of review rev_wave_a is still running. Checking again in 45s.');
+    expect(err.message).toContain('The continuation of review rev_cont_1 is still running. Checking again in 45s.');
 
     // Tight budget on already-terminal 202 skips getReview and throttles
     const T = Date.UTC(2026, 11, 25, 10, 0, 0);
@@ -332,7 +332,7 @@ describe('creates.continue_review', () => {
       const fetchSpy = jest.fn(async () => {
         now.mockReturnValue(T + 27000);
         return json(202, {
-          review_id: 'rev_wave_a',
+          review_id: 'rev_cont_1',
           continuation: { run_id: 'cont_late', status: 'completed', progress: { total: 1, completed: 1, failed: 0, remaining: 0 }, credits: { charged: 1 }, failure: null },
           poll_after_seconds: null,
         });
@@ -340,7 +340,7 @@ describe('creates.continue_review', () => {
       globalThis.fetch = fetchSpy;
       const tightErr = await capture(op.perform, {
         authData: AUTH,
-        inputData: { review_id: 'rev_wave_a' },
+        inputData: { review_id: 'rev_cont_1' },
       });
       expect(tightErr.name).toBe('ThrottledError');
       expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -350,32 +350,32 @@ describe('creates.continue_review', () => {
   });
 
   it('errors with InvalidResponse when 202 omits continuation.run_id', async () => {
-    globalThis.fetch = jest.fn(async () => json(202, { review_id: 'rev_wave_a', continuation: {} }));
-    const err = await capture(op.perform, { authData: AUTH, inputData: { review_id: 'rev_wave_a' } });
+    globalThis.fetch = jest.fn(async () => json(202, { review_id: 'rev_cont_1', continuation: {} }));
+    const err = await capture(op.perform, { authData: AUTH, inputData: { review_id: 'rev_cont_1' } });
     expect(err.message).toMatch(/returned no run_id/);
   });
 
   it('maps 409 review_running to ThrottledError (60s), non-continuable 409 / 404 / 410 to HaltedError, and 402/409 idempotency via mapLenzError', async () => {
     globalThis.fetch = jest.fn(async () =>
-      json(409, { detail: 'Review is running.', code: 'review_running', review_id: 'rev_wave_a', run_id: 'cont_1' }),
+      json(409, { detail: 'Review is running.', code: 'review_running', review_id: 'rev_cont_1', run_id: 'cont_1' }),
     );
-    const runningErr = await capture(op.perform, { authData: AUTH, inputData: { review_id: 'rev_wave_a' } });
+    const runningErr = await capture(op.perform, { authData: AUTH, inputData: { review_id: 'rev_cont_1' } });
     expect(runningErr.name).toBe('ThrottledError');
     expect(runningErr.message).toContain(
-      'Review rev_wave_a is already running, and only one continuation can be active at a time. Trying again in 60s.',
+      'Review rev_cont_1 is already running, and only one continuation can be active at a time. Trying again in 60s.',
     );
 
     globalThis.fetch = jest.fn(async () =>
-      json(409, { detail: 'Already checked.', code: 'item_not_continuable', review_id: 'rev_wave_a', item_ids: ['itm_1'] }),
+      json(409, { detail: 'Already checked.', code: 'item_not_continuable', review_id: 'rev_cont_1', item_ids: ['itm_1'] }),
     );
-    const conflictErr = await capture(op.perform, { authData: AUTH, inputData: { review_id: 'rev_wave_a' } });
+    const conflictErr = await capture(op.perform, { authData: AUTH, inputData: { review_id: 'rev_cont_1' } });
     expect(conflictErr.name).toBe('HaltedError');
-    expect(conflictErr.message).toContain('Review rev_wave_a cannot be continued: Already checked.');
+    expect(conflictErr.message).toContain('Review rev_cont_1 cannot be continued: Already checked.');
 
     globalThis.fetch = jest.fn(async () =>
       json(409, { detail: 'In progress.', code: 'idempotency_conflict' }),
     );
-    const idemErr = await capture(op.perform, { authData: AUTH, inputData: { review_id: 'rev_wave_a' } });
+    const idemErr = await capture(op.perform, { authData: AUTH, inputData: { review_id: 'rev_cont_1' } });
     expect(idemErr.name).toBe('ThrottledError');
 
     globalThis.fetch = jest.fn(async () => json(404, { detail: 'Not found.', code: 'not_found' }));
@@ -393,7 +393,7 @@ describe('creates.continue_review', () => {
     globalThis.fetch = jest.fn(async () =>
       json(402, { detail: 'Out of checks.', code: 'no_credits', cost: 1, credits_remaining: 0 }),
     );
-    const quotaErr = await capture(op.perform, { authData: AUTH, inputData: { review_id: 'rev_wave_a' } });
+    const quotaErr = await capture(op.perform, { authData: AUTH, inputData: { review_id: 'rev_cont_1' } });
     expect(quotaErr.name).toBe('HaltedError');
     expect(quotaErr.message).toContain('This call costs 1 check and you have 0 left.');
   });
@@ -450,7 +450,88 @@ describe('creates.continue_review', () => {
       expect(maxErr.message).toContain(`Max Checks must be 1 or more (received ${badMax}).`);
     }
 
+    for (const badItemIds of [[{ item_id: 'itm_1' }], [123], { item_id: 'itm_1' }]) {
+      const itemErr = await capture(op.perform, {
+        authData: AUTH,
+        inputData: { review_id: 'rev_1', item_ids: badItemIds },
+      });
+      expect(itemErr.name).toBe('HaltedError');
+      expect(itemErr.message).toContain(
+        'Item IDs must be text values. Map Item ID from Unchecked Items or Findings, not the whole item.',
+      );
+    }
+
+    const badItemSample = await capture(op.perform, {
+      authData: AUTH,
+      inputData: { item_ids: [{ item_id: 'itm_1' }] },
+      meta: { isLoadingSample: true },
+    });
+    expect(badItemSample.name).toBe('AppError');
+
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('keeps Idempotency-Key stable across an hour boundary so replays never double-start a continuation', async () => {
+    const keys = [];
+    globalThis.fetch = jest.fn(async (_url, init = {}) => {
+      keys.push(new Headers(init.headers || {}).get('idempotency-key'));
+      return json(200, FULL_REVIEW);
+    });
+
+    const now = jest.spyOn(Date, 'now');
+    try {
+      now.mockReturnValue(Date.UTC(2026, 11, 25, 10, 59, 40));
+      await appTester(op.perform, {
+        authData: AUTH,
+        inputData: { review_id: 'rev_cont_1', max_checks: '5' },
+        meta: { zap: { id: 42 } },
+      });
+
+      now.mockReturnValue(Date.UTC(2026, 11, 25, 11, 0, 25));
+      await appTester(op.perform, {
+        authData: AUTH,
+        inputData: { review_id: 'rev_cont_1', max_checks: '5' },
+        meta: { zap: { id: 42 } },
+      });
+    } finally {
+      now.mockRestore();
+    }
+
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it('throttles on 503 during GET polling without claiming nothing was charged', async () => {
+    globalThis.fetch = jest.fn(async (url) => {
+      if (String(url).endsWith('/continue')) {
+        return json(202, {
+          review_id: 'rev_cont_1',
+          continuation: {
+            run_id: 'cont_503',
+            status: 'completed',
+            progress: { total: 2, completed: 2, failed: 0, remaining: 0 },
+            credits: { charged: 2 },
+            failure: null,
+          },
+          poll_after_seconds: null,
+        });
+      }
+      return json(
+        503,
+        { detail: 'At capacity.', code: 'capacity', retry_after: 95 },
+        { 'Retry-After': '95' },
+      );
+    });
+
+    const err = await capture(op.perform, {
+      authData: AUTH,
+      inputData: { review_id: 'rev_cont_1' },
+    });
+    expect(err.name).toBe('ThrottledError');
+    expect(err.message).toContain(
+      'Lenz accepted the continuation of review rev_cont_1, but its status is temporarily unavailable. Checking again in 95s.',
+    );
+    expect(err.message).not.toMatch(/nothing was charged/i);
   });
 
   it('client.getReview passes run_id query parameter only when runId is provided', async () => {
