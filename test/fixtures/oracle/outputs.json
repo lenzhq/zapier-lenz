@@ -1386,7 +1386,7 @@
       "presumed_intent": "",
       "original_input": "Alpha rose 5% in 2024. Beta fell 3% last year.",
       "locations": null,
-      "message": "Claims were found, but none of them fall within your Focus. Widen or reword it and run again \u2014 the unfocused claims are deliberately not substituted.",
+      "message": "Claims were found, but none of them fall within your Focus. Widen or reword it and run again — the unfocused claims are deliberately not substituted.",
       "not_a_claim": false
     },
     "extract__not_a_claim": {
@@ -1522,6 +1522,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -1562,6 +1563,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -1602,6 +1604,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -1641,6 +1653,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -1681,6 +1694,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -1721,6 +1735,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 1,
       "issues": [
         {
@@ -1773,6 +1797,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -1813,6 +1838,7 @@
         },
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -1853,6 +1879,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "The agency said so in a statement.",
@@ -1893,6 +1920,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -1932,6 +1969,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -1972,6 +2010,7 @@
         },
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -2012,6 +2051,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "The agency said so in a statement.",
@@ -2052,6 +2092,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -2091,6 +2141,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -2131,6 +2182,7 @@
         },
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -2171,6 +2223,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "The agency said so in a statement.",
@@ -2211,6 +2264,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -2250,6 +2313,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -2290,6 +2354,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 1,
@@ -2340,6 +2414,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -2380,6 +2455,7 @@
         },
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -2420,6 +2496,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "The agency said so in a statement.",
@@ -2460,6 +2537,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -2499,6 +2586,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -2539,6 +2627,7 @@
         },
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -2580,12 +2669,23 @@
       ],
       "unchecked": [
         {
+          "item_id": "",
           "verifier": "citation",
           "index": 0,
           "statement": "",
           "citation": "a statement"
         }
       ],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -2631,6 +2731,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -2671,6 +2772,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "The agency said so in a statement.",
@@ -2711,6 +2813,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -2749,6 +2861,16 @@
       "finding_count": 0,
       "findings": [],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -2788,6 +2910,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -2828,6 +2951,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -2867,6 +3000,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -2907,6 +3041,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "The agency said so in a statement.",
@@ -2948,12 +3083,23 @@
       ],
       "unchecked": [
         {
+          "item_id": "",
           "verifier": "fact",
           "index": 0,
           "statement": "The EU AI Act took effect in March 2024.",
           "citation": ""
         }
       ],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -2999,6 +3145,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -3039,6 +3186,7 @@
         },
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -3079,6 +3227,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "The agency said so in a statement.",
@@ -3119,6 +3268,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -3158,6 +3317,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -3198,6 +3358,7 @@
         },
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "",
@@ -3238,6 +3399,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "",
@@ -3278,6 +3440,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -3317,6 +3489,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -3357,6 +3530,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -3401,6 +3584,16 @@
       "finding_count": 0,
       "findings": [],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -3446,6 +3639,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -3486,6 +3680,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -3526,6 +3721,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -3565,6 +3770,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -3605,6 +3811,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -3645,6 +3852,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -3684,6 +3901,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -3724,6 +3942,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -3764,6 +3983,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 1,
       "issues": [
         {
@@ -3816,6 +4045,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -3856,6 +4086,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Paris is the capital of France.",
@@ -3896,6 +4127,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -3935,6 +4176,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -3975,6 +4217,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -4015,6 +4258,7 @@
         },
         {
           "index": 2,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Paris is the capital of France.",
@@ -4055,6 +4299,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 2,
       "issues": [
         {
@@ -4119,6 +4373,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -4159,6 +4414,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -4199,6 +4455,7 @@
         },
         {
           "index": 2,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -4239,6 +4496,7 @@
         },
         {
           "index": 3,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Paris is the capital of France.",
@@ -4279,6 +4537,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 2,
       "issues": [
         {
@@ -4343,6 +4611,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -4383,6 +4652,7 @@
         },
         {
           "index": 2,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -4423,6 +4693,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -4463,6 +4734,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 2,
       "issues": [
         {
@@ -4527,6 +4808,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -4567,6 +4849,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -4607,6 +4890,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -4646,6 +4939,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Orbit Motors stock increased by 40% in 2022.",
@@ -4686,6 +4980,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -4725,6 +5029,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -4765,6 +5070,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -4805,6 +5111,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -4844,6 +5160,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -4884,6 +5201,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -4923,6 +5250,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -4963,6 +5291,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -5003,6 +5332,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -5041,6 +5380,16 @@
       "finding_count": 0,
       "findings": [],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -5079,6 +5428,16 @@
       "finding_count": 0,
       "findings": [],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -5118,6 +5477,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -5158,6 +5518,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -5199,12 +5560,23 @@
       ],
       "unchecked": [
         {
+          "item_id": "",
           "verifier": "fact",
           "index": 0,
           "statement": "The Eiffel Tower is in Berlin.",
           "citation": ""
         }
       ],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -5250,6 +5622,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -5290,6 +5663,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 1,
       "issues": [
         {
@@ -5342,6 +5725,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -5382,6 +5766,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 1,
       "issues": [
         {
@@ -5434,6 +5828,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -5474,6 +5869,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -5512,6 +5917,16 @@
       "finding_count": 0,
       "findings": [],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -5551,6 +5966,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -5591,6 +6007,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -5631,6 +6048,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 2,
       "issues": [
         {
@@ -5695,6 +6122,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -5735,6 +6163,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -5775,6 +6204,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 2,
       "issues": [
         {
@@ -5839,6 +6278,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -5879,6 +6319,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -5918,6 +6368,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -5958,6 +6409,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -5998,6 +6450,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 1,
       "issues": [
         {
@@ -6644,7 +7106,7 @@
       "depth": "",
       "visibility": "",
       "reason": "multi_claim",
-      "message": "Lenz found 2 separate claims in this input. Each needs its own check \u2014 send them one at a time, or map the Claims Found list into a Verify a Claim step per item.",
+      "message": "Lenz found 2 separate claims in this input. Each needs its own check — send them one at a time, or map the Claims Found list into a Verify a Claim step per item.",
       "claims": [
         {
           "text": "The Earth is round."
@@ -6728,7 +7190,7 @@
       "failure_class": "",
       "retryable": null,
       "reason": "",
-      "message": "Lenz signalled before this verification reached a terminal state \u2014 it is still running. Look it up by Task ID in Lenz, or re-run this Zap.",
+      "message": "Lenz signalled before this verification reached a terminal state — it is still running. Look it up by Task ID in Lenz, or re-run this Zap.",
       "claims": [],
       "candidates": [],
       "similar_claims": [],
@@ -6759,7 +7221,7 @@
       "failure_class": "",
       "retryable": null,
       "reason": "",
-      "message": "Lenz signalled before this verification reached a terminal state \u2014 it is still running. Look it up by Task ID in Lenz, or re-run this Zap.",
+      "message": "Lenz signalled before this verification reached a terminal state — it is still running. Look it up by Task ID in Lenz, or re-run this Zap.",
       "claims": [],
       "candidates": [],
       "similar_claims": [],
@@ -6897,6 +7359,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -6937,6 +7400,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 1,
       "issues": [
         {
@@ -6989,6 +7462,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -7029,6 +7503,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -7073,6 +7557,16 @@
       "finding_count": 0,
       "findings": [],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -8797,7 +9291,7 @@
       "presumed_intent": "",
       "original_input": "Alpha rose 5% in 2024. Beta fell 3% last year.",
       "locations": null,
-      "message": "Claims were found, but none of them fall within your Focus. Widen or reword it and run again \u2014 the unfocused claims are deliberately not substituted.",
+      "message": "Claims were found, but none of them fall within your Focus. Widen or reword it and run again — the unfocused claims are deliberately not substituted.",
       "not_a_claim": false
     },
     "extract__not_a_claim": {
@@ -8933,6 +9427,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -8973,6 +9468,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -9013,6 +9509,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -9052,6 +9558,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -9092,6 +9599,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -9132,6 +9640,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 1,
       "issues": [
         {
@@ -9184,6 +9702,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -9224,6 +9743,7 @@
         },
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -9264,6 +9784,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "The agency said so in a statement.",
@@ -9304,6 +9825,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -9343,6 +9874,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -9383,6 +9915,7 @@
         },
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -9423,6 +9956,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "The agency said so in a statement.",
@@ -9463,6 +9997,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -9502,6 +10046,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -9542,6 +10087,7 @@
         },
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -9582,6 +10128,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "The agency said so in a statement.",
@@ -9622,6 +10169,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -9661,6 +10218,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -9701,6 +10259,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 1,
@@ -9751,6 +10319,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -9791,6 +10360,7 @@
         },
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -9831,6 +10401,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "The agency said so in a statement.",
@@ -9871,6 +10442,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -9910,6 +10491,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -9950,6 +10532,7 @@
         },
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -9991,12 +10574,23 @@
       ],
       "unchecked": [
         {
+          "item_id": "",
           "verifier": "citation",
           "index": 0,
           "statement": "",
           "citation": "a statement"
         }
       ],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -10042,6 +10636,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -10082,6 +10677,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "The agency said so in a statement.",
@@ -10122,6 +10718,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -10160,6 +10766,16 @@
       "finding_count": 0,
       "findings": [],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -10199,6 +10815,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -10239,6 +10856,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -10278,6 +10905,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -10318,6 +10946,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "The agency said so in a statement.",
@@ -10359,12 +10988,23 @@
       ],
       "unchecked": [
         {
+          "item_id": "",
           "verifier": "fact",
           "index": 0,
           "statement": "The EU AI Act took effect in March 2024.",
           "citation": ""
         }
       ],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -10410,6 +11050,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -10450,6 +11091,7 @@
         },
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
@@ -10490,6 +11132,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "The agency said so in a statement.",
@@ -10530,6 +11173,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -10569,6 +11222,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -10609,6 +11263,7 @@
         },
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "",
@@ -10649,6 +11304,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "citation",
           "statement": "",
@@ -10689,6 +11345,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -10728,6 +11394,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -10768,6 +11435,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -10812,6 +11489,16 @@
       "finding_count": 0,
       "findings": [],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -10857,6 +11544,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -10897,6 +11585,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -10937,6 +11626,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -10976,6 +11675,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -11016,6 +11716,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -11056,6 +11757,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -11095,6 +11806,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -11135,6 +11847,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -11175,6 +11888,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 1,
       "issues": [
         {
@@ -11227,6 +11950,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -11267,6 +11991,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Paris is the capital of France.",
@@ -11307,6 +12032,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -11346,6 +12081,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -11386,6 +12122,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -11426,6 +12163,7 @@
         },
         {
           "index": 2,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Paris is the capital of France.",
@@ -11466,6 +12204,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 2,
       "issues": [
         {
@@ -11530,6 +12278,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -11570,6 +12319,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -11610,6 +12360,7 @@
         },
         {
           "index": 2,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -11650,6 +12401,7 @@
         },
         {
           "index": 3,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Paris is the capital of France.",
@@ -11690,6 +12442,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 2,
       "issues": [
         {
@@ -11754,6 +12516,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -11794,6 +12557,7 @@
         },
         {
           "index": 2,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -11834,6 +12598,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -11874,6 +12639,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 2,
       "issues": [
         {
@@ -11938,6 +12713,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -11978,6 +12754,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -12018,6 +12795,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -12057,6 +12844,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Orbit Motors stock increased by 40% in 2022.",
@@ -12097,6 +12885,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -12136,6 +12934,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -12176,6 +12975,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -12216,6 +13016,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -12255,6 +13065,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -12295,6 +13106,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -12334,6 +13155,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -12374,6 +13196,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -12414,6 +13237,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -12452,6 +13285,16 @@
       "finding_count": 0,
       "findings": [],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -12490,6 +13333,16 @@
       "finding_count": 0,
       "findings": [],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -12529,6 +13382,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -12569,6 +13423,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -12610,12 +13465,23 @@
       ],
       "unchecked": [
         {
+          "item_id": "",
           "verifier": "fact",
           "index": 0,
           "statement": "The Eiffel Tower is in Berlin.",
           "citation": ""
         }
       ],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -12661,6 +13527,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -12701,6 +13568,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 1,
       "issues": [
         {
@@ -12753,6 +13630,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -12793,6 +13671,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 1,
       "issues": [
         {
@@ -12845,6 +13733,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -12885,6 +13774,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -12923,6 +13822,16 @@
       "finding_count": 0,
       "findings": [],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -12962,6 +13871,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -13002,6 +13912,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -13042,6 +13953,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 2,
       "issues": [
         {
@@ -13106,6 +14027,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -13146,6 +14068,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -13186,6 +14109,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 2,
       "issues": [
         {
@@ -13250,6 +14183,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -13290,6 +14224,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -13329,6 +14273,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The EU AI Act took effect in March 2024.",
@@ -13369,6 +14314,7 @@
         },
         {
           "index": 1,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "Water boils at 100 C at sea level.",
@@ -13409,6 +14355,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 1,
       "issues": [
         {
@@ -14055,7 +15011,7 @@
       "depth": "",
       "visibility": "",
       "reason": "multi_claim",
-      "message": "Lenz found 2 separate claims in this input. Each needs its own check \u2014 send them one at a time, or map the Claims Found list into a Verify a Claim step per item.",
+      "message": "Lenz found 2 separate claims in this input. Each needs its own check — send them one at a time, or map the Claims Found list into a Verify a Claim step per item.",
       "claims": [
         {
           "text": "The Earth is round."
@@ -14139,7 +15095,7 @@
       "failure_class": "",
       "retryable": null,
       "reason": "",
-      "message": "Lenz signalled before this verification reached a terminal state \u2014 it is still running. Look it up by Task ID in Lenz, or re-run this Zap.",
+      "message": "Lenz signalled before this verification reached a terminal state — it is still running. Look it up by Task ID in Lenz, or re-run this Zap.",
       "claims": [],
       "candidates": [],
       "similar_claims": [],
@@ -14170,7 +15126,7 @@
       "failure_class": "",
       "retryable": null,
       "reason": "",
-      "message": "Lenz signalled before this verification reached a terminal state \u2014 it is still running. Look it up by Task ID in Lenz, or re-run this Zap.",
+      "message": "Lenz signalled before this verification reached a terminal state — it is still running. Look it up by Task ID in Lenz, or re-run this Zap.",
       "claims": [],
       "candidates": [],
       "similar_claims": [],
@@ -14308,6 +15264,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -14348,6 +15305,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 1,
       "issues": [
         {
@@ -14400,6 +15367,7 @@
       "findings": [
         {
           "index": 0,
+          "item_id": "",
           "review_index": null,
           "verifier": "fact",
           "statement": "The Eiffel Tower is in Berlin.",
@@ -14440,6 +15408,16 @@
         }
       ],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -14484,6 +15462,16 @@
       "finding_count": 0,
       "findings": [],
       "unchecked": [],
+      "pending_verifiers": [],
+      "continuation_run_id": "",
+      "continuation_status": "",
+      "continuation_total": 0,
+      "continuation_completed": 0,
+      "continuation_failed": 0,
+      "continuation_remaining": 0,
+      "continuation_credits_charged": 0,
+      "continuation_error": "",
+      "continuation_failure_reason": "",
       "issue_count": 0,
       "issues": [],
       "citation_issue_count": 0,
@@ -14838,7 +15826,7 @@
       "depth": "",
       "visibility": "",
       "reason": "multi_claim",
-      "message": "Lenz found 2 separate claims in this input. Each needs its own check \u2014 send them one at a time, or map the Claims Found list into a Verify a Claim step per item.",
+      "message": "Lenz found 2 separate claims in this input. Each needs its own check — send them one at a time, or map the Claims Found list into a Verify a Claim step per item.",
       "claims": [
         {
           "text": "The Earth is round."
@@ -14863,7 +15851,7 @@
     "citecheck__402_no_credits": {
       "__error": {
         "name": "HaltedError",
-        "message": "No remaining credits for citation checks. This call costs 1 check and you have 100 left. Retrying won't help \u2014 top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
+        "message": "No remaining credits for citation checks. This call costs 1 check and you have 100 left. Retrying won't help — top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
       }
     },
     "citecheck__422_webhook_secret_missing": {
@@ -14881,7 +15869,7 @@
     "citecheck__503_citations_unavailable": {
       "__error": {
         "name": "ThrottledError",
-        "message": "{\"message\":\"Citation checking is temporarily unavailable \u2014 nothing was charged. Retrying in Ns.\",\"delay\":300}"
+        "message": "{\"message\":\"Citation checking is temporarily unavailable — nothing was charged. Retrying in Ns.\",\"delay\":300}"
       }
     },
     "citecheck__receipt_202": {
@@ -14913,13 +15901,13 @@
     "errors__payment_required_assess": {
       "__error": {
         "name": "HaltedError",
-        "message": "No remaining /assess units. This call costs 1 check and you have 0 left. Retrying won't help \u2014 top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
+        "message": "No remaining /assess units. This call costs 1 check and you have 0 left. Retrying won't help — top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
       }
     },
     "errors__payment_required_verify": {
       "__error": {
         "name": "HaltedError",
-        "message": "No remaining claim checks. This call costs 10 checks and you have 0 left. Retrying won't help \u2014 top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
+        "message": "No remaining claim checks. This call costs 10 checks and you have 0 left. Retrying won't help — top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
       }
     },
     "errors__rate_limited_extract": {
@@ -14931,19 +15919,19 @@
     "errors__service_unavailable_capacity": {
       "__error": {
         "name": "ThrottledError",
-        "message": "{\"message\":\"Lenz is at capacity right now \u2014 nothing was charged. Retrying in Ns.\",\"delay\":60}"
+        "message": "{\"message\":\"Lenz is at capacity right now — nothing was charged. Retrying in Ns.\",\"delay\":60}"
       }
     },
     "review__402_no_credits": {
       "__error": {
         "name": "HaltedError",
-        "message": "No remaining credits to assess the draft. This call costs 1 check and you have 100 left. Retrying won't help \u2014 top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
+        "message": "No remaining credits to assess the draft. This call costs 1 check and you have 100 left. Retrying won't help — top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
       }
     },
     "review__402_no_credits_exhausted": {
       "__error": {
         "name": "HaltedError",
-        "message": "No remaining credits to assess the draft. This call costs 1 check and you have 0 left. Retrying won't help \u2014 top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
+        "message": "No remaining credits to assess the draft. This call costs 1 check and you have 0 left. Retrying won't help — top up or upgrade at https://lenz.io/plans?wall=0b5c2d0e-6a51-4c1a-9b8e-2f7d4c3a1e90, or wait for the reset at 2026-11-01T00:00:00+00:00."
       }
     },
     "review__422_webhook_secret_missing": {
@@ -14961,7 +15949,7 @@
     "review__503_capacity": {
       "__error": {
         "name": "ThrottledError",
-        "message": "{\"message\":\"Lenz is at capacity right now \u2014 nothing was charged. Retrying in Ns.\",\"delay\":90}"
+        "message": "{\"message\":\"Lenz is at capacity right now — nothing was charged. Retrying in Ns.\",\"delay\":90}"
       }
     },
     "review__idempotency_conflict_409": {
@@ -15025,7 +16013,7 @@
     "verify__capacity_503": {
       "__error": {
         "name": "ThrottledError",
-        "message": "{\"message\":\"Lenz is at capacity right now \u2014 nothing was charged. Retrying in Ns.\",\"delay\":60}"
+        "message": "{\"message\":\"Lenz is at capacity right now — nothing was charged. Retrying in Ns.\",\"delay\":60}"
       }
     },
     "verify__idempotency_conflict_409": {

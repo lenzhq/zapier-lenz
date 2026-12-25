@@ -541,6 +541,7 @@ describe('Canonical API finalization: repo-wide zero-deprecated endpoint & scope
       expect(src).not.toMatch(/escalate\.max_citations/);
       expect(src).not.toMatch(/body\.suggest_rewrite\s*=/);
       expect(src).not.toMatch(/body\.allow_without_supplied\s*=/);
+      expect(src).not.toMatch(/body\.review_id\s*=(?!=)/);
       expect(src).not.toMatch(/[?&]view=/);
     }
   });

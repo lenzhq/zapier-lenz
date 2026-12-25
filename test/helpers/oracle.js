@@ -41,6 +41,16 @@ const withReviewFindings = (obj) => {
       out.finding_count = 0;
       out.findings = [];
       out.unchecked = [];
+      out.pending_verifiers = [];
+      out.continuation_run_id = '';
+      out.continuation_status = '';
+      out.continuation_total = 0;
+      out.continuation_completed = 0;
+      out.continuation_failed = 0;
+      out.continuation_remaining = 0;
+      out.continuation_credits_charged = 0;
+      out.continuation_error = '';
+      out.continuation_failure_reason = '';
     }
     if (k === 'input_truncated') {
       out.sources = 0;

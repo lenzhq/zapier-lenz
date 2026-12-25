@@ -198,11 +198,10 @@ describe('creates.review_draft perform', () => {
     );
   });
 
-  it('defaults blank max_checks to 30 and sends any higher number as entered, never sending deprecated escalate/maxCitations', async () => {
+  it('defaults blank max_checks to 30, sends any higher number as entered, rejects values below 1, and never sends deprecated escalate/maxCitations', async () => {
     const client = mockClient();
     await appTester(review.perform, { authData: AUTH, inputData: { text: 'Draft.', max_checks: '' } });
     await appTester(review.perform, { authData: AUTH, inputData: { text: 'Draft.', max_checks: '250' } });
-    await appTester(review.perform, { authData: AUTH, inputData: { text: 'Draft.', max_checks: '0' } });
     await appTester(review.perform, {
       authData: AUTH,
       inputData: { text: 'Draft.', maxVerifications: '3', maxCitations: '5' },
@@ -215,14 +214,26 @@ describe('creates.review_draft perform', () => {
     expect(client.review.mock.calls[0][0].maxChecks).toBe(30);
     expect(client.review.mock.calls[0][0].maxVerifications).toBeUndefined();
     expect(client.review.mock.calls[1][0].maxChecks).toBe(250);
-    expect(client.review.mock.calls[2][0].maxChecks).toBe(0);
     // Legacy escalate knobs are ignored; maxCitations: 0 is NOT mapped to max_checks: 0.
+    expect(client.review.mock.calls[2][0].maxChecks).toBe(30);
+    expect(client.review.mock.calls[2][0].maxVerifications).toBeUndefined();
+    expect(client.review.mock.calls[2][0].maxCitations).toBeUndefined();
     expect(client.review.mock.calls[3][0].maxChecks).toBe(30);
     expect(client.review.mock.calls[3][0].maxVerifications).toBeUndefined();
     expect(client.review.mock.calls[3][0].maxCitations).toBeUndefined();
-    expect(client.review.mock.calls[4][0].maxChecks).toBe(30);
-    expect(client.review.mock.calls[4][0].maxVerifications).toBeUndefined();
-    expect(client.review.mock.calls[4][0].maxCitations).toBeUndefined();
+
+    const zeroLive = await capture(review.perform, { authData: AUTH, inputData: { text: 'Draft.', max_checks: '0' } });
+    expect(zeroLive.name).toBe('HaltedError');
+    expect(zeroLive.message).toMatch(/Max Checks must be 1 or more/);
+    expect(zeroLive.message).toMatch(/Extract Claims/);
+
+    const negSample = await capture(review.perform, {
+      authData: AUTH,
+      inputData: { text: 'Draft.', max_checks: '-2' },
+      meta: { isLoadingSample: true },
+    });
+    expect(negSample.name).toBe('AppError');
+    expect(negSample.message).toMatch(/Max Checks must be 1 or more/);
   });
 
   it('sends the same key for a replay of the same draft, a different one for another draft', async () => {

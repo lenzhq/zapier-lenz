@@ -238,8 +238,6 @@ const lenzClient = (bundle) => {
         verifier = 'fact',
         wait,
         items = [],
-        reviewId,
-        review_id,
         context,
         suggestEdits,
         suggest_edits,
@@ -257,8 +255,6 @@ const lenzClient = (bundle) => {
         timeoutMs,
       } = input;
       const body = { verifier, items };
-      const rid = reviewId || review_id;
-      if (typeof rid === 'string' && rid.trim()) body.review_id = rid.trim();
       if (typeof wait === 'boolean') body.wait = wait;
       if (typeof context === 'string' && context.trim()) body.context = context.trim();
       const wantsSuggestEdits =
@@ -318,12 +314,50 @@ const lenzClient = (bundle) => {
   }
 
   if (!own('getReview')) {
-    client.getReview = async (reviewId, options = {}) =>
-      client.request({
+    client.getReview = async (reviewId, options = {}) => {
+      const runId = typeof options.runId === 'string' ? options.runId.trim() : '';
+      return client.request({
         method: 'GET',
         path: `/reviews/${encodeURIComponent(reviewId)}`,
+        ...(runId ? { query: { run_id: runId } } : {}),
         timeoutMs: options.timeoutMs ?? CALL_TIMEOUT_MS,
       });
+    };
+  }
+
+  // POST /reviews/{review_id}/continue.
+  // Implemented directly over client.request so it sends Zapier's User-Agent,
+  // Bearer token, and X-Lenz-API-Version: 2026-10-11 without requiring a newer
+  // lenz-io SDK release.
+  if (!own('continueReview')) {
+    client.continueReview = async (reviewId, input = {}, options = {}) => {
+      const {
+        itemIds,
+        item_ids,
+        verifiers,
+        maxChecks,
+        max_checks,
+        idempotencyKey,
+        timeoutMs,
+      } = input;
+      const body = {};
+      const ids = itemIds || item_ids;
+      if (Array.isArray(ids) && ids.length > 0) body.item_ids = ids;
+      if (Array.isArray(verifiers) && verifiers.length > 0) body.verifiers = verifiers;
+      const limit = maxChecks !== undefined ? maxChecks : max_checks;
+      if (limit !== undefined && limit !== null) body.max_checks = limit;
+      const headers = {};
+      const idemKey = idempotencyKey || options.idempotencyKey;
+      if (idemKey) headers['Idempotency-Key'] = idemKey;
+      const effectiveTimeoutMs = options.timeoutMs ?? timeoutMs ?? CALL_TIMEOUT_MS;
+      return client.request({
+        method: 'POST',
+        path: `/reviews/${encodeURIComponent(reviewId)}/continue`,
+        json: body,
+        headers,
+        timeoutMs: effectiveTimeoutMs,
+      });
+    };
   }
 
   return client;
