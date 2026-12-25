@@ -45,7 +45,7 @@ Around them:
   - `visual` — checks figures, charts, and tables in `.pdf` and `.docx` uploads against the surrounding prose.
   - `logic` — checks closed-book internal logical consistency across the document.
   - `reference` — checks internal cross-references across the document for missing or misdirected sections, clauses, schedules, tables, and figures.
-- **Max Checks (`max_checks`)**: unified check budget, `1` or more, across every verifier. Blank sends `30` (the API itself checks everything when `max_checks` is omitted; this app always sends a budget so a long draft never costs more than expected). Enter a higher number to check more. `0` is rejected: to extract factual statements without checking them, use **Extract Claims**. Extracted statements and citations past this budget are returned in **Unchecked Items** (`unchecked[]`: `{item_id, verifier, index, statement, citation}`), ready for a follow-up **Continue Review** step.
+- **Max Checks (`max_checks`)**: unified check budget, `1` or more, across every verifier. Blank omits `max_checks`, so Lenz checks all extracted statements and citations, with no upper cap. Enter a number to cap what a long draft can cost. `0` is rejected: to extract factual statements without checking them, use **Extract Claims**. Extracted statements and citations past this budget are returned in **Unchecked Items** (`unchecked[]`: `{item_id, verifier, index, statement, citation}`), ready for a follow-up **Continue Review** step.
 - **Suggest Edits (`suggest_edits`)**: when `true`, findings with a suggested rewrite also include minimal character-offset replacements (`findings[].suggested_edits`: `{start, end, text, replacement}`) in the response language at no extra check cost.
 
 ### Continue Review
@@ -196,12 +196,12 @@ Every error ends with `(Lenz request <id>)` — include that ID when contacting 
 
 ```
 [CMS / Google Drive trigger] ──▶ [Lenz: Review a Draft] ──▶ [Paths by Zapier]
-  new draft or .docx/.pdf          Max Checks: 30              ├─ clean is true ──▶ publish
+  new draft or .docx/.pdf          Max Checks: blank           ├─ clean is true ──▶ publish
                                    Suggest Edits: true         └─ otherwise ─▶ post findings + Workbench link to Slack
 ```
 
 1. Trigger when a draft enters review (for example, a new Google Doc, `.docx`/`.pdf` in Drive, or CMS webhook).
-2. Add **Lenz: Review a Draft**, mapping **Draft** or **File**, with **Max Checks** left blank (`30`) and **Suggest Edits** set to `true`. During setup, clicking **Test** checks your connection's webhook secret and returns realistic sample findings without spending checks.
+2. Add **Lenz: Review a Draft**, mapping **Draft** or **File**, with **Max Checks** left blank (checks all extracted statements and citations) and **Suggest Edits** set to `true`. During setup, clicking **Test** checks your connection's webhook secret and returns realistic sample findings without spending checks.
 3. Add **Filter** or **Paths by Zapier**: continue to publish when `clean` **is true**, or route flagged runs (`issue_count` greater than `0`) to Slack, Linear, or email so your reviewers see each flagged statement, its `verdict`, `rationale`, `suggested_rewrite`, and `url` (`https://lenz.io/workbench/<id>`).
 
 ### 2. Extract statements with a Focus, then check them with context

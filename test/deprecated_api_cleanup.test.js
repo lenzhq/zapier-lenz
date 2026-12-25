@@ -86,7 +86,7 @@ describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)',
         return jsonResponse(202, { review_id: 'rev_canon', status: 'queued' });
       });
 
-      // Default max_checks (30), no escalate
+      // Blank max_checks omits max_checks, no escalate
       await appTester(App.creates.review_draft.operation.perform, {
         authData: AUTH,
         inputData: { text: 'Draft text.', suggest_edits: true },
@@ -96,15 +96,25 @@ describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)',
         authData: AUTH,
         inputData: { text: 'Draft text.', maxVerifications: '2', maxCitations: '0', depth: 'low' },
       });
+      // Explicit max_checks is forwarded as top-level max_checks
+      await appTester(App.creates.review_draft.operation.perform, {
+        authData: AUTH,
+        inputData: { text: 'Draft text.', max_checks: '25' },
+      });
 
       expect(sentBodies[0].url).toBe('https://lenz.io/api/v1/review');
-      expect(sentBodies[0].body).toMatchObject({ text: 'Draft text.', max_checks: 30, suggest_edits: true });
+      expect(sentBodies[0].body).toMatchObject({ text: 'Draft text.', suggest_edits: true });
+      expect(sentBodies[0].body).not.toHaveProperty('max_checks');
       expect(sentBodies[0].body).not.toHaveProperty('escalate');
       expect(sentBodies[0].body).not.toHaveProperty('max_citations');
 
-      expect(sentBodies[1].body.max_checks).toBe(30);
+      expect(sentBodies[1].body).not.toHaveProperty('max_checks');
       expect(sentBodies[1].body).not.toHaveProperty('escalate');
       expect(sentBodies[1].body).not.toHaveProperty('max_citations');
+
+      expect(sentBodies[2].body.max_checks).toBe(25);
+      expect(sentBodies[2].body).not.toHaveProperty('escalate');
+      expect(sentBodies[2].body).not.toHaveProperty('max_citations');
     });
 
     it('POST /review sends optional verifiers array when chosen and omits when blank', async () => {
