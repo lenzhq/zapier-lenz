@@ -9,7 +9,7 @@ const {
 } = require('../lib/errors');
 const { lenzClient, CALL_TIMEOUT_MS } = require('../client');
 const { reviewIdFrom } = require('../lib/find');
-const { isTerminal } = require('../lib/jobs');
+const { isTerminal, parseMaxChecks } = require('../lib/jobs');
 const { isObject, parseVerifiers } = require('../lib/shapes');
 const reviewDraft = require('./review_draft');
 
@@ -75,16 +75,6 @@ const parseItemIds = (raw) => {
     ids.push(clean);
   }
   return { ids, invalid };
-};
-
-const parseMaxChecks = (raw) => {
-  if (raw === undefined || raw === null) return { value: undefined, invalid: false };
-  const s = String(raw).trim();
-  if (!s) return { value: undefined, invalid: false };
-  if (!/^\d+$/.test(s)) return { value: undefined, invalid: true, raw: s };
-  const n = Number(s);
-  if (!Number.isSafeInteger(n) || n < 1) return { value: undefined, invalid: true, raw: s };
-  return { value: n, invalid: false };
 };
 
 // Stable Idempotency-Key across every ThrottledError replay of a continuation

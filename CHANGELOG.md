@@ -9,9 +9,10 @@ mechanics live in [README.md](README.md#building-and-pushing).
 - Feature: **Review a Draft** and **Find Review** output **Item ID** on findings and unchecked items, **Pending Verifiers**, and the review's continuation status, counts and checks charged (`continuation_*`). **Review Index** is still sent for existing Zaps; new Zaps should use **Item ID** with **Continue Review**.
 - Breaking: **Check Statements** runs **Fact** and **Citation** only. For math or logic, use **Review a Draft** with **Verifiers** set to `math` or `logic`.
 - Breaking: **Check Statements** no longer has **Review ID** or **Review Index**. To check the remaining items on a review, use **Continue Review**.
-- Breaking: **Max Checks** on **Review a Draft** must be 1 or more; 0 is rejected. To extract factual statements without checking them, use **Extract Claims**. Blank is still 30.
+- Breaking: **Max Checks** on **Review a Draft** must be 1 or more; 0 is rejected. To extract factual statements without checking them, use **Extract Claims**.
+- Breaking: Leaving **Max Checks** blank on **Review a Draft** now checks all extracted statements and citations. Blank used to mean 30, so a Zap that leaves it blank can check, and cost, more than before on a long draft. To keep the old limit, enter 30.
 - Docs: **Extract Claims** says that it extracts factual statements. To check a whole document across all six verifiers, use **Review a Draft**.
-- Update: **Max Checks** on **Review a Draft** no longer stops at 100. A number above 100 used to be lowered to 100; it is now used as entered, so a Zap set above 100 can check, and cost, more than before. Blank is still 30.
+- Update: **Max Checks** on **Review a Draft** no longer stops at 100. A number above 100 used to be lowered to 100; it is now used as entered, so a Zap set above 100 can check, and cost, more than before.
 - Feature: **Review a Draft** and **Extract Claims** accept `.html`, `.htm`, `.md`, `.markdown` and `.txt` files.
 - Feature: findings carry **Citation Reason** (`citation_reason`): why a citation is `Unsupported` (for example `doi_not_found`, `quote_not_in_source`) or `Not checked` (for example `login_required`).
 - Docs: the README describes `triage` and `result` as Lenz computes them.

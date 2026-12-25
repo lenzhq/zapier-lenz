@@ -39,14 +39,13 @@ const {
   isTerminal,
   outputStatus,
   jobFailure,
-  optionalInteger,
-  checksLimit,
-  DEFAULT_MAX_CHECKS,
+  parseMaxChecks,
 } = require('../lib/jobs');
 
 // Review a Draft: POST /review (or /review/file) runs all six verifiers across
 // a draft (`fact`, `citation`, `math`, `visual` on PDF/DOCX uploads, `logic`,
-// `reference`) up to `max_checks` (default 30) and returns `findings[]`, `unchecked[]`, and
+// `reference`) up to `max_checks` (optional; omitted checks all extracted
+// statements and citations) and returns `findings[]`, `unchecked[]`, and
 // optional span edits. It takes two to four minutes, far past Zapier's ~30 s
 // step limit, so it is a callback action: perform submits with a Zapier
 // callback URL as `webhook_url`, and performResume reads the signed
@@ -356,22 +355,23 @@ const reviewInput = (bundle) => {
   const supplied = mapSuppliedSources(input.supplied_sources);
   const excludeSources = parseExcludeSources(input.exclude_sources);
   const { verifiers } = parseVerifiers(input.verifiers);
-  const maxChecks = checksLimit(input.max_checks ?? input.maxChecks);
+  const { value: maxChecks } = parseMaxChecks(input.max_checks ?? input.maxChecks);
   const trimmedContext = typeof input.context === 'string' ? input.context.trim() : '';
   const suggestEdits =
     input.suggest_edits === true ||
     input.suggest_edits === 'true' ||
     input.suggestEdits === true ||
     input.suggestEdits === 'true';
-  // Always send the canonical top-level `max_checks` (default 30) and never
-  // the deprecated `escalate` / `max_citations` keys. Saved Zaps carrying
-  // legacy `maxCitations: 0` are NOT mapped to `max_checks: 0` (which would
-  // disable fact checks too).
+  // Send canonical top-level `max_checks` only when explicitly set (>= 1);
+  // blank omits `max_checks` so Lenz checks all extracted statements and
+  // citations. Never send deprecated `escalate` / `max_citations` keys; saved
+  // Zaps carrying legacy `maxCitations: 0` are NOT mapped to `max_checks: 0`
+  // (which would disable fact checks too).
   const res = {
     text: input.text,
     ...(trimmedContext ? { context: trimmedContext } : {}),
     language: input.language || undefined,
-    maxChecks: maxChecks !== undefined ? maxChecks : DEFAULT_MAX_CHECKS,
+    ...(maxChecks !== undefined ? { maxChecks } : {}),
     ...(verifiers.length > 0 ? { verifiers } : {}),
     ...(suggestEdits ? { suggestEdits: true } : {}),
     visibility: input.visibility || undefined,
@@ -479,11 +479,10 @@ const perform = async (z, bundle) => {
     );
   }
 
-  const rawMaxChecks = inputData.max_checks ?? inputData.maxChecks;
-  const parsedMaxChecks = optionalInteger(rawMaxChecks);
-  if (parsedMaxChecks !== undefined && parsedMaxChecks < 1) {
+  const parsedMaxChecks = parseMaxChecks(inputData.max_checks ?? inputData.maxChecks);
+  if (parsedMaxChecks.invalid) {
     failInput(
-      `Max Checks must be 1 or more (received ${parsedMaxChecks}). To extract factual statements without checking them, use Extract Claims.`,
+      `Max Checks must be 1 or more (received ${parsedMaxChecks.raw}). Leave it blank to check all extracted statements and citations, or use Extract Claims to list factual statements without checking them.`,
     );
   }
 
@@ -528,7 +527,7 @@ const perform = async (z, bundle) => {
           webhookUrl: callbackUrl,
           idempotencyKey,
           language: input.language,
-          maxChecks: input.maxChecks,
+          ...(input.maxChecks !== undefined ? { maxChecks: input.maxChecks } : {}),
           ...(input.verifiers ? { verifiers: input.verifiers } : {}),
           suggestEdits: input.suggestEdits,
           visibility: input.visibility,
@@ -636,9 +635,9 @@ module.exports = {
         label: 'Max Checks',
         type: 'integer',
         required: false,
-        placeholder: '30',
+        placeholder: 'All',
         helpText:
-          'Maximum number of checks to run across all six verifiers (fact, citation, math, visual on PDF/DOCX uploads, logic, and reference), 1 or more. Leave blank for 30; to check everything in a long draft, enter a higher number. Fact and checked citation findings cost 1 check each; clean math, visual, logic, and reference checks pass silently at 0 checks and cost 1 check only when an issue is surfaced. Any extracted statements or citations beyond this budget are listed in Unchecked Items so a follow-up Continue Review step can run them. To extract factual statements without checking them, use Extract Claims. Checks Charged reports what the review spent.',
+          'Maximum number of checks to run across all six verifiers (fact, citation, math, visual on PDF/DOCX uploads, logic, and reference), 1 or more. Leave blank to check all extracted statements and citations; to cap what a long draft can cost, enter a number. Fact and checked citation findings cost 1 check each; clean math, visual, logic, and reference checks pass silently at 0 extra checks and cost 1 check only when an issue is surfaced. Any extracted statements or citations beyond this budget are listed in Unchecked Items so a follow-up Continue Review step can run them. To extract factual statements without checking them, use Extract Claims. Checks Charged reports what the review spent.',
       },
       {
         key: 'verifiers',

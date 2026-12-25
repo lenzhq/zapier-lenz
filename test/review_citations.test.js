@@ -198,10 +198,12 @@ describe('creates.review_draft perform', () => {
     );
   });
 
-  it('defaults blank max_checks to 30, sends any higher number as entered, rejects values below 1, and never sends deprecated escalate/maxCitations', async () => {
+  it('omits blank max_checks, sends any whole number >= 1 as entered, rejects invalid values, and never sends deprecated escalate/maxCitations', async () => {
     const client = mockClient();
     await appTester(review.perform, { authData: AUTH, inputData: { text: 'Draft.', max_checks: '' } });
+    await appTester(review.perform, { authData: AUTH, inputData: { text: 'Draft.', max_checks: '   ' } });
     await appTester(review.perform, { authData: AUTH, inputData: { text: 'Draft.', max_checks: '250' } });
+    await appTester(review.perform, { authData: AUTH, inputData: { text: 'Draft.', max_checks: 1 } });
     await appTester(review.perform, {
       authData: AUTH,
       inputData: { text: 'Draft.', maxVerifications: '3', maxCitations: '5' },
@@ -211,21 +213,40 @@ describe('creates.review_draft perform', () => {
       inputData: { text: 'Draft.', maxVerifications: '', maxCitations: '0' },
     });
 
-    expect(client.review.mock.calls[0][0].maxChecks).toBe(30);
+    expect(client.review.mock.calls[0][0].maxChecks).toBeUndefined();
+    expect(client.review.mock.calls[0][0]).not.toHaveProperty('maxChecks');
     expect(client.review.mock.calls[0][0].maxVerifications).toBeUndefined();
-    expect(client.review.mock.calls[1][0].maxChecks).toBe(250);
+    expect(client.review.mock.calls[1][0].maxChecks).toBeUndefined();
+    expect(client.review.mock.calls[2][0].maxChecks).toBe(250);
+    expect(client.review.mock.calls[3][0].maxChecks).toBe(1);
     // Legacy escalate knobs are ignored; maxCitations: 0 is NOT mapped to max_checks: 0.
-    expect(client.review.mock.calls[2][0].maxChecks).toBe(30);
-    expect(client.review.mock.calls[2][0].maxVerifications).toBeUndefined();
-    expect(client.review.mock.calls[2][0].maxCitations).toBeUndefined();
-    expect(client.review.mock.calls[3][0].maxChecks).toBe(30);
-    expect(client.review.mock.calls[3][0].maxVerifications).toBeUndefined();
-    expect(client.review.mock.calls[3][0].maxCitations).toBeUndefined();
+    expect(client.review.mock.calls[4][0].maxChecks).toBeUndefined();
+    expect(client.review.mock.calls[4][0].maxVerifications).toBeUndefined();
+    expect(client.review.mock.calls[4][0].maxCitations).toBeUndefined();
+    expect(client.review.mock.calls[5][0].maxChecks).toBeUndefined();
+    expect(client.review.mock.calls[5][0].maxVerifications).toBeUndefined();
+    expect(client.review.mock.calls[5][0].maxCitations).toBeUndefined();
 
-    const zeroLive = await capture(review.perform, { authData: AUTH, inputData: { text: 'Draft.', max_checks: '0' } });
-    expect(zeroLive.name).toBe('HaltedError');
-    expect(zeroLive.message).toMatch(/Max Checks must be 1 or more/);
-    expect(zeroLive.message).toMatch(/Extract Claims/);
+    for (const [bad, expectedRaw] of [
+      ['0', '0'],
+      [0, '0'],
+      ['-2', '-2'],
+      [-1, '-1'],
+      ['2.5', '2.5'],
+      [2.5, '2.5'],
+      ['abc', 'abc'],
+      [true, 'true'],
+      [[], '[]'],
+    ]) {
+      const liveErr = await capture(review.perform, {
+        authData: AUTH,
+        inputData: { text: 'Draft.', max_checks: bad },
+      });
+      expect(liveErr.name).toBe('HaltedError');
+      expect(liveErr.message).toContain(`Max Checks must be 1 or more (received ${expectedRaw}).`);
+      expect(liveErr.message).toContain('Leave it blank to check all extracted statements and citations');
+      expect(liveErr.message).toContain('Extract Claims');
+    }
 
     const negSample = await capture(review.perform, {
       authData: AUTH,
@@ -233,7 +254,14 @@ describe('creates.review_draft perform', () => {
       meta: { isLoadingSample: true },
     });
     expect(negSample.name).toBe('AppError');
-    expect(negSample.message).toMatch(/Max Checks must be 1 or more/);
+    expect(negSample.message).toMatch(/Max Checks must be 1 or more \(received -2\)/);
+
+    const fileBadMax = await capture(review.perform, {
+      authData: AUTH,
+      inputData: { file: 'https://example.com/doc.pdf', max_checks: '2.5' },
+    });
+    expect(fileBadMax.name).toBe('HaltedError');
+    expect(fileBadMax.message).toContain('Max Checks must be 1 or more (received 2.5).');
   });
 
   it('sends the same key for a replay of the same draft, a different one for another draft', async () => {
@@ -816,21 +844,23 @@ describe('every branch returns exactly the declared output keys', () => {
 });
 
 describe('Review a Draft edges', () => {
-  it('legacy maxVerifications/maxCitations inputs are ignored and default maxChecks (30) is sent', async () => {
+  it('legacy maxVerifications/maxCitations inputs are ignored and maxChecks is omitted when blank', async () => {
     const client = mockClient();
     await appTester(review.perform, { authData: AUTH, inputData: { text: 'x', maxVerifications: '0', visibility: 'unlisted' } });
 
     const sent = client.review.mock.calls[0][0];
-    expect(sent.maxChecks).toBe(30);
+    expect(sent.maxChecks).toBeUndefined();
     expect(sent.maxVerifications).toBeUndefined();
     expect(sent.visibility).toBe('unlisted');
   });
 
-  it('a value that is not a number is left to the server default', async () => {
+  it('a non-numeric max_checks value is rejected instead of defaulting', async () => {
     const client = mockClient();
-    await appTester(review.perform, { authData: AUTH, inputData: { text: 'x', max_checks: 'abc' } });
+    const err = await capture(review.perform, { authData: AUTH, inputData: { text: 'x', max_checks: 'abc' } });
 
-    expect(client.review.mock.calls[0][0].maxChecks).toBe(30);
+    expect(err.name).toBe('HaltedError');
+    expect(err.message).toContain('Max Checks must be 1 or more (received abc).');
+    expect(client.review).not.toHaveBeenCalled();
   });
 
   it('reads by id when the callback review has no status', async () => {
@@ -947,12 +977,12 @@ describe('a citation limit above the 20 one run takes counts as 20', () => {
     expect(client.review.mock.calls.map(([input]) => input.maxChecks)).toEqual([20, 20, 20, 20]);
   });
 
-  it('Review a Draft: legacy maxCitations is ignored and canonical maxChecks (30) is always sent', async () => {
+  it('Review a Draft: legacy maxCitations is ignored and maxChecks is omitted when blank', async () => {
     const client = mockClient();
     for (const value of ['100', '5', '0', '']) {
       await appTester(review.perform, { authData: AUTH, inputData: { text: 'x', maxCitations: value } });
     }
-    expect(client.review.mock.calls.map(([input]) => input.maxChecks)).toEqual([30, 30, 30, 30]);
+    expect(client.review.mock.calls.map(([input]) => input.maxChecks)).toEqual([undefined, undefined, undefined, undefined]);
     expect(client.review.mock.calls.map(([input]) => input.maxCitations)).toEqual([undefined, undefined, undefined, undefined]);
   });
 });
@@ -1138,6 +1168,7 @@ describe('Review a Draft: file upload support', () => {
       const keyA = client.reviewFile.mock.calls[0][0].idempotencyKey;
       const keyB = client.reviewFile.mock.calls[1][0].idempotencyKey;
       expect(keyA).toBe(keyB);
+      expect(client.reviewFile.mock.calls[0][0]).not.toHaveProperty('maxChecks');
     } finally {
       globalThis.fetch = originalFetch;
     }
