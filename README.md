@@ -1,6 +1,6 @@
 # zapier-lenz
 
-Zapier integration for **Lenz** — document accuracy verification for automated publishing pipelines and editorial workflows. Lenz checks the facts, figures, and citations in your work so you can sign off or publish with confidence.
+Zapier integration for **Lenz** — accuracy review for documents for automated publishing pipelines and editorial workflows. Lenz checks the facts, figures, and citations in your work so you can sign off or publish with confidence.
 
 Whether a Zap handles AI-generated content, a client deliverable, or a research report, Lenz verifies factual statements against primary and authoritative sources (or your own reference documents), checks that cited links, papers, and statutes exist and support what's written, and checks internal figures, charts, and logical consistency. Every flagged issue comes back with its sources, reasoning, and suggested fixes, in structured fields a Zap can filter or route on.
 
