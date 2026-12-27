@@ -189,11 +189,12 @@ async function main() {
   if (useLlm && (changelogSection || rawSubjects)) {
     const prompt = [
       `Write the release notes for Lenz Zapier integration v${version} that just went live. They are shared with the whole team: people who know the product well, without needing to read code.`,
-      "Order bullets strictly by impact: user-facing features and workflow improvements first, then measurable improvements (accuracy, speed, reliability, cost), then notable internal work last (at most one short bullet; omit routine maintenance, test-only changes, dependency bumps, and release chores).",
+      "Order bullets strictly by impact: user-facing features and workflow improvements first, then product quality improvements (accuracy, speed, reliability, cost), then notable internal work last (at most one short bullet; omit routine maintenance, test-only changes, dependency bumps, and release chores).",
       "Merge related commits into one bullet per outcome.",
       "Start each bullet with a short **bold phrase** naming the change, then explain in plain language what users can now do or what works better. No code, file, function, model, or setting names, and no PR numbers.",
       "Keep weight proportional to impact: 1 short sentence per bullet (up to 2 only for the 1–2 biggest changes). A smaller change must never get more space than a bigger one.",
-      "Summarize each change at its actual level of generality — illustrative examples in diffs, tests, or changelogs do not define the scope. Cite numbers only when stated as measured results in the input.",
+      "Summarize each change at its actual level of generality — illustrative examples in diffs, tests, or changelogs do not define the scope.",
+      "Numbers: only include concrete product facts users experience (e.g. pricing, pack sizes, limits, quotas, timeouts, or stated UI copy) or clean, top-line cost/speed changes whose scope is unambiguous. Never cite internal dev/holdout benchmark percentages, sample sizes (e.g. 350-claim test), micro-eval pass rates, dev-vs-holdout caveats, or single-claim/anecdotal live retests — describe the capability or behavior improvement in plain language instead.",
       "Output only markdown bullets (each starting with \"- \"), typically 2–5 bullets (1–2 for small releases, at most 6), under 1200 characters total — no preamble, headings, closing remarks, disclaimers, or advice on how to share or quote the information.",
       "",
       changelogSection ? `=== Changelog ===\n${changelogSection}\n` : "",
