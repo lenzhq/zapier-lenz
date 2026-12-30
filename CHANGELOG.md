@@ -3,6 +3,12 @@
 User-facing changes to the Lenz integration for Zapier. Build and release
 mechanics live in [README.md](README.md#building-and-pushing).
 
+## Unreleased
+
+- Breaking: Upgraded to Lenz API version **`2027-02-01`** (`X-Lenz-API-Version: 2027-02-01` on every request).
+- Breaking: Adopted the unified 5-verdict scale (`Supported`, `Partly supported`, `Partly contradicted`, `Contradicted`, `Insufficient evidence`, plus `Not checked`) across all six verifiers (`fact`, `citation`, `math`, `visual`, `logic`, `reference`) with 1-to-1 triage (`Supported` -> `ok`; `Partly supported` and `Insufficient evidence` -> `review`; `Partly contradicted` and `Contradicted` -> `fix`; `Not checked` -> `not_checked`). Citation failure reasons map as `quote_not_in_source` / `page_not_found` / `doi_not_found` -> `Contradicted`, `metadata_mismatch` -> `Partly contradicted`, and `not_in_source` -> `Insufficient evidence`. `passed` is `true` for `Supported`, `false` for `Partly supported`, `Partly contradicted`, `Contradicted`, and `Insufficient evidence`, and `null` for `Not checked` or failed checks.
+- Breaking: Removed all remaining `2026-05-13` / `2026-10-11` compatibility shims and deprecated fields: `outcome` (use `result`, including on hidden **Check Citations**), `findings[].is_issue` (use `findings[].triage`, including per-citation `triage` on hidden **Check Citations**), `findings[].review_index` and `unchecked[].index` (use `item_id`), `suggestRewrite` / `suggest_rewrite` on **Check Statements** (use `suggest_edits`, sent for `fact` only), `dissent` on hidden **Assess (Fast)**, legacy `issues[]` / `citation_issues[]` / summary-derived compat outputs on **Review a Draft** (use `findings[]`, `unchecked[]`, `triage_*`, and `warnings[]`), and legacy `claim` / `identified_claims` / `presumed_intent` / `original_input` outputs on **Extract Claims** (use `statement` and `statements[]`). Hidden legacy operations (**Verify a Claim**, **Assess (Fast)**, and **New Verification Completed**) now emit unified `2027-02-01` verdicts directly.
+
 ## 5.0.0 (2026-12-25)
 
 - Feature: **Continue Review** action. Runs the items a completed or cancelled review left unchecked and returns the updated review, in the same output as **Review a Draft**. Choose items by **Item IDs** or by **Verifiers**, or leave both blank to run everything that remains. Costs 0 checks when nothing eligible remains.
@@ -14,7 +20,7 @@ mechanics live in [README.md](README.md#building-and-pushing).
 - Docs: **Extract Claims** says that it extracts factual statements. To check a whole document across all six verifiers, use **Review a Draft**.
 - Update: **Max Checks** on **Review a Draft** no longer stops at 100. A number above 100 used to be lowered to 100; it is now used as entered, so a Zap set above 100 can check, and cost, more than before.
 - Feature: **Review a Draft** and **Extract Claims** accept `.html`, `.htm`, `.md`, `.markdown` and `.txt` files.
-- Feature: findings carry **Citation Reason** (`citation_reason`): why a citation is `Unsupported` (for example `doi_not_found`, `quote_not_in_source`) or `Not checked` (for example `login_required`).
+- Feature: findings carry **Citation Reason** (`citation_reason`): why a citation failed (for example `doi_not_found`, `quote_not_in_source`, `not_in_source`) or is `Not checked` (for example `login_required`).
 - Docs: the README describes `triage` and `result` as Lenz computes them.
 - Feature: **New Review Completed** trigger. Fires once for each completed review started from Zapier, n8n or the Lenz API, with its result and counts (triage counts, Completed Checks, Failed Checks, Unchecked, Sources Read, Checks Charged). Reviews run in the Workbench are not included. Add **Find Review** with its Review ID to get the findings.
 - Feature: **Find Review** and **Find Check**, the app's first searches. They look up a review (by its ID or Workbench link) or a check (by its ID) and return the same output as **Review a Draft** or **Check Statements**. An unknown or expired ID gives no result, so the Zap's own found / not-found path runs.

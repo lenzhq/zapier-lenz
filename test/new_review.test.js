@@ -13,16 +13,11 @@ const item = (over = {}) => ({
   review_id: 'rev_1',
   status: 'completed',
   result: 'needs_review',
-  outcome: 'issues_found',
   created_at: '2026-12-01T10:00:00Z',
   completed_at: '2026-12-01T10:03:00Z',
   language: 'en',
-  policy: {},
-  summary: {},
   stats: {
-    checked: 14,
     completed: 14,
-    issues: 2,
     failed: 0,
     unchecked: 1,
     sources: 37,
@@ -42,7 +37,7 @@ const serve = (body, status = 200) => {
     calls.push({ url: new URL(String(url)), method: init.method || 'GET' });
     return new Response(JSON.stringify(body), {
       status,
-      headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
+      headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2027-02-01' },
     });
   };
   return calls;

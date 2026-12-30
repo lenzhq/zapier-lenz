@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const { Lenz, VERSION: SDK_VERSION } = require('lenz-io');
+const { Lenz, VERSION: SDK_VERSION, API_VERSION: SDK_API_VERSION } = require('lenz-io');
 
 const { extractFileWithZapier, reviewFileWithZapier } = require('./lib/upload');
 
@@ -31,9 +31,42 @@ const USER_AGENT = `lenz-zapier/${APP_VERSION} (lenz-io-node ${SDK_VERSION})`;
 // asked for them, so the callbacks Check Statements and Review a Draft (and
 // the hidden legacy actions) wait for arrive in this version too.
 //
-// Every action reads only this version's shapes, into the output keys and
-// values it has always given (lib/shapes.js).
-const API_VERSION = '2026-10-11';
+// Every action reads only this version's shapes (lib/shapes.js).
+const API_VERSION = '2027-02-01';
+
+// When running against a lenz-io release built for an earlier API version,
+// lenz-io's request() accepts ONLY SDK_API_VERSION on 2xx responses and throws
+// LenzApiVersionError for any other value. Rewrite verified API_VERSION
+// responses to SDK_API_VERSION so the SDK accepts them, and rewrite any OTHER
+// served version that happens to equal SDK_API_VERSION (e.g. a server
+// answering 2026-10-11 when this app asked for 2027-02-01) to a mismatch value
+// so the SDK rejects it with LenzApiVersionError instead of silently accepting
+// an older protocol shape.
+const alignResponseVersion = (response) => {
+  if (!response || !response.headers || !SDK_API_VERSION || SDK_API_VERSION === API_VERSION) {
+    return response;
+  }
+  if (response.status >= 400) return response;
+  const served = (response.headers.get('x-lenz-api-version') || '').trim();
+  if (!served) return response;
+  let rewritten;
+  if (served === API_VERSION) {
+    rewritten = SDK_API_VERSION;
+  } else if (served === SDK_API_VERSION) {
+    rewritten = `${served} (expected ${API_VERSION})`;
+  } else {
+    return response;
+  }
+  const headers = new Headers(response.headers);
+  headers.set('x-lenz-api-version', rewritten);
+  return new Proxy(response, {
+    get(target, prop) {
+      if (prop === 'headers') return headers;
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+};
 
 // `Headers` normalizes whatever the SDK passes (today a plain object) and is
 // case-insensitive, so `set` replaces the SDK's own User-Agent and version
@@ -44,6 +77,8 @@ const fetchAsZapier = (url, init = {}) => {
   headers.set('X-Lenz-API-Version', API_VERSION);
   return fetch(url, { ...init, headers });
 };
+
+const fetchForSdk = async (url, init = {}) => alignResponseVersion(await fetchAsZapier(url, init));
 
 // Zapier kills a `perform` at about 30 seconds. Left on its defaults the SDK
 // budgets far more than that for ONE call: `timeoutMs` (30s) applies per
@@ -103,7 +138,8 @@ const lenzClient = (bundle) => {
     // The OAuth access token. The SDK sends whatever it is given here as
     // `Authorization: Bearer <value>`, so an OAuth token needs no SDK change.
     apiKey: bundle.authData.access_token,
-    fetch: fetchAsZapier,
+    fetch: fetchForSdk,
+    legacyAliases: false,
     maxRetries: 0,
     timeoutMs: CALL_TIMEOUT_MS,
   });
@@ -123,6 +159,7 @@ const lenzClient = (bundle) => {
       extractFileWithZapier(input, {
         apiKey: bundle.authData.access_token,
         fetchImpl: fetchAsZapier,
+        expectedApiVersion: API_VERSION,
         timeoutMs: CALL_TIMEOUT_MS,
         ...options,
       });
@@ -133,6 +170,7 @@ const lenzClient = (bundle) => {
       reviewFileWithZapier(input, {
         apiKey: bundle.authData.access_token,
         fetchImpl: fetchAsZapier,
+        expectedApiVersion: API_VERSION,
         timeoutMs: CALL_TIMEOUT_MS,
         ...options,
       });
@@ -241,8 +279,6 @@ const lenzClient = (bundle) => {
         context,
         suggestEdits,
         suggest_edits,
-        suggestRewrite,
-        suggest_rewrite,
         language,
         visibility,
         suppliedSources,
@@ -260,9 +296,7 @@ const lenzClient = (bundle) => {
       const wantsSuggestEdits =
         suggestEdits !== undefined && suggestEdits !== null
           ? Boolean(suggestEdits)
-          : suggest_edits !== undefined && suggest_edits !== null
-            ? Boolean(suggest_edits)
-            : Boolean(suggestRewrite || suggest_rewrite);
+          : Boolean(suggest_edits);
       if (wantsSuggestEdits) body.suggest_edits = true;
       if (language) body.language = language;
       if (visibility) body.visibility = visibility;
@@ -327,7 +361,7 @@ const lenzClient = (bundle) => {
 
   // POST /reviews/{review_id}/continue.
   // Implemented directly over client.request so it sends Zapier's User-Agent,
-  // Bearer token, and X-Lenz-API-Version: 2026-10-11 without requiring a newer
+  // Bearer token, and X-Lenz-API-Version: 2027-02-01 without requiring a newer
   // lenz-io SDK release.
   if (!own('continueReview')) {
     client.continueReview = async (reviewId, input = {}, options = {}) => {

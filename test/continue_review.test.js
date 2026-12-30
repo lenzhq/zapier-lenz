@@ -53,11 +53,10 @@ const FULL_REVIEW = {
     {
       index: 0,
       item_id: 'itm_fact_0',
-      review_index: 0,
       verifier: 'fact',
       statement: 'The EU AI Act entered into force in March 2024.',
       status: 'completed',
-      verdict: 'Inaccurate',
+      verdict: 'Contradicted',
       confidence: 'high',
       triage: 'fix',
       rationale: 'Entered into force on 1 August 2024.',
@@ -70,7 +69,6 @@ const FULL_REVIEW = {
     {
       item_id: 'itm_fact_9',
       verifier: 'fact',
-      index: 9,
       statement: 'Another statement.',
       citation: null,
     },
@@ -149,7 +147,6 @@ describe('creates.continue_review', () => {
     expect(out.unchecked[0]).toEqual({
       item_id: 'itm_fact_9',
       verifier: 'fact',
-      index: 9,
       statement: 'Another statement.',
       citation: '',
     });

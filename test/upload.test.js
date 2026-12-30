@@ -516,12 +516,12 @@ describe('lib/upload.js', () => {
         sentHeaders = init.headers;
         return new Response(
           JSON.stringify({
-            status: 'ok',
-            claims: [{ claim: 'Extracted claim', line: 1 }],
+            status: 'ready',
+            statements: [{ statement: 'Extracted claim', positions: null }],
           }),
           {
             status: 200,
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-Lenz-API-Version': '2027-02-01' },
           },
         );
       });
@@ -542,7 +542,7 @@ describe('lib/upload.js', () => {
         },
       );
 
-      expect(res.status).toBe('ok');
+      expect(res.status).toBe('ready');
       expect(sentHeaders.Authorization).toBe('Bearer lenz_test');
       expect(sentHeaders['Idempotency-Key']).toBe('idem-123');
       expect(sentFormData.get('language')).toBe('en');
@@ -550,6 +550,22 @@ describe('lib/upload.js', () => {
       const fileBlob = sentFormData.get('file');
       expect(fileBlob).toBeTruthy();
       expect(fileBlob.name).toBe('draft.docx');
+    });
+
+    it('rejects a 2xx multipart response carrying X-Lenz-API-Version: 2026-10-11 with LenzApiVersionError', async () => {
+      const { LenzApiVersionError } = require('lenz-io');
+      const mockFetch = jest.fn().mockResolvedValue(
+        new Response(JSON.stringify({ status: 'ready', statements: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json', 'X-Lenz-API-Version': '2026-10-11' },
+        }),
+      );
+      await expect(
+        extractFileWithZapier(
+          { file: Buffer.from('test'), filename: 'a.txt', contentType: 'text/plain' },
+          { apiKey: 'lenz_test', fetchImpl: mockFetch },
+        ),
+      ).rejects.toBeInstanceOf(LenzApiVersionError);
     });
 
     it('reviewFileWithZapier sends multipart POST and handles 202', async () => {
@@ -980,10 +996,16 @@ describe('lib/upload.js', () => {
       const mockFetch = jest.fn(async (url, init) => {
         if (url.endsWith('/extract/file')) {
           extractBody = init.body;
-          return new Response(JSON.stringify({ status: 'ready', claims: [] }), { status: 200 });
+          return new Response(JSON.stringify({ status: 'ready', statements: [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json', 'X-Lenz-API-Version': '2027-02-01' },
+          });
         }
         reviewBody = init.body;
-        return new Response(JSON.stringify({ review_id: 'r1', status: 'queued' }), { status: 202 });
+        return new Response(JSON.stringify({ review_id: 'r1', status: 'queued' }), {
+          status: 202,
+          headers: { 'Content-Type': 'application/json', 'X-Lenz-API-Version': '2027-02-01' },
+        });
       });
       await extractFileWithZapier(
         {

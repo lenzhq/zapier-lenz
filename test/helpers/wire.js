@@ -6,10 +6,13 @@
 // measured. Each call the app makes is recorded with its headers.
 
 const path = require('path');
-const { fixtureNames, loadFixture, signed, AUTH, TASK_ID } = require('./oracle');
+const { fixtureNames, loadFixture, signed, AUTH } = require('./oracle');
 
 const json = (status, body) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2027-02-01' },
+  });
 
 // A read that must not happen: the signed callback should have been enough.
 // A 404 is final (never retried or replayed), so a fallback read shows up as

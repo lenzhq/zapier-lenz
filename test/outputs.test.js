@@ -1,6 +1,6 @@
 /* globals describe, it, expect, jest, beforeAll */
 
-// What each canonical action gives for recorded Lenz API responses (`2026-10-11`).
+// What each canonical action gives for recorded Lenz API responses (`2027-02-01`).
 // Also verifies canonical CheckOut / CheckListOut / ReviewOut mapping across
 // the hidden legacy compatibility actions (`assess`, `verify_claim`,
 // `check_citations`) and trigger (`new_verification`).
@@ -114,7 +114,7 @@ describe('not_a_claim', () => {
       (
         await runAssess({
           status: 'completed',
-          findings: [{ index: 0, verifier: 'fact', statement: 'A', status: 'completed', verdict: 'Accurate', confidence: 'high' }],
+          findings: [{ index: 0, verifier: 'fact', statement: 'A', status: 'completed', verdict: 'Supported', confidence: 'high' }],
         })
       ).not_a_claim,
     ).toBe(false);
@@ -207,7 +207,7 @@ describe('creates.assess canonical CheckOut rows', () => {
       status: 'completed',
       findings: [
         failedFinding('upstream_unavailable'),
-        { index: 1, verifier: 'fact', statement: 'y', status: 'completed', verdict: 'Accurate', confidence: 'high', failure: null },
+        { index: 1, verifier: 'fact', statement: 'y', status: 'completed', verdict: 'Supported', confidence: 'high', failure: null },
       ],
     });
     expect(mixed.status).toBe('ok');
@@ -250,34 +250,36 @@ describe('creates.extract_claims reads canonical statements[]', () => {
     const out = await run(loadFixture('extract__ready_several_claims'));
     expect(out).toMatchObject({
       status: 'ready',
-      claim: 'Alpha rose 5% in 2024.',
-      identified_claims: ['Alpha rose 5% in 2024.', 'Beta fell 3% last year.'],
-      candidate_claims: [],
+      statement: 'Alpha rose 5% in 2024.',
+      statements: [
+        { statement: 'Alpha rose 5% in 2024.', positions: null },
+        { statement: 'Beta fell 3% last year.', positions: null },
+      ],
       locations: null,
       message: '',
     });
   });
 
-  it('one statement leaves identified_claims empty; none keeps status not_a_claim', async () => {
+  it('one statement populates statement and statements[]; none keeps status not_a_claim', async () => {
     const one = await run(loadFixture('extract__ready_one_claim'));
-    expect(one.identified_claims).toEqual([]);
-    expect(one.claim).toMatch(/\S/);
+    expect(one.statements).toHaveLength(1);
+    expect(one.statement).toMatch(/\S/);
     const none = await run(loadFixture('extract__not_a_claim'));
-    expect(none).toMatchObject({ status: 'not_a_claim', claim: '', identified_claims: [], not_a_claim: true });
+    expect(none).toMatchObject({ status: 'not_a_claim', statement: '', statements: [], not_a_claim: true });
   });
 });
 
-describe('No Public Record on canonical CheckOut', () => {
+describe('Unified 5-verdict scale on canonical CheckOut', () => {
   const verify = App.creates.verify_claim.operation;
   const assess = App.creates.assess.operation;
   const resume = () => ({ authData: AUTH, outputData: { task_id: TASK_ID } });
-  const noRecordFinding = {
+  const insufficientEvidenceFinding = {
     index: 0,
     verifier: 'fact',
     statement: 'The mayor of Smalltown signed the order on 3 May.',
     status: 'completed',
     triage: 'review',
-    verdict: 'No Public Record',
+    verdict: 'Insufficient evidence',
     confidence: 'medium',
     rationale: 'No public source records this.',
     suggestion: null,
@@ -285,21 +287,21 @@ describe('No Public Record on canonical CheckOut', () => {
     failure: null,
   };
 
-  it('Verify a Claim: passed is null, lenz_score is null, verdict is kept', async () => {
+  it('Verify a Claim: Insufficient evidence keeps verdict and sets passed: false', async () => {
     mockClient({
       getCheck: jest.fn().mockResolvedValue({
         check_id: TASK_ID,
         verifier: 'fact',
         status: 'completed',
         result: 'needs_review',
-        findings: [noRecordFinding],
+        findings: [insufficientEvidenceFinding],
       }),
     });
     const out = await appTester(verify.performResume, resume());
     expect(out).toMatchObject({
       status: 'completed',
-      passed: null,
-      verdict: 'No Public Record',
+      passed: false,
+      verdict: 'Insufficient evidence',
       confidence: 'medium',
       lenz_score: null,
       suggested_rewrite: '',
@@ -307,40 +309,41 @@ describe('No Public Record on canonical CheckOut', () => {
     });
   });
 
-  it('Verify a Claim: only Accurate/Mostly accurate pass', async () => {
+  it('Verify a Claim: only Supported passes, Not checked is null', async () => {
     const seen = {};
-    for (const verdict of ['Accurate', 'Mostly accurate', 'Mixed', 'Mostly inaccurate', 'Inaccurate', 'No Public Record']) {
+    for (const verdict of ['Supported', 'Partly supported', 'Partly contradicted', 'Contradicted', 'Insufficient evidence', 'Not checked']) {
       mockClient({
         getCheck: jest.fn().mockResolvedValue({
           check_id: TASK_ID,
           verifier: 'fact',
           status: 'completed',
-          findings: [{ ...noRecordFinding, verdict }],
+          findings: [{ ...insufficientEvidenceFinding, verdict }],
         }),
       });
       seen[verdict] = (await appTester(verify.performResume, resume())).passed;
     }
     expect(seen).toEqual({
-      Accurate: true,
-      'Mostly accurate': true,
-      Mixed: false,
-      'Mostly inaccurate': false,
-      Inaccurate: false,
-      'No Public Record': null,
+      Supported: true,
+      'Partly supported': false,
+      'Partly contradicted': false,
+      Contradicted: false,
+      'Insufficient evidence': false,
+      'Not checked': null,
     });
   });
 
-  it('Assess (Fast): a No Public Record finding has passed null', async () => {
+  it('Assess (Fast): an Insufficient evidence finding has passed false and Not checked has passed null', async () => {
     mockClient({
       check: jest.fn().mockResolvedValue({
         check_id: TASK_ID,
         verifier: 'fact',
         status: 'completed',
-        findings: [noRecordFinding],
+        findings: [insufficientEvidenceFinding, { ...insufficientEvidenceFinding, index: 1, verdict: 'Not checked', triage: 'not_checked' }],
       }),
     });
     const out = await appTester(assess.perform, { authData: AUTH, inputData: { text: 'x' } });
-    expect(out.claims[0]).toMatchObject({ verdict: 'No Public Record', passed: null });
+    expect(out.claims[0]).toMatchObject({ verdict: 'Insufficient evidence', passed: false });
+    expect(out.claims[1]).toMatchObject({ verdict: 'Not checked', passed: null });
   });
 
   it.each([
@@ -393,7 +396,7 @@ describe('triggers.new_verification', () => {
         check_id: item.check_id,
         verifier: 'fact',
         status: 'completed',
-        findings: [{ index: 0, verifier: 'fact', statement: 'A', status: 'completed', verdict: 'Accurate', confidence: 'high' }],
+        findings: [{ index: 0, verifier: 'fact', statement: 'A', status: 'completed', verdict: 'Supported', confidence: 'high' }],
       }),
     });
     return appTester(trigger.perform, { authData: AUTH }).then((r) => r[0]);
@@ -457,7 +460,7 @@ describe('Review a Draft and Check Citations', () => {
     expect(out.citation_limit_reached).toBe(reached);
   });
 
-  it('a review with a No Public Record row lists it as an issue, with the verdict as sent', async () => {
+  it('a review with an Insufficient evidence finding reports result needs_review and triage review', async () => {
     const body = {
       review_id: 'rev12345',
       status: 'completed',
@@ -468,16 +471,17 @@ describe('Review a Draft and Check Citations', () => {
       findings: [
         {
           index: 0,
+          item_id: 'itm_fact_0',
           verifier: 'fact',
           statement: 'The Smalltown council approved the new bridge budget in May 2019.',
           status: 'completed',
-          verdict: 'No Public Record',
+          verdict: 'Insufficient evidence',
           confidence: 'medium',
           triage: 'review',
           rationale: null,
           suggestion: null,
           fact: {
-            url: 'https://lenz.io/c/smalltown-council-bridge-budget-may-2019-3c9a41d0',
+            url: 'https://lenz.io/workbench/3c9a41d0',
             verification_id: '3c9a41d0',
             sources: [],
           },
@@ -487,8 +491,15 @@ describe('Review a Draft and Check Citations', () => {
     };
     mockClient({ getReview: jest.fn().mockResolvedValue(body) });
     const out = await appTester(review.performResume, { authData: {}, outputData: { review_id: body.review_id } });
-    expect(out).toMatchObject({ result: 'needs_review', outcome: 'issues_found', clean: false, issue_count: 1, unchecked_claims: 0 });
-    expect(out.issues[0]).toMatchObject({ verdict: 'No Public Record', confidence: 'medium', suggested_rewrite: '', rationale: '' });
+    expect(out).toMatchObject({ result: 'needs_review', clean: false, issue_count: 1, triage_review: 1 });
+    expect(out.findings[0]).toMatchObject({
+      verdict: 'Insufficient evidence',
+      triage: 'review',
+      passed: false,
+      confidence: 'medium',
+      suggested_rewrite: '',
+      rationale: '',
+    });
   });
 
   it('a failed review: no_claim and the hint', async () => {

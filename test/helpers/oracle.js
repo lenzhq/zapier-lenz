@@ -1,7 +1,7 @@
 'use strict';
 
 // Runs every action over the recorded API responses in test/fixtures/canonical
-// (the `2026-10-11` shape, the one this app asks for) and returns what each
+// (the `2027-02-01` shape, the one this app asks for) and returns what each
 // produced, keyed by fixture name. test/outputs.test.js compares the result
 // with test/fixtures/oracle/outputs.json.
 
@@ -28,57 +28,9 @@ const fixtureNames = () =>
 
 const loadFixture = (name) => JSON.parse(fs.readFileSync(path.join(FIXTURES, `${name}.json`), 'utf-8'));
 
-const withReviewFindings = (obj) => {
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj) || obj.__error) return obj;
-  if (!('issue_count' in obj) || !('issues' in obj) || 'finding_count' in obj) return obj;
-  const out = {};
-  for (const [k, v] of Object.entries(obj)) {
-    out[k] = v;
-    if (k === 'outcome') {
-      out.result = '';
-    }
-    if (k === 'clean') {
-      out.finding_count = 0;
-      out.findings = [];
-      out.unchecked = [];
-      out.pending_verifiers = [];
-      out.continuation_run_id = '';
-      out.continuation_status = '';
-      out.continuation_total = 0;
-      out.continuation_completed = 0;
-      out.continuation_failed = 0;
-      out.continuation_remaining = 0;
-      out.continuation_credits_charged = 0;
-      out.continuation_error = '';
-      out.continuation_failure_reason = '';
-    }
-    if (k === 'input_truncated') {
-      out.sources = 0;
-      out.domains = 0;
-      out.triage_fix = 0;
-      out.triage_review = 0;
-      out.triage_ok = 0;
-      out.triage_not_checked = 0;
-      out.completed_count = 0;
-      out.warnings = [];
-    }
-  }
-  return out;
-};
-
-// The outputs recorded before the app stopped reading the earlier response
-// shape: { mocked, reads, starts }, each keyed by fixture name.
-const loadOracle = () => {
-  const raw = JSON.parse(fs.readFileSync(ORACLE, 'utf-8'));
-  for (const section of ['mocked', 'reads', 'starts']) {
-    if (raw[section] && typeof raw[section] === 'object') {
-      for (const [k, v] of Object.entries(raw[section])) {
-        raw[section][k] = withReviewFindings(v);
-      }
-    }
-  }
-  return raw;
-};
+// The recorded outputs for the 2027-02-01 canonical fixtures:
+// { mocked, reads, starts }, each keyed by fixture name.
+const loadOracle = () => JSON.parse(fs.readFileSync(ORACLE, 'utf-8'));
 
 // What an output is compared as: its JSON, key order included, with the
 // replay wait (which depends on the clock) left out.

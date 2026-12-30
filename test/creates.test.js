@@ -250,7 +250,7 @@ describe('creates.verify_claim', () => {
             statement: 'Stage-1 settled claim.',
             status: 'completed',
             triage: 'ok',
-            verdict: 'Accurate',
+            verdict: 'Supported',
             confidence: 'high',
             rationale: 'Settled at Stage 1.',
             fact: { url: null, sources: [] },
@@ -286,7 +286,7 @@ describe('creates.verify_claim', () => {
             statement: 'The Eiffel Tower is 330 metres tall.',
             status: 'completed',
             triage: 'ok',
-            verdict: 'Accurate',
+            verdict: 'Supported',
             confidence: 'high',
             rationale: 'Official Eiffel Tower figures confirm a current height of 330 metres.',
             suggestion: { rewrite: '' },
@@ -319,7 +319,7 @@ describe('creates.verify_claim', () => {
       passed: true,
       verification_id: 'ab12cd34',
       url: 'https://lenz.io/workbench/ab12cd34',
-      verdict: 'True',
+      verdict: 'Supported',
       confidence: 'high',
       lenz_score: null,
       key_finding: 'Official Eiffel Tower figures confirm a current height of 330 metres.',
@@ -429,7 +429,7 @@ describe('creates.verify_claim', () => {
       {
         status: 'completed',
         check_id: 'chk_123',
-        findings: [{ index: 0, verifier: 'fact', statement: 'A', status: 'completed', verdict: 'Accurate', confidence: 'high', fact: { sources: [] } }],
+        findings: [{ index: 0, verifier: 'fact', statement: 'A', status: 'completed', verdict: 'Supported', confidence: 'high', fact: { sources: [] } }],
       },
       { status: 'failed', check_id: 'chk_123', findings: [], failure: { code: 'internal', detail: 'Boom.', failure_class: 'internal', retryable: false } },
       { status: 'cancelled', check_id: 'chk_123', findings: [], failure: null },
@@ -468,7 +468,7 @@ describe('creates.assess', () => {
     verifier: 'fact',
     statement,
     status: 'completed',
-    triage: verdict === 'Accurate' || verdict === 'Mostly accurate' ? 'ok' : 'fix',
+    triage: verdict === 'Supported' ? 'ok' : verdict === 'Partly supported' || verdict === 'Insufficient evidence' ? 'review' : 'fix',
     verdict,
     confidence: 'high',
     rationale: 'Confirmed.',
@@ -485,7 +485,7 @@ describe('creates.assess', () => {
         status: 'completed',
         result: 'issues_found',
         language: 'en',
-        findings: [factFinding('A', 'Accurate'), factFinding('B', 'Inaccurate', { index: 1 })],
+        findings: [factFinding('A', 'Supported'), factFinding('B', 'Contradicted', { index: 1 })],
       }),
     });
     LenzClient.mockImplementation(() => client);
@@ -502,8 +502,8 @@ describe('creates.assess', () => {
     );
     expect(result.status).toBe('ok');
     expect(result.claims).toEqual([
-      expect.objectContaining({ claim: 'A', verdict: 'True', passed: true }),
-      expect.objectContaining({ claim: 'B', verdict: 'False', passed: false }),
+      expect.objectContaining({ claim: 'A', verdict: 'Supported', passed: true }),
+      expect.objectContaining({ claim: 'B', verdict: 'Contradicted', passed: false }),
     ]);
   });
 
@@ -534,7 +534,7 @@ describe('creates.assess', () => {
       status: 'completed',
       result: 'clean',
       language: 'en',
-      findings: [factFinding('A', 'Accurate')],
+      findings: [factFinding('A', 'Supported')],
     };
     const T = Date.UTC(2026, 9, 23, 10, 30, 0);
     const now = jest.spyOn(Date, 'now').mockReturnValue(T);
@@ -554,7 +554,7 @@ describe('creates.assess', () => {
       });
       expect(clientDone.getCheck).toHaveBeenCalledWith('chk_202', { timeoutMs: 18000 });
       expect(done.status).toBe('ok');
-      expect(done.claims[0]).toMatchObject({ claim: 'A', verdict: 'True', passed: true });
+      expect(done.claims[0]).toMatchObject({ claim: 'A', verdict: 'Supported', passed: true });
 
       // When POST took 27s (<2s left), skip getCheck and replay immediately
       now.mockReturnValue(T);
@@ -634,7 +634,7 @@ describe('creates.assess', () => {
         status: 'completed',
         result: 'issues_found',
         language: 'en',
-        findings: [factFinding('Spotify was founded in 2020.', 'Inaccurate')],
+        findings: [factFinding('Spotify was founded in 2020.', 'Contradicted')],
       }),
     });
     LenzClient.mockImplementation(() => client);
@@ -656,7 +656,7 @@ describe('creates.assess', () => {
       }),
     );
     expect(result.status).toBe('ok');
-    expect(result.claims[0]).toMatchObject({ claim: 'Spotify was founded in 2020.', verdict: 'False', passed: false });
+    expect(result.claims[0]).toMatchObject({ claim: 'Spotify was founded in 2020.', verdict: 'Contradicted', passed: false });
   });
 
   it('while loading a sample with nothing mapped yet: returns the example and makes no call', async () => {
@@ -695,7 +695,7 @@ describe('creates.assess', () => {
         check_id: 'chk_k',
         verifier: 'fact',
         status: 'completed',
-        findings: [factFinding('A', 'Accurate')],
+        findings: [factFinding('A', 'Supported')],
       }),
     });
     LenzClient.mockImplementation(() => client);
@@ -777,7 +777,7 @@ describe('creates.assess', () => {
         status: 'completed',
         language: 'en',
         findings: [
-          factFinding('The tower is tall.', 'Accurate', { rationale: 'Official figures agree.' }),
+          factFinding('The tower is tall.', 'Supported', { rationale: 'Official figures agree.' }),
           {
             index: 1,
             verifier: 'fact',
@@ -810,7 +810,6 @@ describe('creates.assess', () => {
       expect.objectContaining({
         passed: true,
         rationale: 'Official figures agree.',
-        dissent: '',
         error_code: '',
         hint: '',
         identified_claims: [],
@@ -964,7 +963,7 @@ describe('creates.assess', () => {
         mockClient({
           check: jest.fn().mockResolvedValue({
             status: 'completed',
-            findings: [{ index: 0, verifier: 'fact', statement: 'A', status: 'completed', verdict: 'Accurate' }],
+            findings: [{ index: 0, verifier: 'fact', statement: 'A', status: 'completed', verdict: 'Supported' }],
           }),
         }),
       );
@@ -1001,7 +1000,12 @@ describe('creates.extract_claims', () => {
     const bundle = { authData: { access_token: 'lenz_good' }, inputData: { text: 'A' } };
     const result = await appTester(App.creates.extract_claims.operation.perform, bundle);
 
-    expect(result).toMatchObject({ status: 'ready', claim: 'A', identified_claims: [], locations: null });
+    expect(result).toMatchObject({
+      status: 'ready',
+      statement: 'A',
+      statements: [{ statement: 'A', positions: null }],
+      locations: null,
+    });
   });
 
   describe('file upload support', () => {
@@ -1037,7 +1041,7 @@ describe('creates.extract_claims', () => {
         inputData: { text: '', file: '' },
         meta: { isLoadingSample: true },
       });
-      expect(result.claim).toBeTruthy();
+      expect(result.statement).toBeTruthy();
     });
 
     it('processes file upload with download and extractFile call', async () => {
@@ -1054,8 +1058,7 @@ describe('creates.extract_claims', () => {
         return new Response(
           JSON.stringify({
             status: 'ready',
-            claim: 'Claim from file',
-            identified_claims: ['Claim from file'],
+            statements: [{ statement: 'Claim from file', positions: null }],
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
@@ -1078,7 +1081,7 @@ describe('creates.extract_claims', () => {
         };
         const result = await appTester(App.creates.extract_claims.operation.perform, bundle);
 
-        expect(result).toMatchObject({ status: 'ready', claim: 'Claim from file' });
+        expect(result).toMatchObject({ status: 'ready', statement: 'Claim from file' });
         expect(client.extractFile).toHaveBeenCalledWith(
           expect.objectContaining({
             filename: 'draft.docx',
@@ -1108,8 +1111,7 @@ describe('creates.extract_claims', () => {
         return new Response(
           JSON.stringify({
             status: 'ready',
-            claim: 'Claim from audio',
-            identified_claims: ['Claim from audio'],
+            statements: [{ statement: 'Claim from audio', positions: null }],
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
@@ -1132,7 +1134,7 @@ describe('creates.extract_claims', () => {
         };
         const result = await appTester(App.creates.extract_claims.operation.perform, bundle);
 
-        expect(result).toMatchObject({ status: 'ready', claim: 'Claim from audio' });
+        expect(result).toMatchObject({ status: 'ready', statement: 'Claim from audio' });
         expect(client.extractFile).toHaveBeenCalledWith(
           expect.objectContaining({
             filename: 'speech.mp3',
@@ -1214,7 +1216,7 @@ describe('creates.extract_claims', () => {
     const result = await appTester(App.creates.extract_claims.operation.perform, bundle);
 
     expect(result.status).toBe('ready');
-    expect(Array.isArray(result.identified_claims)).toBe(true);
+    expect(Array.isArray(result.statements)).toBe(true);
     expect(client.extract).not.toHaveBeenCalled();
   });
 
@@ -1300,7 +1302,7 @@ describe('creates.extract_claims', () => {
         ...AUTH_X,
         inputData: { text: 'A is so', locate: true },
       });
-      expect(result.locations).toEqual([{ statement: 'A', claim: 'A', positions }]);
+      expect(result.locations).toEqual([{ statement: 'A', positions }]);
     });
 
     it.each([
@@ -1545,23 +1547,14 @@ describe('creates.extract_claims', () => {
     });
   });
 
-  // `identified_claims` is the COMPLETE ordered list when more than one claim
-  // was found and `[]` when only one was: `texts if len(texts) > 1 else []`
-  // on POST /api/v1/extract. A one-element list is unreachable, so a sample
-  // carrying one teaches a shape no live run produces.
-  it('never samples an unreachable one-element identified_claims', () => {
-    const { identified_claims: list } = App.creates.extract_claims.operation.sample;
-    expect(Array.isArray(list)).toBe(true);
-    expect(list).not.toHaveLength(1);
-  });
-
-  // `presumed_intent` is free text, one sentence — not an enum. A sample of
-  // 'informational' looks enumerable and invites an exact-string filter that
-  // can never match reliably.
-  it('samples presumed_intent as a sentence, not an enum token', () => {
-    const intent = App.creates.extract_claims.operation.sample.presumed_intent;
-    expect(intent).toMatch(/\s/);
-    expect(intent.trim()).toMatch(/\.$/);
+  it('samples canonical statements[] without deprecated claim/identified_claims/presumed_intent keys', () => {
+    const sample = App.creates.extract_claims.operation.sample;
+    expect(Array.isArray(sample.statements)).toBe(true);
+    expect(sample.statements.length).toBeGreaterThan(0);
+    expect(sample).not.toHaveProperty('claim');
+    expect(sample).not.toHaveProperty('identified_claims');
+    expect(sample).not.toHaveProperty('presumed_intent');
+    expect(sample).not.toHaveProperty('original_input');
   });
 });
 
@@ -1691,7 +1684,7 @@ describe('language "auto"', () => {
       const client = mockClient({
         check: jest.fn().mockResolvedValue({
           status: 'completed',
-          findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Accurate', confidence: 'high' }],
+          findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Supported', confidence: 'high' }],
         }),
       });
       LenzClient.mockImplementation(() => client);
@@ -1758,7 +1751,7 @@ describe('every performResume branch emits every key the sample promises', () =>
       'completed',
       {
         status: 'completed',
-        findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Accurate', fact: { sources: [] } }],
+        findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Supported', fact: { sources: [] } }],
       },
     ],
     ['failed', { status: 'failed', findings: [], failure: { code: 'internal', detail: 'boom' } }],
@@ -1799,7 +1792,7 @@ describe('the completed verdict carries what the API actually sends', () => {
         statement: 'The Eiffel Tower is 330 metres tall.',
         status: 'completed',
         triage: 'ok',
-        verdict: 'Accurate',
+        verdict: 'Supported',
         confidence: 'high',
         rationale: 'Confirmed.',
         fact: {
@@ -1853,7 +1846,7 @@ describe('the completed verdict carries what the API actually sends', () => {
   it('falls back to empty rather than undefined when optional fields are omitted', async () => {
     const result = await resume({
       status: 'completed',
-      findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Accurate' }],
+      findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Supported' }],
     });
     expect(result.language).toBe('');
     expect(result.warnings).toEqual([]);
@@ -1871,7 +1864,7 @@ describe('assess carries the per-claim language echo', () => {
           verifier: 'fact',
           status: 'completed',
           language: 'de',
-          findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Accurate', confidence: 'high' }],
+          findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Supported', confidence: 'high' }],
         }),
       }),
     );
@@ -1900,18 +1893,18 @@ describe('suggested_rewrite', () => {
     });
   };
 
-  it('passes an Inaccurate claim rewrite through', async () => {
+  it('passes a Contradicted claim rewrite through', async () => {
     const out = await resume({
       statement: "The Amazon produces 20% of the world's oxygen.",
-      verdict: 'Inaccurate',
+      verdict: 'Contradicted',
       suggestion: { rewrite: "The Amazon produces roughly 6-9% of the world's oxygen." },
     });
     expect(out.suggested_rewrite).toBe("The Amazon produces roughly 6-9% of the world's oxygen.");
   });
 
   it.each([
-    ['null suggestion (an Accurate claim)', { verdict: 'Accurate', suggestion: null }],
-    ['absent suggestion', { verdict: 'Accurate' }],
+    ['null suggestion (a Supported claim)', { verdict: 'Supported', suggestion: null }],
+    ['absent suggestion', { verdict: 'Supported' }],
   ])('is an empty string when %s', async (_name, finding) => {
     const out = await resume({ statement: 'x', ...finding });
     expect(out).toHaveProperty('suggested_rewrite', '');
@@ -1945,7 +1938,7 @@ describe('suggested_rewrite', () => {
             verifier: 'fact',
             statement: 'x',
             status: 'completed',
-            verdict: id === 'a' ? 'Accurate' : 'Inaccurate',
+            verdict: id === 'a' ? 'Supported' : 'Contradicted',
             suggestion: id === 'a' ? null : { rewrite: 'y' },
           },
         ],
@@ -1979,7 +1972,7 @@ describe('url (Lenz Page)', () => {
           verifier: 'fact',
           statement: 'The Eiffel Tower is 330 metres tall.',
           status: 'completed',
-          verdict: 'Accurate',
+          verdict: 'Supported',
           fact: { url: 'https://lenz.io/workbench/ab12cd34', sources: [] },
         },
       ],
@@ -1990,11 +1983,11 @@ describe('url (Lenz Page)', () => {
   it.each([
     [
       'null url',
-      { status: 'completed', findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Accurate', fact: { url: null } }] },
+      { status: 'completed', findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Supported', fact: { url: null } }] },
     ],
     [
       'omitted url',
-      { status: 'completed', findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Accurate' }] },
+      { status: 'completed', findings: [{ index: 0, verifier: 'fact', statement: 'x', status: 'completed', verdict: 'Supported' }] },
     ],
     ['failed', { status: 'failed', findings: [], failure: { code: 'internal', detail: 'boom' } }],
     ['running', { status: 'running', findings: [] }],

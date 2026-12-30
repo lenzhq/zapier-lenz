@@ -9,7 +9,6 @@ const {
   NO_CHECKABLE_CLAIM,
   outputCode,
   readFailure,
-  toLegacyVerdict,
   passedFrom,
   ASSESS_NO_CLAIM_MESSAGE,
   searchedPages,
@@ -34,14 +33,13 @@ const SAMPLE = {
   claims: [
     {
       claim: 'The Eiffel Tower is 330 metres tall.',
-      verdict: 'True',
+      verdict: 'Supported',
       confidence: 'high',
       passed: true,
       verification_url: 'https://lenz.io/workbench/ab12cd34',
       language: 'en',
       rationale:
         'Sample reviewer note shown while testing in the Zap editor — a live, turned-on Zap returns the real reasoning for your claim.',
-      dissent: '',
       searched_pages: [
         { title: 'Sample page title shown while testing in the Zap editor', url: 'https://example.org/sample-page' },
       ],
@@ -64,7 +62,7 @@ const findingRetryable = (f) => isFailureRetryable(readFailure(f.failure));
 
 const shapeRow = (f, language) => {
   const isFailed = isFailedFinding(f);
-  const verdict = isFailed && !f.verdict ? 'Error' : toLegacyVerdict(f.verdict) || null;
+  const verdict = isFailed && !f.verdict ? 'Error' : f.verdict || null;
   const confidence = isFailed && !f.verdict ? 'low' : f.confidence || null;
   const fact = isObject(f.fact) ? f.fact : {};
   const failure = readFailure(f.failure);
@@ -76,7 +74,6 @@ const shapeRow = (f, language) => {
     verification_url: fact.url || null,
     language: language || '',
     rationale: f.rationale || '',
-    dissent: '',
     searched_pages: searchedPages(fact.sources),
     error_code: outputCode(failure.code, 'no_claim'),
     hint: failure.hint || '',
@@ -294,7 +291,6 @@ module.exports = {
           { key: 'verification_url', label: 'Verification URL' },
           { key: 'language', label: 'Language' },
           { key: 'rationale', label: 'Reviewer Rationale' },
-          { key: 'dissent', label: 'Reviewer Dissent (deprecated, always empty)' },
           {
             key: 'searched_pages',
             label: 'Sources',

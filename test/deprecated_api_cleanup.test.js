@@ -66,7 +66,7 @@ function stripCheckDeprecated(check) {
 const jsonResponse = (status, body) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
+    headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2027-02-01' },
   });
 
 describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)', () => {
@@ -137,37 +137,30 @@ describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)',
       expect(sentBodies[1].body).not.toHaveProperty('verifiers');
     });
 
-    it('POST /check sends canonical suggest_edits (never suggest_rewrite) across all input aliases', async () => {
+    it('POST /check sends canonical suggest_edits (never suggest_rewrite)', async () => {
       const sentBodies = [];
       globalThis.fetch = jest.fn(async (url, init = {}) => {
         sentBodies.push({ url: String(url), body: JSON.parse(init.body) });
         return jsonResponse(202, { check_id: 'chk_canon', verifier: 'fact', status: 'queued' });
       });
 
-      // check_statements with saved-Zap suggestRewrite: 'true'
-      await appTester(App.creates.check_statements.operation.perform, {
-        authData: AUTH,
-        inputData: { text: 'Statement one.', suggestRewrite: 'true' },
-      });
       // check_statements with canonical suggest_edits: 'true'
       await appTester(App.creates.check_statements.operation.perform, {
         authData: AUTH,
-        inputData: { text: 'Statement two.', suggest_edits: 'true' },
+        inputData: { text: 'Statement one.', suggest_edits: 'true' },
       });
       // verify_claim always requests edits via canonical suggest_edits
       await appTester(App.creates.verify_claim.operation.perform, {
         authData: AUTH,
-        inputData: { claim: 'Statement three.' },
+        inputData: { claim: 'Statement two.' },
       });
-      // client.check direct aliases: suggest_rewrite, suggestEdits: false overriding suggestRewrite: true
+      // client.check direct aliases: suggest_edits and suggestEdits: false
       const client = lenzClient({ authData: AUTH });
-      await client.check({ verifier: 'fact', items: [{ statement: 'Four.' }], suggest_rewrite: true });
-      await client.check({ verifier: 'fact', items: [{ statement: 'Five.' }], suggest_edits: true });
+      await client.check({ verifier: 'fact', items: [{ statement: 'Three.' }], suggest_edits: true });
       await client.check({
         verifier: 'fact',
-        items: [{ statement: 'Six.' }],
+        items: [{ statement: 'Four.' }],
         suggestEdits: false,
-        suggestRewrite: true,
       });
 
       for (const entry of sentBodies) {
@@ -178,9 +171,7 @@ describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)',
       expect(sentBodies[0].body.suggest_edits).toBe(true);
       expect(sentBodies[1].body.suggest_edits).toBe(true);
       expect(sentBodies[2].body.suggest_edits).toBe(true);
-      expect(sentBodies[3].body.suggest_edits).toBe(true);
-      expect(sentBodies[4].body.suggest_edits).toBe(true);
-      expect(sentBodies[5].body).not.toHaveProperty('suggest_edits');
+      expect(sentBodies[3].body).not.toHaveProperty('suggest_edits');
     });
 
     it('POST /review/file sends max_checks, suggest_edits, and optional verifiers form fields and never escalate or max_citations', async () => {
@@ -215,18 +206,18 @@ describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)',
 
   describe('review_draft incoming responses with all deprecated keys stripped', () => {
     it.each([
-      ['clean', true, 'clean'],
-      ['needs_review', false, 'issues_found'],
-      ['issues_found', false, 'issues_found'],
-      ['incomplete', false, 'incomplete'],
-      ['unchecked', false, 'unchecked'],
-    ])('result=%s yields clean=%s and derived outcome=%s', async (resultValue, expectedClean, expectedOutcome) => {
+      ['clean', true],
+      ['needs_review', false],
+      ['issues_found', false],
+      ['incomplete', false],
+      ['unchecked', false],
+    ])('result=%s yields clean=%s without legacy outcome', async (resultValue, expectedClean) => {
       const payload = stripReviewDeprecated({
         review_id: `rev_${resultValue}`,
         status: 'completed',
         result: resultValue,
-        created_at: '2026-10-11T10:00:00Z',
-        completed_at: '2026-10-11T10:02:00Z',
+        created_at: '2027-02-01T10:00:00Z',
+        completed_at: '2027-02-01T10:02:00Z',
         language: 'en',
         stats: {
           completed: 2,
@@ -255,16 +246,16 @@ describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)',
 
       expect(out.result).toBe(resultValue);
       expect(out.clean).toBe(expectedClean);
-      expect(out.outcome).toBe(expectedOutcome);
+      expect(out).not.toHaveProperty('outcome');
     });
 
-    it('derives compat output keys strictly from canonical findings, unchecked, warnings, and stats', async () => {
+    it('shapes canonical 2027-02-01 findings, unchecked, warnings, and stats with zero deprecated keys', async () => {
       const payload = stripReviewDeprecated({
         review_id: 'rev_stripped',
         status: 'completed',
         result: 'issues_found',
-        created_at: '2026-10-11T10:00:00Z',
-        completed_at: '2026-10-11T10:02:00Z',
+        created_at: '2027-02-01T10:00:00Z',
+        completed_at: '2027-02-01T10:02:00Z',
         language: 'en',
         stats: {
           completed: 3,
@@ -280,17 +271,18 @@ describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)',
           { code: 'url_input', verifier: 'citation', message: 'Citations skipped on URL.' },
         ],
         unchecked: [
-          { verifier: 'fact', index: 5, statement: 'Extra claim.', citation: null },
-          { verifier: 'citation', index: 2, statement: 'Extra citation.', citation: 'https://example.org/x' },
+          { item_id: 'itm_fact_5', verifier: 'fact', statement: 'Extra claim.', citation: null },
+          { item_id: 'itm_cit_2', verifier: 'citation', statement: 'Extra citation.', citation: 'https://example.org/x' },
         ],
         credits: { charged: 3 },
         findings: [
           {
             index: 0,
+            item_id: 'itm_fact_0',
             verifier: 'fact',
             statement: 'Wrong claim.',
             status: 'completed',
-            verdict: 'Inaccurate',
+            verdict: 'Contradicted',
             confidence: 'high',
             triage: 'fix',
             rationale: 'Contradicted by official source.',
@@ -304,10 +296,11 @@ describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)',
           },
           {
             index: 1,
+            item_id: 'itm_fact_1',
             verifier: 'fact',
             statement: 'Right claim.',
             status: 'completed',
-            verdict: 'Accurate',
+            verdict: 'Supported',
             confidence: 'high',
             triage: 'ok',
             rationale: 'Confirmed.',
@@ -316,6 +309,7 @@ describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)',
           },
           {
             index: 2,
+            item_id: 'itm_fact_2',
             verifier: 'fact',
             statement: 'Failed claim.',
             status: 'failed',
@@ -327,15 +321,16 @@ describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)',
           },
           {
             index: 0,
+            item_id: 'itm_cit_0',
             verifier: 'citation',
             statement: 'Bad citation.',
             status: 'completed',
             verdict: 'Contradicted',
-            confidence: 'high',
+            confidence: null,
             triage: 'fix',
             rationale: 'Source says the opposite.',
             citation: {
-              reason: 'contradicted',
+              reason: null,
               snippet: 'Opposite text.',
               cited: { reference: 'https://example.org/cit', url: 'https://example.org/cit', doi: null },
               source: { title: 'Cit Title' },
@@ -353,16 +348,9 @@ describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)',
 
       expect(out).toMatchObject({
         result: 'issues_found',
-        outcome: 'issues_found',
         clean: false,
-        issue_count: 1,
-        citation_issue_count: 1,
-        claims_checked: 2,
-        deep_checks: 1,
-        unchecked_claims: 2,
-        citations_checked: 1,
-        citations_unchecked: 0,
-        citations_skipped: 'url_input',
+        finding_count: 4,
+        issue_count: 2,
         input_truncated: true,
         sources: 12,
         domains: 5,
@@ -372,26 +360,32 @@ describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)',
         triage_not_checked: 1,
         completed_count: 3,
       });
-      expect(out.findings[0].is_issue).toBe(true);
-      expect(out.findings[1].is_issue).toBe(false);
+      expect(out).not.toHaveProperty('outcome');
+      expect(out).not.toHaveProperty('issues');
+      expect(out).not.toHaveProperty('citation_issues');
+      expect(out.findings[0]).not.toHaveProperty('is_issue');
+      expect(out.findings[0]).not.toHaveProperty('review_index');
+      expect(out.findings[0].triage).toBe('fix');
+      expect(out.findings[1].triage).toBe('ok');
+      expect(out.unchecked[0]).not.toHaveProperty('index');
     });
   });
 
   describe('check_statements incoming responses with all deprecated keys stripped', () => {
     it.each([
-      ['clean', true, 'clean'],
-      ['needs_review', false, 'issues_found'],
-      ['issues_found', false, 'issues_found'],
-      ['incomplete', false, 'incomplete'],
-      ['unchecked', false, 'unchecked'],
-    ])('result=%s yields clean=%s and derived outcome=%s', async (resultValue, expectedClean, expectedOutcome) => {
+      ['clean', true],
+      ['needs_review', false],
+      ['issues_found', false],
+      ['incomplete', false],
+      ['unchecked', false],
+    ])('result=%s yields clean=%s without legacy outcome', async (resultValue, expectedClean) => {
       const payload = stripCheckDeprecated({
         check_id: `chk_${resultValue}`,
         verifier: 'fact',
         status: 'completed',
         result: resultValue,
-        created_at: '2026-10-11T10:00:00Z',
-        completed_at: '2026-10-11T10:00:20Z',
+        created_at: '2027-02-01T10:00:00Z',
+        completed_at: '2027-02-01T10:00:20Z',
         language: 'en',
         stats: {
           completed: 1,
@@ -414,7 +408,7 @@ describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)',
             verifier: 'fact',
             statement: 'Test statement.',
             status: resultValue === 'incomplete' ? 'failed' : 'completed',
-            verdict: resultValue === 'clean' ? 'Accurate' : resultValue === 'needs_review' ? 'No Public Record' : 'Inaccurate',
+            verdict: resultValue === 'clean' ? 'Supported' : resultValue === 'needs_review' ? 'Insufficient evidence' : 'Contradicted',
             confidence: 'high',
             triage: resultValue === 'clean' ? 'ok' : resultValue === 'needs_review' ? 'review' : resultValue === 'issues_found' ? 'fix' : 'not_checked',
             rationale: 'Test rationale.',
@@ -432,12 +426,12 @@ describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)',
 
       expect(out.result).toBe(resultValue);
       expect(out.clean).toBe(expectedClean);
-      expect(out.outcome).toBe(expectedOutcome);
+      expect(out).not.toHaveProperty('outcome');
     });
   });
 
   describe('extract_claims incoming responses with ExtractOut.claims stripped', () => {
-    it('reads only canonical statements[] and computes compat keys', async () => {
+    it('reads only canonical statements[] with zero legacy output keys', async () => {
       const payload = stripKeys(
         {
           status: 'ready',
@@ -462,13 +456,13 @@ describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)',
       expect(out).toMatchObject({
         status: 'ready',
         statement: 'First statement.',
-        claim: 'First statement.',
-        identified_claims: ['First statement.', 'Second statement.'],
-        presumed_intent: '',
-        original_input: '',
         language: 'en',
         not_a_claim: false,
       });
+      expect(out).not.toHaveProperty('claim');
+      expect(out).not.toHaveProperty('identified_claims');
+      expect(out).not.toHaveProperty('presumed_intent');
+      expect(out).not.toHaveProperty('original_input');
       expect(out.statements).toHaveLength(2);
       expect(out.locations).toHaveLength(2);
     });
@@ -492,6 +486,8 @@ describe('Phase 4: stripped-deprecated behavioral tests (canonical operations)',
       const out = await appTester(App.authentication.test, { authData: AUTH });
       expect(out.credits.remaining).toBe(400);
       expect(out.has_webhook_secret).toBe(true);
+      expect(out).not.toHaveProperty('quota_resets_at');
+      expect(out).not.toHaveProperty('cost_options');
     });
   });
 });
@@ -543,7 +539,7 @@ describe('Canonical API finalization: repo-wide zero-deprecated endpoint & scope
     expect(scopes).not.toContain('assess');
   });
 
-  it('POST /review, POST /review/file, and POST /check code paths never send deprecated wire parameters', () => {
+  it('POST /review, POST /review/file, and POST /check code paths never send deprecated wire parameters or legacy shims', () => {
     for (const rel of ALL_PRODUCTION_FILES) {
       const src = stripComments(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
       expect(src).not.toMatch(/body\.escalate\s*=/);
@@ -553,6 +549,14 @@ describe('Canonical API finalization: repo-wide zero-deprecated endpoint & scope
       expect(src).not.toMatch(/body\.allow_without_supplied\s*=/);
       expect(src).not.toMatch(/body\.review_id\s*=(?!=)/);
       expect(src).not.toMatch(/[?&]view=/);
+      expect(src).not.toMatch(/\bis_issue\b/);
+      expect(src).not.toMatch(/\breview_index\b/);
+      expect(src).not.toMatch(/\boutcome\b/);
+      expect(src).not.toMatch(/\btoLegacyVerdict\b/);
+      expect(src).not.toMatch(/\bLEGACY_VERDICT_MAP\b/);
+      expect(src).not.toMatch(/\bsuggestRewrite\b/);
+      expect(src).not.toMatch(/\bsuggest_rewrite\b/);
+      expect(src).not.toMatch(/['"`](?:Accurate|Mostly accurate|Mostly inaccurate|Inaccurate|No Public Record|Unsupported|No evidence)['"`]/);
     }
   });
 

@@ -33,7 +33,7 @@ const serve = (respond) => {
 const json = (body, status) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
+    headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2027-02-01' },
   });
 
 afterEach(() => {
@@ -59,7 +59,7 @@ describe('creates.export_review', () => {
             'content-type': DOCX,
             'content-disposition': 'attachment; filename="report (checked by Lenz).docx"',
             'x-lenz-export-source': 'original',
-            'x-lenz-api-version': '2026-10-11',
+            'x-lenz-api-version': '2027-02-01',
           },
         }),
     );
@@ -95,7 +95,7 @@ describe('creates.export_review', () => {
           headers: {
             'content-type': 'application/pdf',
             'content-disposition': 'attachment; filename="lenz-report-rev_1.pdf"',
-            'x-lenz-api-version': '2026-10-11',
+            'x-lenz-api-version': '2027-02-01',
           },
         }),
     );
@@ -146,7 +146,7 @@ describe('creates.export_review', () => {
       () =>
         new Response(Buffer.from('PK\u0003\u0004 docx bytes'), {
           status: 200,
-          headers: { 'content-type': DOCX, 'x-lenz-api-version': '2026-10-11' },
+          headers: { 'content-type': DOCX, 'x-lenz-api-version': '2027-02-01' },
         }),
     );
 

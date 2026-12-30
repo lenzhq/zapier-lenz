@@ -207,12 +207,21 @@ describe('a short balance', () => {
     expect(out.clean).toBe(true);
   });
 
-  it('halts when a completed draft-mode citation review skipped citations for insufficient_credits', async () => {
+  it('halts when a completed draft-mode citation review skipped citations for insufficient_credits, even if Not checked rows omit triage', async () => {
     const review = {
       review_id: CHECK_ID,
       status: 'completed',
       result: 'unchecked',
-      findings: [],
+      findings: [
+        {
+          index: 0,
+          verifier: 'citation',
+          statement: 'Paywalled citation.',
+          status: 'completed',
+          verdict: 'Not checked',
+          citation: { reason: 'login_required', cited: { reference: 'https://example.org/p', url: 'https://example.org/p' } },
+        },
+      ],
       warnings: [{ code: 'insufficient_credits', verifier: 'citation', message: 'Not enough checks to verify citations.' }],
       credits: { charged: 0 },
       failure: null,
@@ -247,7 +256,7 @@ describe('a short balance', () => {
         outputData: { citecheck_id: CHECK_ID },
       });
       expect(out.clean).toBe(false);
-      expect(out.outcome).toBe('unchecked');
+      expect(out.result).toBe('unchecked');
       expect(out.message).toContain(`Citations skipped (${code}).`);
     },
   );

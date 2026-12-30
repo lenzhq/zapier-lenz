@@ -7,7 +7,6 @@ const {
   isObject,
   readFailure,
   outputCode,
-  toLegacyVerdict,
   extractVerificationId,
   passedFrom,
   suppliedSourcesField,
@@ -31,9 +30,9 @@ const SAMPLE = {
   verification_id: 'ab12cd34',
   url: 'https://lenz.io/workbench/ab12cd34',
   claim: 'SAMPLE, not a result for your claim: The Eiffel Tower is 330 metres tall.',
-  verdict: 'True',
+  verdict: 'Supported',
   confidence: 'high',
-  lenz_score: 9,
+  lenz_score: null,
   key_finding:
     'Sample finding shown while testing in the Zap editor — a live, turned-on Zap returns the real finding for your claim.',
   executive_summary:
@@ -112,8 +111,8 @@ const verifyKey = (z, bundle, payload, callbackUrl) =>
   );
 
 // Calls canonical POST /check (verifier: "fact", wait: false, webhook_url).
-// Preserves the legacy `verify_claim` Zapier key and `task_id` / verdict output
-// fields so existing Zaps keep working without changes.
+// Preserves the `verify_claim` Zapier key and `task_id` / verdict output keys,
+// emitting unified 2027-02-01 verdicts (`Supported` .. `Not checked`).
 const perform = async (z, bundle) => {
   const isSample = Boolean(bundle.meta && bundle.meta.isLoadingSample);
   const client = lenzClient(bundle);
@@ -209,7 +208,7 @@ const shapeFailed = (taskId, failed) => ({
 const shapeCompletedFinding = (taskId, check, finding) => {
   const fact = isObject(finding.fact) ? finding.fact : {};
   const suggestion = isObject(finding.suggestion) ? finding.suggestion : {};
-  const verdict = toLegacyVerdict(finding.verdict) || null;
+  const verdict = finding.verdict || null;
   const rationale = finding.rationale || '';
   const url = fact.url || '';
   const verificationId = fact.verification_id || extractVerificationId(url) || null;
@@ -330,7 +329,7 @@ module.exports = {
   display: {
     label: 'Verify a Claim',
     description:
-      'Deprecated: use Check Statements instead. Runs the four-stage verification pipeline on one claim — framing, research, panel review, and conclusion — and returns a sourced verdict with score and citations. Takes about 90 seconds.',
+      'Deprecated: use Check Statements instead. Runs adaptive fact verification on one claim and returns a sourced 2027-02-01 verdict and reasoning.',
     hidden: true,
   },
   operation: {
@@ -341,14 +340,14 @@ module.exports = {
         type: 'text',
         required: true,
         helpText:
-          'The claim to investigate in depth. Up to 2,000 characters. Clicking Test does not check this claim: it shows an example verdict, marked SAMPLE, so you can map the output fields; a turned-on Zap verifies this claim and returns the real result.',
+          'The claim to check. Up to 2,000 characters. Clicking Test does not check this claim: it shows an example verdict, marked SAMPLE, so you can map the output fields; a turned-on Zap checks this claim and returns the real result.',
       },
       {
         key: 'sourceUrl',
         label: 'Source URL',
         type: 'string',
         required: false,
-        helpText: 'Optional URL the claim was found on.',
+        helpText: 'Deprecated and ignored on API version 2027-02-01. Use Check Statements with Supplied Sources instead.',
       },
       languageField(LANGUAGE_HELP_TEXT_AUTO),
       {
@@ -357,11 +356,11 @@ module.exports = {
         type: 'string',
         required: false,
         choices: [
-          { value: 'standard', sample: 'standard', label: 'Standard — full research (1 check)' },
-          { value: 'low', sample: 'low', label: 'Low — lighter search pass (1 check)' },
+          { value: 'standard', sample: 'standard', label: 'Standard (ignored — unified adaptive fact check)' },
+          { value: 'low', sample: 'low', label: 'Low (ignored — unified adaptive fact check)' },
         ],
         helpText:
-          'How much research the check does. Leave blank for Standard. Standard searches until it has enough external sources (up to 48 pages); Low runs at most 3 searches against a 12-page reading limit. Both run the same four-stage pipeline (framing, research, panel review, conclusion) and cost 1 check per claim. The Depth output echoes the depth the verdict was produced with: a Low request answered from an existing Standard verdict reads "standard".',
+          'Deprecated and ignored on API version 2027-02-01: fact checking is unified and adaptive at 1 check per claim, regardless of this field.',
       },
       {
         key: 'visibility',

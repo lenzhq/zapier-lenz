@@ -65,14 +65,13 @@ const throttleDelay = (err) => JSON.parse(err.message).delay;
 const review = App.creates.review_draft.operation;
 const REVIEW_ID = 'rev12345';
 
-// Canonical 2026-10-11 review fixture (no deprecated summary/issues/claims/outcome keys).
+// Canonical 2027-02-01 review fixture.
 const REVIEW = {
   review_id: REVIEW_ID,
-  view: 'full',
   status: 'completed',
   result: 'issues_found',
-  created_at: '2026-09-27T19:20:11Z',
-  completed_at: '2026-09-27T19:23:02Z',
+  created_at: '2027-02-01T19:20:11Z',
+  completed_at: '2027-02-01T19:23:02Z',
   language: 'en',
   stats: {
     completed: 5,
@@ -88,39 +87,42 @@ const REVIEW = {
   findings: [
     {
       index: 0,
+      item_id: 'itm_fact_0',
       verifier: 'fact',
       statement: 'The EU AI Act entered into force in March 2024.',
       status: 'completed',
-      verdict: 'Inaccurate',
+      verdict: 'Contradicted',
       confidence: 'high',
       triage: 'fix',
       rationale: 'Published 12 July 2024; in force 1 August 2024.',
       suggestion: { rewrite: 'The EU AI Act entered into force on 1 August 2024.' },
       fact: {
         verification_id: 'c9b769e1',
-        url: 'https://lenz.io/c/eu-ai-act-c9b769e1',
+        url: 'https://lenz.io/workbench/c9b769e1',
         sources: [],
       },
       failure: null,
     },
     {
       index: 1,
+      item_id: 'itm_fact_1',
       verifier: 'fact',
       statement: 'Verified claim 2.',
       status: 'completed',
-      verdict: 'Accurate',
+      verdict: 'Supported',
       confidence: 'high',
       triage: 'ok',
       rationale: 'Confirmed.',
-      fact: { verification_id: 'v2', url: 'https://lenz.io/c/v2', sources: [] },
+      fact: { verification_id: 'v2', url: 'https://lenz.io/workbench/v2', sources: [] },
       failure: null,
     },
     {
       index: 2,
+      item_id: 'itm_fact_2',
       verifier: 'fact',
       statement: 'Verified claim 3.',
       status: 'completed',
-      verdict: 'Accurate',
+      verdict: 'Supported',
       confidence: 'high',
       triage: 'ok',
       rationale: 'Confirmed.',
@@ -129,10 +131,11 @@ const REVIEW = {
     },
     {
       index: 3,
+      item_id: 'itm_fact_3',
       verifier: 'fact',
       statement: 'Verified claim 4.',
       status: 'completed',
-      verdict: 'Accurate',
+      verdict: 'Supported',
       confidence: 'high',
       triage: 'ok',
       rationale: 'Confirmed.',
@@ -141,15 +144,16 @@ const REVIEW = {
     },
     {
       index: 0,
+      item_id: 'itm_cit_0',
       verifier: 'citation',
       statement: 'A said B.',
       status: 'completed',
       verdict: 'Contradicted',
-      confidence: 'high',
+      confidence: null,
       triage: 'fix',
       rationale: 'The page says C.',
       citation: {
-        reason: 'contradicted',
+        reason: null,
         snippet: 'A said C.',
         cited: { reference: 'https://example.org/a', url: 'https://example.org/a', doi: null },
         source: { title: 'A' },
@@ -185,7 +189,7 @@ describe('creates.review_draft perform', () => {
       inputData: { text: 'Draft.', max_checks: '50', suggest_edits: 'true', language: 'de' },
     });
 
-    expect(out).toMatchObject({ review_id: REVIEW_ID, status: 'queued', issue_count: 0, issues: [], error: '' });
+    expect(out).toMatchObject({ review_id: REVIEW_ID, status: 'queued', issue_count: 0, findings: [], error: '' });
     expect(client.review).toHaveBeenCalledWith(
       expect.objectContaining({
         text: 'Draft.',
@@ -359,30 +363,32 @@ describe('creates.review_draft performResume', () => {
     expect(out).toMatchObject({
       review_id: REVIEW_ID,
       status: 'completed',
-      outcome: 'issues_found',
+      result: 'issues_found',
       clean: false,
-      issue_count: 1,
-      citation_issue_count: 1,
-      claims_checked: 4,
-      deep_checks: 2,
-      unchecked_claims: 0,
+      finding_count: 5,
+      issue_count: 2,
+      triage_fix: 2,
+      triage_ok: 3,
+      completed_count: 5,
       credits_charged: 14,
       message: '',
       error: '',
     });
-    expect(out.issues[0]).toEqual({
-      claim: 'The EU AI Act entered into force in March 2024.',
-      verdict: 'False',
+    expect(out.findings[0]).toMatchObject({
+      item_id: 'itm_fact_0',
+      verifier: 'fact',
+      statement: 'The EU AI Act entered into force in March 2024.',
+      verdict: 'Contradicted',
+      triage: 'fix',
+      passed: false,
       confidence: 'high',
-      source: 'verification',
-      key_finding: 'Published 12 July 2024; in force 1 August 2024.',
       rationale: 'Published 12 July 2024; in force 1 August 2024.',
       suggested_rewrite: 'The EU AI Act entered into force on 1 August 2024.',
-      url: 'https://lenz.io/c/eu-ai-act-c9b769e1',
+      url: 'https://lenz.io/workbench/c9b769e1',
       verification_id: 'c9b769e1',
       searched_pages: [],
     });
-    expect(out.citation_issues[0]).toMatchObject({ finding: 'contradicted', doi: '', snippet: 'A said C.' });
+    expect(out.findings[4]).toMatchObject({ verifier: 'citation', verdict: 'Contradicted', triage: 'fix', cited_doi: '', snippet: 'A said C.' });
   });
 
   it('a clean review reads as clean', async () => {
@@ -390,7 +396,7 @@ describe('creates.review_draft performResume', () => {
     const clean = { ...REVIEW, result: 'clean', findings: [] };
     const out = await appTester(review.performResume, resumeReview(callback(reviewEvent({ review: clean }))));
 
-    expect(out).toMatchObject({ clean: true, issue_count: 0, issues: [] });
+    expect(out).toMatchObject({ clean: true, issue_count: 0, findings: [] });
   });
 
   it('shapes a failed review with the failure block', async () => {
@@ -398,9 +404,8 @@ describe('creates.review_draft performResume', () => {
     const failed = {
       ...REVIEW,
       status: 'failed',
-      outcome: null,
-      issues: [],
-      citation_issues: [],
+      result: null,
+      findings: [],
       failure: { code: 'upstream_unavailable', detail: 'A provider was unavailable.', failure_class: 'upstream_unavailable', retryable: true, hint: 'Try again shortly.' },
     };
     const out = await appTester(
@@ -423,7 +428,7 @@ describe('creates.review_draft performResume', () => {
     const out = await appTester(review.performResume, resumeReview(callback(certificate)));
 
     expect(client.getReview).toHaveBeenCalledWith(REVIEW_ID);
-    expect(out).toMatchObject({ status: 'completed', issue_count: 1 });
+    expect(out).toMatchObject({ status: 'completed', issue_count: 2 });
   });
 
   it('reads by id when the callback is for another review', async () => {
@@ -451,7 +456,7 @@ describe('creates.review_draft performResume', () => {
     mockClient({ getReview: jest.fn().mockResolvedValue({ review_id: REVIEW_ID, status: 'verifying', summary: {} }) });
     const out = await appTester(review.performResume, resumeReview(undefined));
 
-    expect(out).toMatchObject({ status: 'verifying', outcome: '', error: '', retryable: null });
+    expect(out).toMatchObject({ status: 'verifying', result: '', error: '', retryable: null });
     expect(out.message).toMatch(/still running .* Review ID is rev12345/);
   });
 
@@ -741,7 +746,7 @@ describe('creates.check_citations', () => {
     expect(out).toMatchObject({
       citecheck_id: CITECHECK_ID,
       status: 'completed',
-      outcome: 'issues_found',
+      result: 'issues_found',
       citations_checked: 2,
       citations_unchecked: 2,
       citation_issue_count: 1,
@@ -750,10 +755,10 @@ describe('creates.check_citations', () => {
       error: '',
     });
     expect(out.citations).toHaveLength(4);
-    expect(out.citations[0]).toMatchObject({ finding: 'supported', is_issue: false, page_title: 'Eiffel Tower - Wikipedia' });
-    expect(out.citations[1]).toMatchObject({ finding: 'contradicted', is_issue: true, cited_url: '', rationale: '', snippet: '' });
+    expect(out.citations[0]).toMatchObject({ finding: 'supported', triage: 'ok', page_title: 'Eiffel Tower - Wikipedia' });
+    expect(out.citations[1]).toMatchObject({ finding: 'contradicted', triage: 'fix', cited_url: '', rationale: '', snippet: '' });
     // Completed unreadable citation keeps the legacy 'unchecked' finding label.
-    expect(out.citations[2]).toMatchObject({ finding: 'unchecked', is_issue: false });
+    expect(out.citations[2]).toMatchObject({ finding: 'unchecked', triage: 'not_checked' });
   });
 
   it('reads a draft-mode citation review from a signed review.completed callback without calling the API', async () => {
@@ -881,22 +886,29 @@ describe('Review a Draft edges', () => {
     expect(out).toMatchObject({ status: 'failed', error: 'The job failed.', failure_reason: '', failure_class: '', retryable: null });
   });
 
-  it('says when citations were asked for and not checked, and counts only claims with no verdict', async () => {
+  it('preserves warnings and counts triage/completed from stats on an incomplete review', async () => {
     mockClient();
     const skipped = {
       ...REVIEW,
       result: 'incomplete',
+      stats: { completed: 3, failed: 1, unchecked: 0, triage: { fix: 0, review: 0, ok: 3, not_checked: 1 }, sources: 6, domains: 3 },
       warnings: [{ code: 'insufficient_credits', verifier: 'citation', message: 'Not enough checks.' }],
       findings: [
-        { index: 0, verifier: 'fact', statement: 'C1', status: 'completed', verdict: 'Accurate', confidence: 'high', triage: 'ok', fact: { sources: [] } },
-        { index: 1, verifier: 'fact', statement: 'C2', status: 'completed', verdict: 'Accurate', confidence: 'high', triage: 'ok', fact: { sources: [] } },
-        { index: 2, verifier: 'fact', statement: 'C3', status: 'completed', verdict: 'Accurate', confidence: 'high', triage: 'ok', fact: { sources: [] } },
+        { index: 0, verifier: 'fact', statement: 'C1', status: 'completed', verdict: 'Supported', confidence: 'high', triage: 'ok', fact: { sources: [] } },
+        { index: 1, verifier: 'fact', statement: 'C2', status: 'completed', verdict: 'Supported', confidence: 'high', triage: 'ok', fact: { sources: [] } },
+        { index: 2, verifier: 'fact', statement: 'C3', status: 'completed', verdict: 'Supported', confidence: 'high', triage: 'ok', fact: { sources: [] } },
         { index: 3, verifier: 'fact', statement: 'C4', status: 'failed', verdict: null, confidence: null, triage: 'not_checked', failure: { code: 'upstream_unavailable', detail: 'Down.' } },
       ],
     };
     const out = await appTester(review.performResume, resumeReview(callback(reviewEvent({ review: skipped }))));
 
-    expect(out).toMatchObject({ citations_skipped: 'insufficient_credits', claims_checked: 3, unchecked_claims: 1 });
+    expect(out).toMatchObject({
+      result: 'incomplete',
+      completed_count: 3,
+      triage_ok: 3,
+      triage_not_checked: 1,
+      warnings: [{ code: 'insufficient_credits', verifier: 'citation', message: 'Not enough checks.' }],
+    });
   });
 
   it('two runs of the same draft get different keys, because each has its own callback URL', async () => {
@@ -1028,7 +1040,7 @@ describe('Review a Draft: file upload support', () => {
         inputData,
         meta: { isLoadingSample: true },
       });
-      expect(result.issues.length).toBeGreaterThan(0);
+      expect(result.findings.length).toBeGreaterThan(0);
     }
   });
 

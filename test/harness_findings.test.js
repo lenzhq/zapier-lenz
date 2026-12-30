@@ -41,7 +41,7 @@ const factFinding = (n, over = {}) => ({
   statement: `Claim ${n}`,
   status: 'completed',
   triage: 'ok',
-  verdict: 'Accurate',
+  verdict: 'Supported',
   confidence: 'high',
   rationale: 'Confirmed.',
   fact: { sources: [] },
@@ -61,7 +61,7 @@ describe('1. Assess: canonical CheckOut mapping', () => {
     });
     expect(out.status).toBe('ok');
     expect(out.claims).toHaveLength(2);
-    expect(out.claims[0]).toMatchObject({ claim: 'Claim 1', verdict: 'True', passed: true });
+    expect(out.claims[0]).toMatchObject({ claim: 'Claim 1', verdict: 'Supported', passed: true });
     expect(out.more_claims).toEqual([]);
   });
 
@@ -86,16 +86,16 @@ describe('1. Assess: canonical CheckOut mapping', () => {
 
 describe('2. passed is empty without a real verdict', () => {
   it.each([
-    ['Accurate', 'True', true],
-    ['Mostly accurate', 'Mostly True', true],
-    ['Mixed', 'Mixed', false],
-    ['Mostly inaccurate', 'Mostly False', false],
-    ['Inaccurate', 'False', false],
-    ['No Public Record', 'No Public Record', null],
+    ['Supported', 'Supported', true],
+    ['Partly supported', 'Partly supported', false],
+    ['Partly contradicted', 'Partly contradicted', false],
+    ['Contradicted', 'Contradicted', false],
+    ['Insufficient evidence', 'Insufficient evidence', false],
+    ['Not checked', 'Not checked', null],
     ['Error', 'Error', null],
     ['Something New', 'Something New', null],
     [null, null, null],
-  ])('assess: canonical verdict %p maps to %p with passed %p', async (apiVerdict, legacyVerdict, passed) => {
+  ])('assess: canonical verdict %p passes through as %p with passed %p', async (apiVerdict, expectedVerdict, passed) => {
     const out = await assessOut({
       check_id: 'chk_v',
       verifier: 'fact',
@@ -104,7 +104,7 @@ describe('2. passed is empty without a real verdict', () => {
       language: 'en',
       findings: [factFinding(1, { verdict: apiVerdict }), factFinding(2)],
     });
-    expect(out.claims[0].verdict).toBe(legacyVerdict);
+    expect(out.claims[0].verdict).toBe(expectedVerdict);
     expect(out.claims[0].passed).toBe(passed);
   });
 
@@ -151,9 +151,12 @@ describe('2. passed is empty without a real verdict', () => {
   };
 
   it.each([
-    ['Accurate', true],
-    ['Mostly inaccurate', false],
-    ['No Public Record', null],
+    ['Supported', true],
+    ['Partly supported', false],
+    ['Partly contradicted', false],
+    ['Contradicted', false],
+    ['Insufficient evidence', false],
+    ['Not checked', null],
     ['Error', null],
     [null, null],
   ])('verify_claim: a completed finding with verdict %p gives passed %p', async (verdict, passed) => {
@@ -221,7 +224,7 @@ describe('4. Samples are fresh copies', () => {
     assess: (b) => b.claims,
     verify_claim: (b) => b.sources,
     check_citations: (b) => b.citations,
-    review_draft: (b) => b.issues,
+    review_draft: (b) => b.findings,
   };
 
   it.each(Object.keys(sampleOf))('%s: mutating a returned sample does not change the next one', async (key) => {

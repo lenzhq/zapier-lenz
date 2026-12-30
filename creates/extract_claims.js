@@ -7,28 +7,9 @@ const { isObject, NO_CHECKABLE_CLAIM } = require('../lib/shapes');
 const { downloadFileUrl, parsePdfPageRange } = require('../lib/upload');
 const { replayKey, HOUR_MS } = require('../lib/replay-key');
 
-// `perform` returns the API's response untouched, so every value here has to
-// be one the API actually sends — the editor builds Filter and Paths steps
-// from this sample, and it is the ONLY value a user is ever shown. A sample
-// that says `ok` teaches a filter on "Status = ok" which then matches nothing
-// on a live run, dropping every extraction with nothing to indicate why.
-//
-// The contract is `ExtractOut` on POST /api/v1/extract. Field by field,
-// because three of these shipped as values the API cannot produce:
-//
-//   status             `ready` (claims found) | `not_a_claim` (none) |
-//                      `no_match` (claims found, none within the Focus).
-//                      `no_match` became reachable when Focus was added; it
-//                      is impossible without one.
-//   claim              The single most check-worthy claim.
-//   identified_claims  The COMPLETE ordered list when more than one claim was
-//                      found, `[]` when only one was. A ONE-ELEMENT list is
-//                      unreachable — `texts if len(texts) > 1 else []`. This
-//                      sample is therefore deliberately a two-claim
-//                      extraction, so the field shows the only shape in which
-//                      it is ever populated and stays mappable in the editor.
-//   presumed_intent    FREE TEXT, one sentence. Not an enum, so it must not
-//                      look like one: a filter cannot be built on it.
+// Every value in SAMPLE matches what canonical 2027-02-01 POST /api/v1/extract
+// actually returns, because Zapier's editor builds Filter and Paths steps from
+// this sample (`status` is `ready`, `not_a_claim`, or `no_match`).
 const SAMPLE = {
   status: 'ready',
   statement: 'The Eiffel Tower is 330 metres tall.',
@@ -36,32 +17,21 @@ const SAMPLE = {
     { statement: 'The Eiffel Tower is 330 metres tall.' },
     { statement: 'The Eiffel Tower was completed in 1889.' },
   ],
-  claim: 'The Eiffel Tower is 330 metres tall.',
-  identified_claims: [
-    'The Eiffel Tower is 330 metres tall.',
-    'The Eiffel Tower was completed in 1889.',
-  ],
-  candidate_claims: [],
   // Filled only when Locate is on (null otherwise); shown filled here so its
   // fields can be mapped in the editor.
   locations: [
     {
       statement: 'The Eiffel Tower is 330 metres tall.',
-      claim: 'The Eiffel Tower is 330 metres tall.',
       positions: [{ start: 13, end: 48, text: 'the Eiffel Tower is 330 metres tall' }],
     },
     {
       statement: 'The Eiffel Tower was completed in 1889.',
-      claim: 'The Eiffel Tower was completed in 1889.',
       positions: [{ start: 50, end: 74, text: 'It was completed in 1889' }],
     },
   ],
   // True when `status` is `not_a_claim`: nothing in the text can be checked.
   not_a_claim: false,
-  presumed_intent: 'Sharing factual details about a landmark.',
-  original_input:
-    'Did you know the Eiffel Tower is 330 metres tall? It was completed in 1889.',
-  // The ISO 639-1 code the claims are written in: the Language you picked,
+  // The ISO 639-1 code the statements are written in: the Language you picked,
   // else what Lenz detected for `auto`, else `en`. Passed through from the API.
   language: 'en',
   // Empty on every path except `no_match`, where it says why the list is
@@ -81,17 +51,10 @@ const shapeExtraction = (result) => {
       statement: texts[i],
       positions: s.positions ?? null,
     })),
-    claim: texts[0] ?? '',
-    identified_claims: texts.length > 1 ? texts : [],
-    candidate_claims: [],
-    // Optional compatibility keys (omitted from outputFields); default to ''
-    // when absent from canonical 2026-10-11 responses.
-    presumed_intent: typeof result.presumed_intent === 'string' ? result.presumed_intent : '',
-    original_input: typeof result.original_input === 'string' ? result.original_input : '',
     ...(result.language !== undefined ? { language: result.language } : {}),
   };
   out.locations = located
-    ? items.map((c, i) => ({ statement: texts[i], claim: texts[i], positions: c.positions }))
+    ? items.map((c, i) => ({ statement: texts[i], positions: c.positions }))
     : null;
   return out;
 };
@@ -434,11 +397,9 @@ module.exports = {
         list: true,
         children: [
           { key: 'statement', label: 'Statement' },
-          { key: 'claim', label: 'Claim' },
           { key: 'positions', label: 'Positions' },
         ],
       },
-      { key: 'claim', label: 'Primary Claim' },
       { key: 'not_a_claim', label: 'Nothing Checkable', type: 'boolean' },
       { key: 'language', label: 'Language' },
       // Present on EVERY path — filled on `no_match` to say why the list is

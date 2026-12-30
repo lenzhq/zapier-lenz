@@ -20,7 +20,7 @@ function mockClient(page, getCheckImpl) {
 }
 
 describe('triggers.new_verification', () => {
-  it('hydrates claim and legacy verdict from GET /checks/{id} and aliases check_id to id', async () => {
+  it('hydrates claim and unified verdict from GET /checks/{id} and aliases check_id to id', async () => {
     const details = {
       ab12cd34: {
         check_id: 'ab12cd34',
@@ -32,7 +32,7 @@ describe('triggers.new_verification', () => {
             verifier: 'fact',
             statement: 'The Eiffel Tower is 330 metres tall.',
             status: 'completed',
-            verdict: 'Accurate',
+            verdict: 'Supported',
             confidence: 'high',
             rationale: 'Official figures confirm 330 metres.',
             suggestion: null,
@@ -50,7 +50,7 @@ describe('triggers.new_verification', () => {
             verifier: 'fact',
             statement: 'Mount Everest is 7,000 metres high.',
             status: 'completed',
-            verdict: 'Inaccurate',
+            verdict: 'Contradicted',
             confidence: 'high',
             rationale: 'It is 8,848.86 metres high.',
             suggestion: { rewrite: 'Mount Everest is 8,848.86 metres high.' },
@@ -99,7 +99,7 @@ describe('triggers.new_verification', () => {
         verification_id: '11223344',
         check_id: 'ab12cd34',
         claim: 'The Eiffel Tower is 330 metres tall.',
-        verdict: 'True',
+        verdict: 'Supported',
         confidence: 'high',
         key_finding: 'Official figures confirm 330 metres.',
         url: 'https://lenz.io/workbench/11223344',
@@ -110,12 +110,49 @@ describe('triggers.new_verification', () => {
         verification_id: 'ef56gh78',
         check_id: 'ef56gh78',
         claim: 'Mount Everest is 7,000 metres high.',
-        verdict: 'False',
+        verdict: 'Contradicted',
         suggested_rewrite: 'Mount Everest is 8,848.86 metres high.',
         modified_at: null,
       }),
     ]);
     expect(result[0]).not.toHaveProperty('completed_at');
+  });
+
+  it('allowlists output fields instead of passing through arbitrary extra properties from GET /checks', async () => {
+    const client = mockClient(
+      {
+        items: [
+          {
+            check_id: 'allow123',
+            verifier: 'fact',
+            status: 'completed',
+            result: 'clean',
+            created_at: '2026-07-14T12:00:00Z',
+            completed_at: '2026-07-14T12:01:00Z',
+            language: 'en',
+            unexpected_extra: 'should-not-leak',
+          },
+        ],
+        total: 1,
+        page: 1,
+        page_size: 100,
+      },
+      async () => ({
+        check_id: 'allow123',
+        verifier: 'fact',
+        status: 'completed',
+        findings: [
+          { index: 0, verifier: 'fact', statement: 'Claim.', status: 'completed', verdict: 'Supported', confidence: 'high' },
+        ],
+      }),
+    );
+    LenzClient.mockImplementation(() => client);
+
+    const rows = await appTester(App.triggers.new_verification.operation.perform, {
+      authData: { access_token: 'lenz_good' },
+    });
+    expect(rows[0]).not.toHaveProperty('unexpected_extra');
+    expect(rows[0]).toMatchObject({ id: 'allow123', verdict: 'Supported' });
   });
 
   it('asks GET /checks for completed fact checks with page_size 100', async () => {
@@ -158,8 +195,8 @@ describe('triggers.new_verification', () => {
         verifier: 'fact',
         status: 'completed',
         findings: [
-          { index: 0, verifier: 'fact', statement: 'First claim.', status: 'completed', verdict: 'Accurate', confidence: 'high' },
-          { index: 1, verifier: 'fact', statement: 'Second claim.', status: 'completed', verdict: 'Inaccurate', confidence: 'high' },
+          { index: 0, verifier: 'fact', statement: 'First claim.', status: 'completed', verdict: 'Supported', confidence: 'high' },
+          { index: 1, verifier: 'fact', statement: 'Second claim.', status: 'completed', verdict: 'Contradicted', confidence: 'high' },
         ],
       }),
     );
@@ -170,8 +207,8 @@ describe('triggers.new_verification', () => {
     });
 
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ id: 'multi123', claim: 'First claim.', verdict: 'True' });
-    expect(rows[1]).toMatchObject({ id: 'multi123:1', claim: 'Second claim.', verdict: 'False' });
+    expect(rows[0]).toMatchObject({ id: 'multi123', claim: 'First claim.', verdict: 'Supported' });
+    expect(rows[1]).toMatchObject({ id: 'multi123:1', claim: 'Second claim.', verdict: 'Contradicted' });
   });
 
   it('omits unhydrated checks (failed detail read or >15 cap) so Zapier never marks empty stubs as seen', async () => {
@@ -192,7 +229,7 @@ describe('triggers.new_verification', () => {
           check_id: id,
           verifier: 'fact',
           status: 'completed',
-          findings: [{ index: 0, verifier: 'fact', statement: `Claim ${id}`, status: 'completed', verdict: 'Accurate', confidence: 'high' }],
+          findings: [{ index: 0, verifier: 'fact', statement: `Claim ${id}`, status: 'completed', verdict: 'Supported', confidence: 'high' }],
         };
       },
     );
@@ -259,7 +296,7 @@ describe('triggers.new_verification on the wire', () => {
     const spy = jest.fn().mockResolvedValue(
       new Response(JSON.stringify({ items: [], total: 0, page: 1, page_size: 100 }), {
         status: 200,
-        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
+        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2027-02-01' },
       }),
     );
     globalThis.fetch = spy;

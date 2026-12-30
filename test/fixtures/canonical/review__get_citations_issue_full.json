@@ -1,207 +1,23 @@
 {
   "review_id": "f1d0f717",
-  "view": "full",
   "status": "completed",
-  "outcome": "issues_found",
   "created_at": "2026-10-07T10:00:00+00:00",
   "completed_at": "2026-10-08T12:00:00+00:00",
   "language": "en",
-  "policy": {
-    "verdicts": [
-      "False",
-      "Mostly False",
-      "Mixed"
-    ],
-    "confidence": [
-      "low"
-    ],
-    "max_assessments": 20,
-    "max_verifications": 5,
-    "depth": "standard",
-    "max_citations": 20,
-    "suggest_edits": false
-  },
-  "summary": {
-    "claims_found": 1,
-    "claims_selected": 1,
-    "claim_limit": 20,
-    "claim_limit_exceeded": false,
-    "input_truncated": false,
-    "assessments": {
-      "completed": 1,
-      "failed": 0
-    },
-    "verifications": {
-      "planned": 0,
-      "completed": 0,
-      "failed": 0
-    },
-    "issues": 0,
-    "citations_found": 2,
-    "citations_selected": 2,
-    "citation_limit": 20,
-    "citation_limit_exceeded": false,
-    "citation_checks": {
-      "checked": 2,
-      "unchecked": 0,
-      "failed": 0
-    },
-    "citation_issues": 1,
-    "citations_skipped": null
-  },
   "credits": {
     "charged": 3
   },
   "poll_after_seconds": null,
-  "issues": [],
-  "failures": [],
-  "citation_issues": [
-    {
-      "citation_index": 0,
-      "reference": "a report from the ministry",
-      "cited_url": "https://example.gov/report-2024",
-      "doi": null,
-      "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
-      "quotes": [],
-      "position": {
-        "start": 0,
-        "end": 110,
-        "text": null
-      },
-      "finding": "contradicted",
-      "source": "support",
-      "snippet": "The source says so.",
-      "rationale": "The page states it.",
-      "metadata_differences": [],
-      "missing_quote": null,
-      "page_title": "Page at https://example.gov/report-2024",
-      "failure": null
-    }
-  ],
-  "citation_failures": [],
-  "claims": [
-    {
-      "index": 0,
-      "claim": "The EU AI Act took effect in March 2024.",
-      "positions": null,
-      "result": {
-        "verdict": "True",
-        "confidence": "high",
-        "source": "assessment",
-        "is_issue": false
-      },
-      "assessment": {
-        "status": "completed",
-        "verdict": "True",
-        "confidence": "high",
-        "verification_url": null,
-        "rationale": null,
-        "dissent": null,
-        "suggested_rewrite": null,
-        "more_claims": [],
-        "failure": null
-      },
-      "escalation": {
-        "matched_rules": [],
-        "disposition": "not_selected"
-      },
-      "verification": null,
-      "suggested_edits": null
-    }
-  ],
-  "citations": [
-    {
-      "index": 0,
-      "reference": "a report from the ministry",
-      "cited_url": "https://example.gov/report-2024",
-      "doi": null,
-      "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
-      "quotes": [],
-      "position": {
-        "start": 0,
-        "end": 110,
-        "text": null
-      },
-      "result": {
-        "finding": "contradicted",
-        "source": "support",
-        "is_issue": true
-      },
-      "check": {
-        "status": "completed",
-        "page_read": "full",
-        "page_title": "Page at https://example.gov/report-2024",
-        "page_published_date": null,
-        "page_language": "en",
-        "source_url": "https://example.gov/report-2024",
-        "source_version": null,
-        "support": "contradicted",
-        "snippet": "The source says so.",
-        "rationale": "The page states it.",
-        "quote": null,
-        "doi_registered": null,
-        "metadata": null,
-        "metadata_differences": [],
-        "registered": null,
-        "unchecked_reason": null,
-        "hint": null,
-        "failure": null,
-        "missing_quote": null
-      }
-    },
-    {
-      "index": 1,
-      "reference": "a statement",
-      "cited_url": "https://example.org/statement",
-      "doi": null,
-      "statement": "The agency said so in a statement.",
-      "quotes": [],
-      "position": {
-        "start": 111,
-        "end": 178,
-        "text": null
-      },
-      "result": {
-        "finding": "supported",
-        "source": "support",
-        "is_issue": false
-      },
-      "check": {
-        "status": "completed",
-        "page_read": "full",
-        "page_title": "Page at https://example.org/statement",
-        "page_published_date": null,
-        "page_language": "en",
-        "source_url": "https://example.org/statement",
-        "source_version": null,
-        "support": "supported",
-        "snippet": "The source says so.",
-        "rationale": "The page states it.",
-        "quote": null,
-        "doi_registered": null,
-        "metadata": null,
-        "metadata_differences": [],
-        "registered": null,
-        "unchecked_reason": null,
-        "hint": null,
-        "failure": null,
-        "missing_quote": null
-      }
-    }
-  ],
   "failure": null,
-  "more_claims": [],
-  "more_claim_locations": [],
-  "more_citations": [],
-  "result": "clean",
+  "result": "issues_found",
   "stats": {
     "triage": {
-      "fix": 0,
-      "review": 0,
-      "ok": 3,
+      "fix": 3,
+      "review": 1,
+      "ok": 1,
       "not_checked": 0
     },
-    "completed": 3,
+    "completed": 5,
     "failed": 0,
     "unchecked": 0,
     "sources": 0,
@@ -214,7 +30,7 @@
       "verifier": "fact",
       "statement": "The EU AI Act took effect in March 2024.",
       "status": "completed",
-      "verdict": "Accurate",
+      "verdict": "Supported",
       "confidence": "high",
       "triage": "ok",
       "rationale": null,
@@ -228,43 +44,93 @@
     },
     {
       "index": 0,
+      "item_id": "itm_cit_0",
       "verifier": "citation",
-      "statement": "Unemployment fell to 4.1% in 2024, according to a report from the ministry.",
+      "statement": "The ministry report states \"unemployment hit a 50-year low of 2.0%\".",
       "status": "completed",
-      "verdict": null,
+      "verdict": "Contradicted",
       "confidence": null,
-      "triage": "ok",
-      "rationale": null,
+      "triage": "fix",
+      "rationale": "The quoted wording does not appear in the cited report, which gives 4.1%.",
       "citation": {
-        "reason": null,
-        "snippet": null,
+        "reason": "quote_not_in_source",
+        "snippet": "Annual unemployment stood at 4.1% in 2024.",
         "cited": {
           "reference": "a report from the ministry",
           "url": "https://example.gov/report-2024",
           "doi": null
         },
         "source": {
-          "title": null
+          "title": "Ministry Labour Report 2024"
         }
       },
       "failure": null
     },
     {
       "index": 1,
+      "item_id": "itm_cit_1",
       "verifier": "citation",
-      "statement": "The agency said so in a statement.",
+      "statement": "Smith et al. (2021) reported a 10% reduction in costs.",
       "status": "completed",
-      "verdict": null,
+      "verdict": "Partly contradicted",
       "confidence": null,
-      "triage": "ok",
-      "rationale": null,
+      "triage": "fix",
+      "rationale": "The cited publication is from 2023 by Jones et al., not Smith et al. (2021).",
       "citation": {
-        "reason": null,
+        "reason": "metadata_mismatch",
+        "snippet": "Jones et al., 2023 — Cost reduction analysis.",
+        "cited": {
+          "reference": "Smith et al. (2021)",
+          "url": "https://example.org/study",
+          "doi": "10.1000/study"
+        },
+        "source": {
+          "title": "Cost Reduction Analysis"
+        }
+      },
+      "failure": null
+    },
+    {
+      "index": 2,
+      "item_id": "itm_cit_2",
+      "verifier": "citation",
+      "statement": "The agency statement also announced new regional grants.",
+      "status": "completed",
+      "verdict": "Insufficient evidence",
+      "confidence": null,
+      "triage": "review",
+      "rationale": "The cited statement does not mention regional grants.",
+      "citation": {
+        "reason": "not_in_source",
         "snippet": null,
         "cited": {
           "reference": "a statement",
           "url": "https://example.org/statement",
           "doi": null
+        },
+        "source": {
+          "title": "Agency Press Statement"
+        }
+      },
+      "failure": null
+    },
+    {
+      "index": 3,
+      "item_id": "itm_cit_3",
+      "verifier": "citation",
+      "statement": "The agency study confirmed the trend (doi:10.9999/missing).",
+      "status": "completed",
+      "verdict": "Contradicted",
+      "confidence": null,
+      "triage": "fix",
+      "rationale": "The cited DOI 10.9999/missing is not registered.",
+      "citation": {
+        "reason": "doi_not_found",
+        "snippet": null,
+        "cited": {
+          "reference": "doi:10.9999/missing",
+          "url": null,
+          "doi": "10.9999/missing"
         },
         "source": {
           "title": null

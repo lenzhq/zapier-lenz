@@ -322,7 +322,7 @@ const CHECK_FINDING = {
   statement: 'The Eiffel Tower is 330 metres tall.',
   status: 'completed',
   triage: 'ok',
-  verdict: 'Accurate',
+  verdict: 'Supported',
   confidence: 'high',
   rationale: 'Official figures confirm 330 metres.',
   suggestion: null,
@@ -388,7 +388,7 @@ describe('performResume reads the signed callback', () => {
     const out = await appTester(App.creates.verify_claim.operation.performResume, resumeBundle(callback(completed())));
 
     expect(client.getCheck).not.toHaveBeenCalled();
-    expect(out).toMatchObject({ task_id: TASK, status: 'completed', passed: true, verdict: 'True', verification_id: 'ab12cd34' });
+    expect(out).toMatchObject({ task_id: TASK, status: 'completed', passed: true, verdict: 'Supported', verification_id: 'ab12cd34' });
   });
 
   it('reads the signature whatever case Zapier gives the header', async () => {
@@ -458,7 +458,7 @@ describe('performResume reads the signed callback', () => {
     const out = await appTester(App.creates.verify_claim.operation.performResume, resumeBundle(raw()));
 
     expect(client.getCheck).toHaveBeenCalledWith(TASK);
-    expect(out).toMatchObject({ status: 'completed', verdict: 'True' });
+    expect(out).toMatchObject({ status: 'completed', verdict: 'Supported' });
   });
 
   it('falls back when the connection has no webhook secret', async () => {
