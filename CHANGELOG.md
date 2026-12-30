@@ -3,7 +3,7 @@
 User-facing changes to the Lenz integration for Zapier. Build and release
 mechanics live in [README.md](README.md#building-and-pushing).
 
-## Unreleased
+## 6.0.0 (2026-12-30)
 
 - Breaking: Upgraded to Lenz API version **`2027-02-01`** (`X-Lenz-API-Version: 2027-02-01` on every request).
 - Breaking: Adopted the unified 5-verdict scale (`Supported`, `Partly supported`, `Partly contradicted`, `Contradicted`, `Insufficient evidence`, plus `Not checked`) across all six verifiers (`fact`, `citation`, `math`, `visual`, `logic`, `reference`) with 1-to-1 triage (`Supported` -> `ok`; `Partly supported` and `Insufficient evidence` -> `review`; `Partly contradicted` and `Contradicted` -> `fix`; `Not checked` -> `not_checked`). Citation failure reasons map as `quote_not_in_source` / `page_not_found` / `doi_not_found` -> `Contradicted`, `metadata_mismatch` -> `Partly contradicted`, and `not_in_source` -> `Insufficient evidence`. `passed` is `true` for `Supported`, `false` for `Partly supported`, `Partly contradicted`, `Contradicted`, and `Insufficient evidence`, and `null` for `Not checked` or failed checks.
