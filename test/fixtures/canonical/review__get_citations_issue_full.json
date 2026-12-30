@@ -12,12 +12,12 @@
   "result": "issues_found",
   "stats": {
     "triage": {
-      "fix": 2,
+      "fix": 3,
       "review": 1,
       "ok": 1,
       "not_checked": 0
     },
-    "completed": 4,
+    "completed": 5,
     "failed": 0,
     "unchecked": 0,
     "sources": 0,
@@ -110,6 +110,30 @@
         },
         "source": {
           "title": "Agency Press Statement"
+        }
+      },
+      "failure": null
+    },
+    {
+      "index": 3,
+      "item_id": "itm_cit_3",
+      "verifier": "citation",
+      "statement": "The agency study confirmed the trend (doi:10.9999/missing).",
+      "status": "completed",
+      "verdict": "Contradicted",
+      "confidence": null,
+      "triage": "fix",
+      "rationale": "The cited DOI 10.9999/missing is not registered.",
+      "citation": {
+        "reason": "doi_not_found",
+        "snippet": null,
+        "cited": {
+          "reference": "doi:10.9999/missing",
+          "url": null,
+          "doi": "10.9999/missing"
+        },
+        "source": {
+          "title": null
         }
       },
       "failure": null

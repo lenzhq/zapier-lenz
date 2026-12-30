@@ -1125,8 +1125,8 @@ describe('citation_reason and failed-status precedence', () => {
   const finding = (citation, verdict) => ({ verifier: 'citation', status: 'completed', verdict, citation });
 
   it.each([
-    ['doi_not_found', 'Insufficient evidence', 'review', false],
-    ['page_not_found', 'Insufficient evidence', 'review', false],
+    ['doi_not_found', 'Contradicted', 'fix', false],
+    ['page_not_found', 'Contradicted', 'fix', false],
     ['not_in_source', 'Insufficient evidence', 'review', false],
     ['quote_not_in_source', 'Contradicted', 'fix', false],
     ['metadata_mismatch', 'Partly contradicted', 'fix', false],
