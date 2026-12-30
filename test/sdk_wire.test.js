@@ -32,7 +32,7 @@ beforeEach(() => {
       : { review_id: 'rev12345', status: 'queued' };
     return new Response(JSON.stringify(receipt), {
       status: 202,
-      headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
+      headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2027-02-01' },
     });
   };
 });
@@ -92,14 +92,10 @@ describe('an input the SDK refuses before sending', () => {
 });
 
 describe('a job cancelled elsewhere ends the step', () => {
-  // The 2026-10-11 shape names a live cancellation `status: "cancelled"`; a
+  // The 2027-02-01 shape names a live cancellation `status: "cancelled"`; a
   // stored one reads `failed` with a `cancelled` failure block. Either way the
   // step must end, with Status `failed` and Failure Class `cancelled`, never
   // "still running".
-  const fs = require('fs');
-  const path = require('path');
-  const recorded = (name) =>
-    JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'canonical', `${name}.json`), 'utf8'));
   const CANCELLED = {
     code: 'cancelled',
     detail: 'The check was cancelled.',
@@ -112,7 +108,7 @@ describe('a job cancelled elsewhere ends the step', () => {
     globalThis.fetch = async () =>
       new Response(JSON.stringify(body), {
         status: 200,
-        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
+        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2027-02-01' },
       });
   };
   // A resume with no signed body falls back to reading the job by id.
@@ -170,9 +166,9 @@ describe('the file calls', () => {
     globalThis.fetch = async (url, init = {}) => {
       route = new URL(String(url)).pathname;
       form = init.body;
-      return new Response(JSON.stringify({ status: 'ready', claims: [] }), {
+      return new Response(JSON.stringify({ status: 'ready', statements: [] }), {
         status: 200,
-        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
+        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2027-02-01' },
       });
     };
     const client = lenzClient({ authData: AUTH });
@@ -213,7 +209,7 @@ describe('the file calls', () => {
       form = init.body;
       return new Response(JSON.stringify({ review_id: 'rev_mp', status: 'queued' }), {
         status: 202,
-        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
+        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2027-02-01' },
       });
     };
     const client = lenzClient({ authData: AUTH });
@@ -247,7 +243,7 @@ describe('the file calls', () => {
     globalThis.fetch = async () =>
       new Response(JSON.stringify({ code: 'idempotency_conflict', review_id: 'rev_existing', status: 'verifying' }), {
         status: 409,
-        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
+        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2027-02-01' },
       });
     const receipt = await client.review({ text: 'Replay.', idempotencyKey: 'idem_1' });
     expect(receipt).toEqual({ review_id: 'rev_existing', status: 'verifying' });
@@ -268,7 +264,7 @@ describe('Review a Draft context reaches the Lenz API on the wire', () => {
       });
       return new Response(JSON.stringify({ review_id: 'rev_wire_ctx', status: 'queued' }), {
         status: 202,
-        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
+        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2027-02-01' },
       });
     };
 
@@ -288,7 +284,7 @@ describe('Review a Draft context reaches the Lenz API on the wire', () => {
     for (const req of captured) {
       expect(req.path).toBe('/api/v1/review');
       expect(req.userAgent).toMatch(/^lenz-zapier\//);
-      expect(req.apiVersion).toBe('2026-10-11');
+      expect(req.apiVersion).toBe('2027-02-01');
       expect(req.idempotencyKey).toMatch(/^[0-9a-f]{64}$/);
     }
 
@@ -335,7 +331,7 @@ describe('Review a Draft exclude_sources reaches the Lenz API on the wire', () =
       });
       return new Response(JSON.stringify({ review_id: 'rev_wire_excl', status: 'queued' }), {
         status: 202,
-        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
+        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2027-02-01' },
       });
     };
 
@@ -365,7 +361,7 @@ describe('Review a Draft exclude_sources reaches the Lenz API on the wire', () =
     for (const req of captured) {
       expect(req.path).toBe('/api/v1/review');
       expect(req.userAgent).toMatch(/^lenz-zapier\//);
-      expect(req.apiVersion).toBe('2026-10-11');
+      expect(req.apiVersion).toBe('2027-02-01');
       expect(req.idempotencyKey).toMatch(/^[0-9a-f]{64}$/);
     }
 
@@ -396,7 +392,7 @@ describe('Review a Draft exclude_sources reaches the Lenz API on the wire', () =
       });
       return new Response(JSON.stringify({ review_id: 'rev_mp_excl', status: 'queued' }), {
         status: 202,
-        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
+        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2027-02-01' },
       });
     };
 
@@ -428,7 +424,7 @@ describe('Review a Draft exclude_sources reaches the Lenz API on the wire', () =
     for (const req of uploads) {
       expect(req.path).toBe('/api/v1/review/file');
       expect(req.userAgent).toMatch(/^lenz-zapier\//);
-      expect(req.apiVersion).toBe('2026-10-11');
+      expect(req.apiVersion).toBe('2027-02-01');
     }
     expect(uploads[0].form.get('exclude_sources')).toBe(
       JSON.stringify(['acme.com', '10.1038/nature12373']),
@@ -485,7 +481,7 @@ describe('Extract Claims context reaches the Lenz API on the wire', () => {
         }),
         {
           status: 200,
-          headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
+          headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2027-02-01' },
         },
       );
     };
@@ -509,7 +505,7 @@ describe('Extract Claims context reaches the Lenz API on the wire', () => {
     for (const req of captured) {
       expect(req.path).toBe('/api/v1/extract');
       expect(req.userAgent).toMatch(/^lenz-zapier\//);
-      expect(req.apiVersion).toBe('2026-10-11');
+      expect(req.apiVersion).toBe('2027-02-01');
       expect(req.idempotencyKey).toMatch(/^[0-9a-f]{64}$/);
     }
 

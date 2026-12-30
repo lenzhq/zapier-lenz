@@ -1,7 +1,7 @@
 /* globals describe, it, expect, jest, beforeAll, beforeEach, afterEach */
 
 // This app asks the Lenz API for responses in the version named by
-// client.js API_VERSION (`2026-10-11`) and calls ONLY canonical endpoints.
+// client.js API_VERSION (`2027-02-01`) and calls ONLY canonical endpoints.
 
 const fs = require('fs');
 const path = require('path');
@@ -19,7 +19,10 @@ const FULL_ORACLE = loadOracle();
 const CANONICAL_READS = Object.fromEntries(fixtureNames().map((n) => [n, FULL_ORACLE.reads[n]]));
 
 const json = (status, body, headers = {}) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', 'x-lenz-api-version': API_VERSION, ...headers },
+  });
 
 // ─── 1. Every request names the version ─────────────────────────────────────
 
@@ -33,7 +36,7 @@ describe('the API version header', () => {
   });
 
   it('is the dated version this app reads', () => {
-    expect(API_VERSION).toBe('2026-10-11');
+    expect(API_VERSION).toBe('2027-02-01');
   });
 
   it('replaces the version the SDK sends rather than sending two', async () => {
@@ -43,6 +46,19 @@ describe('the API version header', () => {
     const sent = new Headers(spy.mock.calls[0][1].headers);
     expect(sent.get(VERSION_HEADER)).toBe(API_VERSION);
     expect(sent.get('user-agent')).toBe(USER_AGENT);
+  });
+
+  it('rejects a 2xx response answering 2026-10-11 instead of 2027-02-01 with LenzApiVersionError', async () => {
+    const { LenzApiVersionError } = require('lenz-io');
+    globalThis.fetch = jest.fn().mockResolvedValue(
+      new Response(JSON.stringify({ plan: 'free' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json', 'x-lenz-api-version': '2026-10-11' },
+      }),
+    );
+    await expect(lenzClient({ authData: { access_token: 'lat_good' } }).usage()).rejects.toBeInstanceOf(
+      LenzApiVersionError,
+    );
   });
 
   it('is on the token call and the webhook-secret read at connect, and on a refresh', async () => {
@@ -246,12 +262,6 @@ describe('values the API carries differently from the output', () => {
       expect(shapeJobFailure(block({ hint: 'Retry.' })).error).toBe('Retry.');
     });
 
-    it('assessment_failed: the sentence the earlier hint opened with, then the hint', () => {
-      const f = block({ code: 'assessment_failed', detail: 'No claim could be assessed.', hint: 'Retry it.' });
-      expect(shapeJobFailure(f).error).toBe('No claim could be assessed. Retry it.');
-      expect(shapeJobFailure({ ...f, hint: null }).error).toBe('No claim could be assessed.');
-    });
-
     it('a final class (internal, page_unreadable) is final, and says so', () => {
       for (const code of ['internal', 'page_unreadable']) {
         const f = block({ code, failure_class: code === 'internal' ? 'internal' : 'invalid_input', retryable: false, hint: 'Do not retry.' });
@@ -272,7 +282,7 @@ describe('every endpoint the app calls is canonical and sends the version header
     globalThis.fetch = originalFetch;
   });
 
-  it('calls ONLY canonical endpoints across every action, trigger, and auth flow, all with X-Lenz-API-Version: 2026-10-11', async () => {
+  it('calls ONLY canonical endpoints across every action, trigger, and auth flow, all with X-Lenz-API-Version: 2027-02-01', async () => {
     const seen = [];
     const record = (reply) =>
       jest.fn(async (url, init = {}) => {

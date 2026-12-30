@@ -16,9 +16,9 @@ New Zaps build on three actions, matching the Lenz API (`POST /api/v1/review`, `
 
 | Action | Maps to | Returns |
 |---|---|---|
-| **Review a Draft** | `POST /api/v1/review`, `/api/v1/review/file` | Whole-document review across all six verifiers (`fact`, `citation`, `math`, `visual`, `logic`, `reference`). Returns `clean`, `outcome`, `findings[]` (with optional span replacements in `suggested_edits`), `unchecked[]` for items beyond `Max Checks`, `pending_verifiers`, and `credits_charged` (**Checks Charged**). Runs via Zapier's signed callback. |
+| **Review a Draft** | `POST /api/v1/review`, `/api/v1/review/file` | Whole-document review across all six verifiers (`fact`, `citation`, `math`, `visual`, `logic`, `reference`). Returns `clean`, `result`, `findings[]` (with optional span replacements in `suggested_edits`), `unchecked[]` for items beyond `Max Checks`, `pending_verifiers`, and `credits_charged` (**Checks Charged**). Runs via Zapier's signed callback. |
 | **Extract Claims** | `POST /api/v1/extract`, `/api/v1/extract/file` | Atomic, self-contained verifiable factual statements extracted from text, a URL, or a file without checking them: `status`, `statement` (**Primary Statement**), `statements[]`, and `language`. Useful before fanning out to **Check Statements** with custom filters or per-statement context. |
-| **Check Statements** | `POST /api/v1/check` | Runs one verifier (`fact` or `citation`) on 1 to 20 statements or statement–source pairs. Returns `clean`, `outcome`, `findings[]`, `finding_count`, `issue_count`, and `credits_charged` (**Checks Charged**). Runs via Zapier's signed callback. |
+| **Check Statements** | `POST /api/v1/check` | Runs one verifier (`fact` or `citation`) on 1 to 20 statements or statement–source pairs. Returns `clean`, `result`, `findings[]`, `finding_count`, `issue_count`, and `credits_charged` (**Checks Charged**). Runs via Zapier's signed callback. |
 
 Around them:
 
@@ -45,7 +45,7 @@ Around them:
   - `visual` — checks figures, charts, and tables in `.pdf` and `.docx` uploads against the surrounding prose.
   - `logic` — checks closed-book internal logical consistency across the document.
   - `reference` — checks internal cross-references across the document for missing or misdirected sections, clauses, schedules, tables, and figures.
-- **Max Checks (`max_checks`)**: unified check budget, `1` or more, across every verifier. Blank omits `max_checks`, so Lenz checks all extracted statements and citations, with no upper cap. Enter a number to cap what a long draft can cost. `0` is rejected: to extract factual statements without checking them, use **Extract Claims**. Extracted statements and citations past this budget are returned in **Unchecked Items** (`unchecked[]`: `{item_id, verifier, index, statement, citation}`), ready for a follow-up **Continue Review** step.
+- **Max Checks (`max_checks`)**: unified check budget, `1` or more, across every verifier. Blank omits `max_checks`, so Lenz checks all extracted statements and citations, with no upper cap. Enter a number to cap what a long draft can cost. `0` is rejected: to extract factual statements without checking them, use **Extract Claims**. Extracted statements and citations past this budget are returned in **Unchecked Items** (`unchecked[]`: `{item_id, verifier, statement, citation}`), ready for a follow-up **Continue Review** step.
 - **Suggest Edits (`suggest_edits`)**: when `true`, findings with a suggested rewrite also include minimal character-offset replacements (`findings[].suggested_edits`: `{start, end, text, replacement}`) in the response language at no extra check cost.
 
 ### Continue Review
@@ -104,31 +104,25 @@ For backwards compatibility with existing Zaps, the wire key for the step's cost
 |---|---|---|
 | `status` | Review a Draft, Check Statements | `completed` or `failed` once terminal (`cancelled` jobs map to `failed` with `failure_class: "cancelled"`). If Zapier resumes a step early — for example when a warranted check inside a review emits a `certificate.timestamped` webhook before the review finishes — `status` reflects the in-progress state (`queued`, `assessing`, `verifying`, or `running`) and `message` gives the ID so you can read it later. Filter on `status` = `completed` before acting on results. |
 | `result` | Review a Draft, Check Statements | `incomplete` (a check failed), `issues_found` (at least one finding has `triage` `fix`), `needs_review` (none to fix, at least one to `review`), `clean`, or `unchecked`, in that order of precedence. Empty until the run ends. |
-| `outcome` | Review a Draft, Check Statements | Kept for existing Zaps: `result`, with `needs_review` reported as `issues_found`. New Zaps should use `result`. |
-| `clean` | Review a Draft, Check Statements | `true` when `result` is `clean`; `false` otherwise. Note: on **Review a Draft**, if `citations_skipped` is non-empty (`url_input`, `switched_off`, or `insufficient_credits`), `clean` covers only the checks that ran. |
+| `clean` | Review a Draft, Check Statements | `true` when `result` is `clean`; `false` otherwise. Check `warnings[]` to see whether any verifier (such as `citation`) was skipped. |
 | `findings[].verifier` | Review a Draft, Check Statements | `fact` or `citation`; on Review a Draft also `math`, `visual` (PDF/DOCX uploads), `logic`, or `reference`. |
 | `findings[].item_id` (**Item ID**) | Review a Draft | The item's ID within the review (`itm_...`). Pass the ID of a failed finding that was not charged to **Continue Review** to run it again. |
-| `findings[].review_index` (**Review Index**) | Review a Draft, Check Statements | Kept for existing Zaps: 0-based index within the review for this verifier. New Zaps should use `item_id` with **Continue Review**. Empty (`null`) on standalone checks or on `visual`/`reference` findings. |
-| `findings[].verdict` | Accuracy verifiers (`fact`, `math`, `visual`, `logic`, `reference`) | `Accurate`, `Mostly accurate`, `Mixed`, `Mostly inaccurate`, `Inaccurate`, or `No Public Record`. `No Public Record` means no public record in the evidence settles the statement — it is an answer, not a failure and not `Inaccurate`. |
-| `findings[].verdict` | Citation verifier (`citation`) | `Supported`, `Partly supported`, `Contradicted`, `Unsupported`, or `Not checked`. |
-| `findings[].triage` | Review a Draft, Check Statements | What to do with the finding, from its verdict and confidence together: `fix` (an issue: `Inaccurate` or `Mostly inaccurate` at high or medium confidence, or a citation that is `Contradicted` or `Unsupported`), `review` (needs a closer look: `Mixed`, `No Public Record`, any low-confidence verdict, `Partly supported`), `ok`, or `not_checked`. Branch on `triage` rather than enumerating verdict strings. |
-| `findings[].is_issue` | Review a Draft, Check Statements | Kept for existing Zaps: `true` when `triage` is `fix` or `review`. |
-| `findings[].citation_reason` (**Citation Reason**) | Review a Draft, Check Statements | Why a citation is `Unsupported` (`doi_not_found`, `page_not_found`, `quote_not_in_source`, `not_in_source`, `metadata_mismatch`) or `Not checked` (for example `login_required`, `blocked`, `no_text`). Empty otherwise. |
-| `findings[].passed` | Review a Draft, Check Statements | `true` for `Accurate`, `Mostly accurate`, and `Supported`; `false` for issues; empty when `verdict` is `No Public Record`, `Not checked`, or the check failed. |
-| `findings[].confidence` | Review a Draft, Check Statements | `high`, `medium`, or `low` on accuracy verifiers (reflecting reviewer agreement and certainty, distinct from the 1–10 score shown on full Workbench reports); empty on `citation`. |
+| `findings[].verdict` | All six verifiers (`fact`, `citation`, `math`, `visual`, `logic`, `reference`) | Unified 5-verdict scale: `Supported`, `Partly supported`, `Partly contradicted`, `Contradicted`, `Insufficient evidence`, or `Not checked`. `Insufficient evidence` means no public or supplied record settles a factual claim, or a cited source could not be found / does not address the statement (`not_in_source`, `page_not_found`, `doi_not_found`) — it is not an error and not `Contradicted`. |
+| `findings[].triage` | Review a Draft, Check Statements | 1-to-1 action bucket derived from `verdict` alone (independent of `confidence`): `ok` (`Supported`), `review` (`Partly supported`, `Insufficient evidence`), `fix` (`Partly contradicted`, `Contradicted`), or `not_checked` (`Not checked` or failed). Branch on `triage` rather than enumerating verdict strings. |
+| `findings[].citation_reason` (**Citation Reason**) | Review a Draft, Check Statements | Why a citation failed (`doi_not_found`, `page_not_found`, `not_in_source` -> `Insufficient evidence`; `quote_not_in_source` -> `Contradicted`; `metadata_mismatch` -> `Partly contradicted`) or is `Not checked` (for example `login_required`, `blocked`, `no_text`). Empty otherwise. |
+| `findings[].passed` | Review a Draft, Check Statements | `true` for `Supported` (`triage: "ok"`); `false` for `Partly supported`, `Partly contradicted`, `Contradicted`, and `Insufficient evidence`; empty (`null`) for `Not checked` or failed checks. |
+| `findings[].confidence` | Review a Draft, Check Statements | `high`, `medium`, or `low` on `fact`, `math`, `visual`, `logic`, and `reference` findings (shown alongside the verdict; never changes `triage`); empty on `citation`. |
 | `findings[].rationale` | Review a Draft, Check Statements | Concise explanation of the finding, leading with the specific fact, figure, date, or source comparison. |
-| `findings[].suggested_rewrite` | Review a Draft, Check Statements | Standalone corrected statement supported by the check, for your team to review before using (not verified itself). Empty when accurate or when no single correction is established. |
+| `findings[].suggested_rewrite` | Review a Draft, Check Statements | Standalone corrected statement supported by the check, for your team to review before using (not verified itself). Empty when supported or when no single correction is established. |
 | `findings[].suggested_edits` | Review a Draft (`Suggest Edits` on) | Minimal character-offset span replacements (`[{start, end, text, replacement}]`) in the draft as sent. Empty (`[]`) otherwise. |
 | `findings[].searched_pages` (**Sources**) | Review a Draft, Check Statements | `[{title, url}]` — the external sources examined for a `fact` finding. Empty (`[]`) when none apply. |
 | `findings[].url` (**Lenz Page**) | Review a Draft, Check Statements | `https://lenz.io/workbench/<id>` when a full report was generated. Readable by the owning account when `Visibility` is `private`, or by anyone with the link when `unlisted` (never listed publicly or indexed). |
 | `findings[].coverage_*` | Review a Draft, Check Statements (`fact` findings, owner only) | Warranty fields mapped from `fact.coverage` (see [Warranty fields (`fact.coverage`)](#warranty-fields-factcoverage) below). |
-| `unchecked[]` (**Unchecked Items**) | Review a Draft | Overflow statements and citations beyond `Max Checks`: `[{item_id, verifier, index, statement, citation}]`. Run them with **Continue Review**. |
+| `unchecked[]` (**Unchecked Items**) | Review a Draft | Overflow statements and citations beyond `Max Checks`: `[{item_id, verifier, statement, citation}]`. Run them with **Continue Review**. |
 | `pending_verifiers` (**Pending Verifiers**) | Review a Draft | Verifiers whose discovery **Continue Review** can resume. |
 | `continuation_*` | Review a Draft | The review's continuation: `continuation_run_id`, `continuation_status`, `continuation_total`, `continuation_completed`, `continuation_failed`, `continuation_remaining`, `continuation_credits_charged` (**Continuation Checks Charged**), `continuation_error`, and `continuation_failure_reason`. |
 | `status` | Extract Claims | `ready` when statements were extracted, `not_a_claim` when none were, or `no_match` when a **Focus** excluded all extracted statements. |
-| `statements[]`, `statement` | Extract Claims | `statements[]` holds every extracted item (`[{statement}]`); `statement` (**Primary Statement**) holds the single most check-worthy statement. (`claim` is kept alongside `statement` for existing Zaps.) |
-
-**Review a Draft** also continues to populate legacy `issues[]` and `citation_issues[]` alongside `findings[]` so Zaps built on 2.x keep working unchanged. New Zaps should map `findings[]` and `unchecked[]`.
+| `statements[]`, `statement` | Extract Claims | `statements[]` holds every extracted item (`[{statement}]`); `statement` (**Primary Statement**) holds the single most check-worthy statement. |
 
 ### Warranty fields (`fact.coverage`)
 
@@ -139,7 +133,7 @@ On qualifying Pro and Scale accounts with Covered Verification enabled, complete
 - `coverage_certificate_id` (**Certificate ID**) and `coverage_certificate_url` (**Certificate URL**): identifier and link for the cryptographically signed, timestamped record — proof of what Lenz warranted and when, which you can check offline.
 - `coverage_as_of` (**Warranted As Of**), `coverage_currency` (**Warranty Currency**), `coverage_cap` (**Warranty Cap**), and `coverage_aggregate` (**Warranty Aggregate Cap**): the analysis timestamp and per-claim / aggregate caps in major currency units.
 
-The warranty applies when you publish the checked work or send it to a client, a court or regulator later contradicts Lenz's `Accurate` or `Inaccurate` verdict, and damages are awarded against you on that basis (fines, penalties, and settlements excluded; checks using `Supplied Sources` or zero data retention are ineligible). Full eligibility rules and current caps are at [lenz.io/warranty](https://lenz.io/warranty).
+The warranty applies when you publish the checked work or send it to a client, a court or regulator later contradicts Lenz's high-confidence `Supported` or `Contradicted` verdict, and damages are awarded against you on that basis (fines, penalties, and settlements excluded; checks using `Supplied Sources` or zero data retention are ineligible). Full eligibility rules and current caps are at [lenz.io/warranty](https://lenz.io/warranty).
 
 ## Supplied sources, context, and exclusions
 
@@ -173,7 +167,7 @@ Zapier disables a Zap after repeated hard errors, so transient conditions and ba
 | Condition | What Zapier does | Counts as an error? |
 |---|---|---|
 | Out of checks (`402`) | Halts the run, quoting the call's check cost, remaining checks, reset time, and upgrade link | No |
-| Balance runs out mid-job (`insufficient_credits`) | Halts on Check Citations; skips remaining citations with `citations_skipped: "insufficient_credits"` on Review a Draft | No |
+| Balance runs out mid-job (`insufficient_credits`) | Halts on Check Citations; skips remaining citations with an `insufficient_credits` warning in `warnings[]` on Review a Draft | No |
 | Daily `/extract` limit (`429`) or in-flight limit | Waits the stated `Retry-After` and replays | No |
 | Lenz at capacity or upstream providers unavailable (`503`) | Waits the stated `Retry-After` and replays | No |
 | Network drop or untyped `5xx` | Waits 60s and replays | No |
@@ -216,12 +210,12 @@ Use **Extract Claims** + **Check Statements** when you want to narrow extraction
 
 ## Legacy actions
 
-Four earlier operations remain registered with `hidden: true` so existing Zaps continue running without changes:
+Four earlier operations remain registered with `hidden: true` so their Zapier keys stay resolvable, updated to the canonical `2027-02-01` endpoints, unified verdict labels, and non-deprecated fields (existing Zaps that filtered on legacy verdicts, `outcome`, `is_issue`, or `dissent` need updating):
 
-- **Verify a Claim** (`POST /api/v1/check`, `verifier: "fact"`) — single-claim verification returning legacy verdict labels (`True`, `Mostly True`, `Mixed`, `Mostly False`, `False`, `No Public Record`). New Zaps should use **Check Statements** (`Verifier: fact`).
-- **Assess (Fast)** (`POST /api/v1/check`, `verifier: "fact"`) — legacy fast single-claim check returning legacy verdict labels (`True`..`False`). New Zaps should use **Check Statements** or **Review a Draft**.
-- **Check Citations** (`POST /api/v1/check` with `verifier: "citation"` for pairs, `POST /api/v1/review` with `verifiers: ["citation"]` for drafts) — standalone citation check. New Zaps should use **Review a Draft** or **Check Statements** (`Verifier: citation`).
-- **New Verification Completed** (`GET /api/v1/checks` polling trigger) — polls account-wide completed checks.
+- **Verify a Claim** (`POST /api/v1/check`, `verifier: "fact"`) — single-claim check returning unified `2027-02-01` verdict labels (`Supported`, `Partly supported`, `Partly contradicted`, `Contradicted`, `Insufficient evidence`, `Not checked`). Legacy `depth` and `sourceUrl` inputs are ignored. New Zaps should use **Check Statements** (`Verifier: fact`).
+- **Assess (Fast)** (`POST /api/v1/check`, `verifier: "fact"`) — single-claim check returning unified verdict labels (deprecated `dissent` output removed). New Zaps should use **Check Statements** or **Review a Draft**.
+- **Check Citations** (`POST /api/v1/check` with `verifier: "citation"` for pairs, `POST /api/v1/review` with `verifiers: ["citation"]` for drafts) — standalone citation check emitting `result` and per-citation `triage` (deprecated `outcome` and `is_issue` removed). New Zaps should use **Review a Draft** or **Check Statements** (`Verifier: citation`).
+- **New Verification Completed** (`GET /api/v1/checks` polling trigger) — polls account-wide completed fact checks and returns unified `2027-02-01` verdicts.
 
 ## Building and pushing
 

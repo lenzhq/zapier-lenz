@@ -2,7 +2,7 @@
 
 const { mapLenzError } = require('../lib/errors');
 const { lenzClient, CALL_TIMEOUT_MS } = require('../client');
-const { isObject, modifiedAtFrom, toLegacyVerdict, extractVerificationId } = require('../lib/shapes');
+const { isObject, modifiedAtFrom, extractVerificationId } = require('../lib/shapes');
 
 // A list item as this trigger has always emitted it. The API says
 // `completed_at`; this output has always said `modified_at` (set only when the
@@ -23,8 +23,8 @@ const PAGE_SIZE = 100;
 
 // GET /checks returns check-level summaries without per-statement findings.
 // Hydrate the newest completed fact checks via GET /checks/{check_id} within
-// Zapier's step budget so existing Zaps filtering on `claim` and legacy
-// `verdict` (`True`..`False` / `No Public Record`) continue working.
+// Zapier's step budget so existing Zaps filtering on `claim` and `verdict`
+// continue working.
 // Unhydrated items (beyond HYDRATE_LIMIT or whose detail read failed) are
 // omitted rather than emitted with empty verdicts so Zapier does not mark
 // their dedupe IDs as seen and can pick them up on the next poll.
@@ -78,12 +78,15 @@ const buildTriggerRow = (row, finding, eventId) => {
   const verificationId = row.verification_id || fact.verification_id || extractVerificationId(url) || checkId;
   const rationale = (finding && finding.rationale) || '';
 
-  const out = {
+  return {
     id: eventId,
     verification_id: verificationId,
-    ...row,
+    check_id: checkId,
+    verifier: row.verifier || 'fact',
+    status: row.status || 'completed',
+    result: typeof row.result === 'string' ? row.result : '',
     claim: row.claim || (finding && finding.statement) || '',
-    verdict: toLegacyVerdict(row.verdict || (finding && finding.verdict) || ''),
+    verdict: row.verdict || (finding && finding.verdict) || '',
     confidence: row.confidence || (finding && finding.confidence) || '',
     lenz_score: row.lenz_score ?? null,
     key_finding: row.key_finding || rationale,
@@ -91,14 +94,9 @@ const buildTriggerRow = (row, finding, eventId) => {
     suggested_rewrite: row.suggested_rewrite || suggestion.rewrite || '',
     url,
     created_at: row.created_at || '',
+    modified_at: 'modified_at' in row ? row.modified_at : null,
     language: row.language || '',
   };
-  if (!('modified_at' in out)) {
-    out.modified_at = null;
-  }
-  delete out.domain;
-  delete out.entities;
-  return out;
 };
 
 // Polling trigger over canonical GET /checks (verifier: "fact", status: "completed").
@@ -177,9 +175,9 @@ module.exports = {
       status: 'completed',
       result: 'clean',
       claim: 'The Eiffel Tower is 330 metres tall.',
-      verdict: 'True',
+      verdict: 'Supported',
       confidence: 'high',
-      lenz_score: 9,
+      lenz_score: null,
       key_finding: 'Official Eiffel Tower figures confirm a current height of 330 metres.',
       executive_summary: 'Confirmed by multiple official sources.',
       suggested_rewrite: '',

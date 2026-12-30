@@ -127,7 +127,7 @@ describe('creates.assess searched_pages', () => {
             statement: 'A',
             status: 'completed',
             triage: 'ok',
-            verdict: 'Accurate',
+            verdict: 'Supported',
             confidence: 'high',
             rationale: 'Confirmed.',
             fact: sources === undefined ? {} : { sources },
@@ -177,7 +177,7 @@ describe('creates.review_draft searched_pages', () => {
     verifier: 'fact',
     statement: `Claim ${index}`,
     status: 'completed',
-    verdict: 'Inaccurate',
+    verdict: 'Contradicted',
     confidence: 'high',
     triage: 'fix',
     rationale: 'Reviewers disagree.',
@@ -213,14 +213,14 @@ describe('creates.review_draft searched_pages', () => {
     return { content, headers: { 'Http-Content-Type': 'application/json', 'Http-X-Lenz-Signature': sig } };
   };
 
-  it('reads fact.sources on each finding into issues[].searched_pages (signed callback)', async () => {
+  it('reads fact.sources on each finding into findings[].searched_pages (signed callback)', async () => {
     LenzClient.mockImplementation(() => ({ getReview: jest.fn() }));
     const out = await appTester(review.performResume, {
       authData: AUTH,
       outputData: { review_id: 'rev12345' },
       rawRequest: signed(REVIEW),
     });
-    expect(out.issues.map((i) => i.searched_pages)).toEqual([
+    expect(out.findings.map((f) => f.searched_pages)).toEqual([
       [],
       [PAGE], // unsafe entry is filtered out
       [],
@@ -230,24 +230,24 @@ describe('creates.review_draft searched_pages', () => {
   it('reads fact.sources on a review read by id too', async () => {
     LenzClient.mockImplementation(() => ({ getReview: jest.fn().mockResolvedValue(REVIEW) }));
     const out = await appTester(review.performResume, { authData: AUTH, outputData: { review_id: 'rev12345' } });
-    expect(out.issues[1].searched_pages).toEqual([PAGE]);
+    expect(out.findings[1].searched_pages).toEqual([PAGE]);
   });
 
-  it('is [] on every issue when findings have no fact.sources', async () => {
+  it('is [] on every finding when findings have no fact.sources', async () => {
     const noSources = {
       ...REVIEW,
       findings: REVIEW.findings.map((f) => ({ ...f, fact: {} })),
     };
     LenzClient.mockImplementation(() => ({ getReview: jest.fn().mockResolvedValue(noSources) }));
     const out = await appTester(review.performResume, { authData: AUTH, outputData: { review_id: 'rev12345' } });
-    expect(out.issues.map((i) => i.searched_pages)).toEqual([[], [], []]);
+    expect(out.findings.map((f) => f.searched_pages)).toEqual([[], [], []]);
   });
 
-  it('declares the field on Issues and samples it', () => {
-    const issues = review.outputFields.find((f) => f.key === 'issues');
-    const field = issues.children.find((f) => f.key === 'searched_pages');
+  it('declares the field on Findings and samples it', () => {
+    const findings = review.outputFields.find((f) => f.key === 'findings');
+    const field = findings.children.find((f) => f.key === 'searched_pages');
     expect(field).toMatchObject({ label: 'Sources', list: true });
     expect(field.children.map((c) => c.key)).toEqual(['title', 'url']);
-    expect(Object.keys(review.sample.issues[0].searched_pages[0]).sort()).toEqual(['title', 'url']);
+    expect(Object.keys(review.sample.findings[0].searched_pages[0]).sort()).toEqual(['title', 'url']);
   });
 });

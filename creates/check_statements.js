@@ -30,7 +30,6 @@ const ACTION_LABEL = 'Check Statements';
 
 const EMPTY_RESULT = {
   verifier: 'fact',
-  outcome: '',
   result: '',
   clean: false,
   finding_count: 0,
@@ -51,7 +50,6 @@ const SAMPLE = {
   check_id: '89a1bc23',
   verifier: 'fact',
   status: 'completed',
-  outcome: 'issues_found',
   result: 'issues_found',
   clean: false,
   finding_count: 1,
@@ -60,15 +58,13 @@ const SAMPLE = {
     {
       index: 0,
       item_id: '',
-      review_index: 0,
       verifier: 'fact',
       statement: 'The EU AI Act entered into force in March 2024.',
       status: 'completed',
-      verdict: 'Inaccurate',
+      verdict: 'Contradicted',
       confidence: 'high',
       passed: false,
       triage: 'fix',
-      is_issue: true,
       rationale:
         'Sample rationale shown while testing in the Zap editor. The regulation was published on 12 July 2024 and entered into force on 1 August 2024.',
       suggested_rewrite: 'The EU AI Act entered into force on 1 August 2024.',
@@ -119,12 +115,10 @@ const shapeCheck = (checkId, check) => {
   const apiStatus = c.status || 'queued';
   const status = outputStatus(apiStatus);
   const result = typeof c.result === 'string' ? c.result : '';
-  const outcome = result === 'needs_review' ? 'issues_found' : result;
   return {
     check_id: c.check_id || checkId,
     verifier: c.verifier || 'fact',
     status,
-    outcome,
     result,
     clean: result === 'clean',
     finding_count: findings.length,
@@ -213,7 +207,7 @@ const checkKey = (z, bundle, input, callbackUrl) => {
     callbackUrl,
     input.verifier,
     JSON.stringify(input.items),
-    input.suggestEdits || input.suggestRewrite ? '1' : '',
+    input.suggestEdits ? '1' : '',
     input.language || '',
     input.visibility || '',
     input.supplied_sources ? JSON.stringify(input.supplied_sources) : '',
@@ -256,11 +250,7 @@ const perform = async (z, bundle) => {
   }
 
   const toBool = (v) => v === true || v === 'true';
-  const hasValue = (v) => v !== undefined && v !== null && v !== '';
-  const hasCanonicalSuggest = hasValue(inputData.suggest_edits) || hasValue(inputData.suggestEdits);
-  const suggestEdits = hasCanonicalSuggest
-    ? toBool(inputData.suggest_edits) || toBool(inputData.suggestEdits)
-    : toBool(inputData.suggestRewrite);
+  const suggestEdits = verifier === 'fact' && toBool(inputData.suggest_edits);
   const sharedContext =
     verifier === 'fact' && typeof inputData.shared_context === 'string' ? inputData.shared_context.trim() : '';
   const supplied = mapSuppliedSources(inputData.supplied_sources);
@@ -421,12 +411,12 @@ module.exports = {
           'Optional HTTP(S) URLs, DOIs, or bare domains (e.g. example.com, up to 20) to exclude from search evidence when Verifier is Fact.',
       },
       {
-        key: 'suggestRewrite',
-        label: 'Suggest Rewrite',
+        key: 'suggest_edits',
+        label: 'Suggest Edits',
         type: 'boolean',
         required: false,
         helpText:
-          'Whether to include a suggested rewrite for statements found inaccurate, at no extra check cost. Not available with the Citation verifier.',
+          'Whether to include a suggested rewrite for contradicted statements, at no extra check cost. Not available with the Citation verifier.',
       },
       languageField(LANGUAGE_HELP_TEXT_AUTO),
       {
@@ -450,7 +440,6 @@ module.exports = {
       { key: 'check_id', label: 'Check ID' },
       { key: 'verifier', label: 'Verifier' },
       { key: 'status', label: 'Status' },
-      { key: 'outcome', label: 'Outcome' },
       { key: 'result', label: 'Result' },
       { key: 'clean', label: 'Clean', type: 'boolean' },
       { key: 'finding_count', label: 'Finding Count', type: 'integer' },

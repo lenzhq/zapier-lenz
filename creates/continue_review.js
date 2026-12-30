@@ -206,7 +206,7 @@ const perform = async (z, bundle) => {
     );
   }
 
-  const parsedMaxChecks = parseMaxChecks(inputData.max_checks ?? inputData.maxChecks);
+  const parsedMaxChecks = parseMaxChecks(inputData.max_checks);
   if (parsedMaxChecks.invalid) {
     failInput(
       `Max Checks must be 1 or more (received ${parsedMaxChecks.raw}). Leave it blank to run every eligible item.`,

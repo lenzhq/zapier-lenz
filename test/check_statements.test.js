@@ -13,7 +13,7 @@ jest.mock('lenz-io', () => {
 const { Lenz: LenzClient, LenzError } = require('lenz-io');
 const App = require('../index');
 const { lenzClient } = require('../client');
-const { passedFrom } = require('../lib/shapes');
+const { passedFrom, triageFrom } = require('../lib/shapes');
 
 const appTester = zapier.createAppTester(App);
 
@@ -65,14 +65,14 @@ const CHECK_COMPLETED = {
       verifier: 'fact',
       statement: 'The EU AI Act entered into force in March 2024.',
       status: 'completed',
-      verdict: 'Inaccurate',
+      verdict: 'Contradicted',
       confidence: 'high',
       triage: 'fix',
       rationale: 'Entered into force 1 August 2024.',
       suggestion: { rewrite: 'The EU AI Act entered into force on 1 August 2024.' },
       fact: {
         verification_id: 'ver_1',
-        url: 'https://lenz.io/c/eu-ai-act-ver_1',
+        url: 'https://lenz.io/workbench/ver_1',
         sources: [{ title: 'EUR-Lex', url: 'https://eur-lex.europa.eu/eli/reg/2024/1689/oj' }],
       },
       failure: null,
@@ -82,7 +82,7 @@ const CHECK_COMPLETED = {
       verifier: 'fact',
       statement: 'The Eiffel Tower is in Paris.',
       status: 'completed',
-      verdict: 'Accurate',
+      verdict: 'Supported',
       confidence: 'high',
       triage: 'ok',
       rationale: 'Located on the Champ de Mars in Paris.',
@@ -143,25 +143,28 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
     expect(App.creates.extract_claims.display.hidden).toBeFalsy();
   });
 
-  it('passedFrom maps unified accuracy and citation labels alongside legacy labels', () => {
-    expect(passedFrom('Accurate')).toBe(true);
-    expect(passedFrom('Mostly accurate')).toBe(true);
-    expect(passedFrom('True')).toBe(true);
-    expect(passedFrom('Mostly True')).toBe(true);
+  it('passedFrom and triageFrom map the unified 5-verdict scale 1-to-1 with zero legacy labels', () => {
     expect(passedFrom('Supported')).toBe(true);
-    expect(passedFrom('Partly supported')).toBe(true);
-
-    expect(passedFrom('Mixed')).toBe(false);
-    expect(passedFrom('Mostly inaccurate')).toBe(false);
-    expect(passedFrom('Inaccurate')).toBe(false);
-    expect(passedFrom('Mostly False')).toBe(false);
-    expect(passedFrom('False')).toBe(false);
+    expect(passedFrom('Partly supported')).toBe(false);
+    expect(passedFrom('Partly contradicted')).toBe(false);
     expect(passedFrom('Contradicted')).toBe(false);
-    expect(passedFrom('Unsupported')).toBe(false);
-
-    expect(passedFrom('No Public Record')).toBeNull();
+    expect(passedFrom('Insufficient evidence')).toBe(false);
     expect(passedFrom('Not checked')).toBeNull();
     expect(passedFrom(null)).toBeNull();
+    expect(passedFrom('Accurate')).toBeNull();
+    expect(passedFrom('No Public Record')).toBeNull();
+    expect(passedFrom('Unsupported')).toBeNull();
+    expect(passedFrom('No evidence')).toBeNull();
+
+    expect(triageFrom('Supported')).toBe('ok');
+    expect(triageFrom('Partly supported')).toBe('review');
+    expect(triageFrom('Insufficient evidence')).toBe('review');
+    expect(triageFrom('Partly contradicted')).toBe('fix');
+    expect(triageFrom('Contradicted')).toBe('fix');
+    expect(triageFrom('Not checked')).toBe('not_checked');
+    expect(triageFrom('Unsupported')).toBe('');
+    expect(triageFrom('No evidence')).toBe('');
+    expect(triageFrom(null)).toBe('');
   });
 
   describe('creates.check_statements', () => {
@@ -176,7 +179,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       expect(client.check).not.toHaveBeenCalled();
       expect(out.check_id).toBe('89a1bc23');
       expect(out.findings).toHaveLength(1);
-      expect(out.findings[0].verdict).toBe('Inaccurate');
+      expect(out.findings[0].verdict).toBe('Contradicted');
     });
 
     it('halts when no statements are provided on a live run', async () => {
@@ -207,7 +210,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
               item_published_date: '  2026-01-01  ',
             },
           ],
-          suggestRewrite: 'true',
+          suggest_edits: 'true',
           language: 'en',
           visibility: 'unlisted',
           supplied_sources: [{ source_text: 'Supplied doc', source_url: 'https://example.com/s' }],
@@ -229,13 +232,13 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
               published_date: '2026-01-01',
             },
           ],
-          suggestEdits: true,
           language: 'en',
           visibility: 'unlisted',
           supplied_sources: [{ text: 'Supplied doc', url: 'https://example.com/s' }],
           webhookUrl: CALLBACK,
         }),
       );
+      expect(client.check.mock.calls[0][0].suggestEdits).toBeUndefined();
       expect(client.check.mock.calls[0][0].context).toBeUndefined();
 
       await appTester(checkOp.perform, {
@@ -244,7 +247,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
           items: [{ statement: 'Single statement', context: '  Item ctx  ' }],
           shared_context: '  Company: Acme Corp  ',
           exclude_sources: ['  acme.com  ', '', 'https://acme.com/blog'],
-          suggestRewrite: 'false',
+          suggest_edits: 'true',
         },
       });
       expect(client.check).toHaveBeenLastCalledWith(
@@ -253,11 +256,11 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
           wait: false,
           items: [{ statement: 'Single statement', context: 'Item ctx' }],
           context: 'Company: Acme Corp',
+          suggestEdits: true,
           exclude_sources: ['acme.com', 'https://acme.com/blog'],
         }),
       );
       expect(client.check.mock.calls[1][0].depth).toBeUndefined();
-      expect(client.check.mock.calls[1][0].suggestEdits).toBeUndefined();
       expect(client.check.mock.calls[1][0].suggestRewrite).toBeUndefined();
       expect(checkOp.inputFields.some((f) => f.key === 'depth')).toBe(false);
       const keyWithCtxAndExcl = client.check.mock.calls[1][0].idempotencyKey;
@@ -460,7 +463,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         verifier: 'fact',
         items: [{ statement: 'Test' }],
         context: 'Company: Acme Corp',
-        suggestRewrite: true,
+        suggestEdits: true,
         language: 'en',
         visibility: 'private',
         suppliedSources: [{ text: 'Src' }],
@@ -502,11 +505,11 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
     });
   });
 
-  describe('review_draft and extract_claims with 2026-10-11 findings[] and statements[]', () => {
-    it('review_draft shapes findings[] and derives issues, citation_issues, and summary.verifiers counts', async () => {
+  describe('review_draft and extract_claims with 2027-02-01 findings[] and statements[]', () => {
+    it('review_draft shapes findings[] and unchecked[] with unified verdicts and triage', async () => {
       mockClient({
         getReview: jest.fn().mockResolvedValue({
-          review_id: 'rev_2026',
+          review_id: 'rev_2027',
           status: 'completed',
           result: 'issues_found',
           stats: {
@@ -522,32 +525,34 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
           findings: [
             {
               index: 0,
+              item_id: 'itm_fact_0',
               verifier: 'fact',
               statement: 'The EU AI Act entered into force in March 2024.',
               status: 'completed',
-              verdict: 'Inaccurate',
+              verdict: 'Contradicted',
               confidence: 'high',
               triage: 'fix',
               rationale: 'Entered into force 1 August 2024.',
               suggestion: { rewrite: 'The EU AI Act entered into force on 1 August 2024.' },
               fact: {
                 verification_id: 'c9b769e1',
-                url: 'https://lenz.io/c/eu-ai-act-c9b769e1',
+                url: 'https://lenz.io/workbench/c9b769e1',
                 sources: [{ title: 'EUR-Lex', url: 'https://eur-lex.europa.eu' }],
               },
               failure: null,
             },
             {
               index: 1,
+              item_id: 'itm_cit_0',
               verifier: 'citation',
               statement: 'Mount Everest is 7,000m.',
               status: 'completed',
               verdict: 'Contradicted',
-              confidence: 'high',
+              confidence: null,
               triage: 'fix',
               rationale: 'Source says 8,848.86m.',
               citation: {
-                reason: 'contradicted',
+                reason: null,
                 snippet: '8,848.86 m',
                 cited: { reference: 'doi:10.1000/x', url: null, doi: '10.1000/x' },
                 source: { title: 'Mount Everest' },
@@ -557,15 +562,15 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
           ],
           unchecked: [
             {
+              item_id: 'itm_fact_3',
               verifier: 'fact',
-              index: 3,
               statement: 'Overflow statement.',
               citation: null,
               positions: [{ start: 100, end: 119 }],
             },
             {
+              item_id: 'itm_cit_2',
               verifier: 'citation',
-              index: 2,
               statement: 'Overflow citation claim.',
               citation: 'https://example.com/overflow',
               positions: [{ start: 120, end: 144 }],
@@ -576,51 +581,46 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
 
       const out = await appTester(reviewOp.performResume, {
         authData: AUTH,
-        outputData: { review_id: 'rev_2026' },
+        outputData: { review_id: 'rev_2027' },
       });
       expect(out).toMatchObject({
-        review_id: 'rev_2026',
+        review_id: 'rev_2027',
         status: 'completed',
         result: 'issues_found',
-        outcome: 'issues_found',
         clean: false,
         finding_count: 2,
-        issue_count: 1,
-        citation_issue_count: 1,
-        claims_checked: 1,
-        deep_checks: 1,
-        citations_checked: 1,
-        citations_unchecked: 0,
-        unchecked_claims: 1,
+        issue_count: 2,
+        triage_fix: 2,
+        triage_review: 0,
+        triage_ok: 0,
+        triage_not_checked: 0,
+        completed_count: 2,
         credits_charged: 15,
       });
       expect(out.findings[0]).toMatchObject({
+        item_id: 'itm_fact_0',
         verifier: 'fact',
-        verdict: 'Inaccurate',
+        verdict: 'Contradicted',
+        triage: 'fix',
         passed: false,
-        is_issue: true,
         suggested_rewrite: 'The EU AI Act entered into force on 1 August 2024.',
         searched_pages: [{ title: 'EUR-Lex', url: 'https://eur-lex.europa.eu' }],
       });
-      expect(out.issues[0]).toMatchObject({
-        claim: 'The EU AI Act entered into force in March 2024.',
-        verdict: 'False',
-        source: 'verification',
-        verification_id: 'c9b769e1',
-        searched_pages: [{ title: 'EUR-Lex', url: 'https://eur-lex.europa.eu' }],
-      });
-      expect(out.citation_issues[0]).toMatchObject({
-        finding: 'contradicted',
-        doi: '10.1000/x',
-        page_title: 'Mount Everest',
+      expect(out.findings[1]).toMatchObject({
+        item_id: 'itm_cit_0',
+        verifier: 'citation',
+        verdict: 'Contradicted',
+        triage: 'fix',
+        passed: false,
+        cited_doi: '10.1000/x',
       });
       expect(out.unchecked).toEqual([
-        { item_id: '', verifier: 'fact', index: 3, statement: 'Overflow statement.', citation: '' },
-        { item_id: '', verifier: 'citation', index: 2, statement: 'Overflow citation claim.', citation: 'https://example.com/overflow' },
+        { item_id: 'itm_fact_3', verifier: 'fact', statement: 'Overflow statement.', citation: '' },
+        { item_id: 'itm_cit_2', verifier: 'citation', statement: 'Overflow citation claim.', citation: 'https://example.com/overflow' },
       ]);
     });
 
-    it('extract_claims reads statements[] and populates statement, statements, claim, identified_claims, and locations', async () => {
+    it('extract_claims reads statements[] and populates statement, statements, and locations', async () => {
       mockClient({
         extract: jest.fn().mockResolvedValue({
           status: 'ready',
@@ -637,18 +637,14 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         inputData: { text: 'First statement. Second statement.' },
       });
       expect(out.statement).toBe('First statement.');
-      expect(out.claim).toBe('First statement.');
-      expect(out.identified_claims).toEqual(['First statement.', 'Second statement.']);
       expect(out.statements).toHaveLength(2);
       expect(out.locations).toEqual([
         {
           statement: 'First statement.',
-          claim: 'First statement.',
           positions: [{ start: 0, end: 16, passage: 'First statement.' }],
         },
         {
           statement: 'Second statement.',
-          claim: 'Second statement.',
           positions: [{ start: 17, end: 34, passage: 'Second statement.' }],
         },
       ]);
@@ -660,7 +656,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
           check_id: CHECK_ID,
           verifier: 'fact',
           status: 'completed',
-          outcome: 'issues_found',
+          result: 'issues_found',
           language: 'en',
           credits: { charged: 1 },
           findings: [
@@ -669,9 +665,9 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
               verifier: 'fact',
               statement: 'The EU AI Act entered into force in March 2024.',
               status: 'completed',
-              verdict: 'Inaccurate',
+              verdict: 'Contradicted',
               confidence: 'high',
-              is_issue: true,
+              triage: 'fix',
               rationale: 'Entered into force on 1 August 2024.',
               suggestion: {
                 rewrite: 'The EU AI Act entered into force on 1 August 2024.',
@@ -689,7 +685,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
                   currency: 'EUR',
                   cap: 10000,
                   aggregate: 500000,
-                  terms_version: '2026-10-11',
+                  terms_version: '2027-02-01',
                 },
               },
             },
@@ -698,10 +694,10 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
               verifier: 'fact',
               statement: 'Uncovered statement.',
               status: 'completed',
-              verdict: 'Mixed',
+              verdict: 'Partly supported',
               confidence: 'medium',
-              is_issue: true,
-              rationale: 'Mixed evidence.',
+              triage: 'review',
+              rationale: 'Partially supported.',
               fact: {
                 sources: [],
                 coverage: {
@@ -743,7 +739,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       });
     });
 
-    it('review_draft shapes stats.{sources,domains} and warnings[], deriving input_truncated and citations_skipped strictly from warnings', async () => {
+    it('review_draft shapes stats.{sources,domains} and warnings[], deriving input_truncated strictly from warnings', async () => {
       mockClient({
         getReview: jest.fn().mockResolvedValue({
           review_id: 'rev_stats_1',
@@ -771,7 +767,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
               verifier: 'fact',
               statement: 'Claim 1.',
               status: 'completed',
-              verdict: 'Accurate',
+              verdict: 'Supported',
               confidence: 'high',
               triage: 'ok',
               fact: { verification_id: 'v1', url: 'https://lenz.io/workbench/v1', sources: [] },
@@ -781,7 +777,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
               verifier: 'fact',
               statement: 'Claim 2.',
               status: 'completed',
-              verdict: 'Accurate',
+              verdict: 'Supported',
               confidence: 'high',
               triage: 'ok',
               fact: { sources: [] },
@@ -798,11 +794,8 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         sources: 18,
         domains: 7,
         input_truncated: true,
-        citations_skipped: 'insufficient_credits',
-        claims_checked: 2,
-        deep_checks: 1,
-        citations_checked: 0,
-        citations_unchecked: 0,
+        triage_ok: 2,
+        completed_count: 2,
       });
       expect(out1.warnings).toEqual([
         {
@@ -840,7 +833,6 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         sources: 12,
         domains: 0,
         input_truncated: true,
-        citations_skipped: 'url_input',
       });
 
       // Missing stats falls back to 0 / 0 and empty warnings.
@@ -861,7 +853,6 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         domains: 0,
         warnings: [],
         input_truncated: false,
-        citations_skipped: '',
       });
     });
 
@@ -921,13 +912,12 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       expect(running).toMatchObject({ sources: 0, domains: 0, warnings: [] });
     });
 
-    it('review_draft exposes result, findings[].triage, stats.triage counts, and stats.completed while preserving legacy fields', async () => {
+    it('review_draft exposes result, findings[].triage, stats.triage counts, and stats.completed without legacy fields', async () => {
       mockClient({
         getReview: jest.fn().mockResolvedValue({
           review_id: 'rev_triage',
           status: 'completed',
           result: 'needs_review',
-          outcome: 'issues_found',
           stats: {
             completed: 3,
             triage: { fix: 0, review: 2, ok: 1, not_checked: 1 },
@@ -937,36 +927,38 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
           findings: [
             {
               index: 0,
+              item_id: 'itm_fact_0',
               verifier: 'fact',
               statement: 'Uncorroborated claim.',
               status: 'completed',
-              verdict: 'No Public Record',
+              verdict: 'Insufficient evidence',
               confidence: 'low',
               triage: 'review',
               rationale: 'No public sources confirm or refute this.',
             },
             {
               index: 1,
+              item_id: 'itm_cit_0',
               verifier: 'citation',
               statement: 'Partially supported citation.',
               status: 'completed',
               verdict: 'Partly supported',
-              confidence: 'medium',
+              confidence: null,
               triage: 'review',
-              is_issue: false,
               rationale: 'Detail differs.',
               citation: {
-                reason: 'partly_supported',
+                reason: null,
                 cited: { reference: 'https://example.org/a', url: 'https://example.org/a', doi: null },
                 source: { title: 'Example A' },
               },
             },
             {
               index: 2,
+              item_id: 'itm_fact_1',
               verifier: 'fact',
               statement: 'Verified claim.',
               status: 'completed',
-              verdict: 'Accurate',
+              verdict: 'Supported',
               confidence: 'high',
               triage: 'ok',
               rationale: 'Confirmed.',
@@ -984,7 +976,6 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         review_id: 'rev_triage',
         status: 'completed',
         result: 'needs_review',
-        outcome: 'issues_found',
         clean: false,
         triage_fix: 0,
         triage_review: 2,
@@ -993,16 +984,14 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         completed_count: 3,
         sources: 10,
         domains: 4,
-        issue_count: 1,
-        citation_issue_count: 1,
+        issue_count: 2,
       });
-      expect(out.findings.map((f) => [f.triage, f.is_issue])).toEqual([
-        ['review', true],
-        ['review', true],
-        ['ok', false],
+      expect(out.findings.map((f) => [f.verdict, f.triage, f.passed])).toEqual([
+        ['Insufficient evidence', 'review', false],
+        ['Partly supported', 'review', false],
+        ['Supported', 'ok', true],
       ]);
 
-      // result === 'clean' sets clean: true and derives outcome: 'clean' even when outcome is omitted
       mockClient({
         getReview: jest.fn().mockResolvedValue({
           review_id: 'rev_clean',
@@ -1018,7 +1007,6 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       });
       expect(cleanOut).toMatchObject({
         result: 'clean',
-        outcome: 'clean',
         clean: true,
         triage_ok: 1,
         completed_count: 1,
@@ -1030,7 +1018,6 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         getCheck: jest.fn().mockResolvedValue({
           ...CHECK_COMPLETED,
           result: 'issues_found',
-          outcome: 'issues_found',
           stats: {
             completed: 2,
             triage: { fix: 1, review: 0, ok: 1, not_checked: 0 },
@@ -1043,7 +1030,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
               verifier: 'fact',
               statement: 'Wrong claim.',
               status: 'completed',
-              verdict: 'Inaccurate',
+              verdict: 'Contradicted',
               confidence: 'high',
               triage: 'fix',
               rationale: 'Contradicted by primary record.',
@@ -1053,7 +1040,7 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
               verifier: 'fact',
               statement: 'Right claim.',
               status: 'completed',
-              verdict: 'Accurate',
+              verdict: 'Supported',
               confidence: 'high',
               triage: 'ok',
               rationale: 'Confirmed.',
@@ -1067,7 +1054,6 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
       });
       expect(out).toMatchObject({
         result: 'issues_found',
-        outcome: 'issues_found',
         clean: false,
         issue_count: 1,
         triage_fix: 1,
@@ -1078,104 +1064,38 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         sources: 7,
         domains: 4,
       });
-      expect(out.findings.map((f) => [f.triage, f.is_issue])).toEqual([
-        ['fix', true],
-        ['ok', false],
+      expect(out.findings.map((f) => [f.verdict, f.triage])).toEqual([
+        ['Contradicted', 'fix'],
+        ['Supported', 'ok'],
       ]);
     });
 
-    it('exposes optional findings[].review_index in priority order on review_draft and check_statements, defaulting to null when absent', async () => {
+    it('omits deprecated findings[].review_index and findings[].is_issue and derives 1-to-1 triage when omitted on findings', async () => {
       const reviewFindingsField = reviewOp.outputFields.find((f) => f.key === 'findings');
       const checkFindingsField = checkOp.outputFields.find((f) => f.key === 'findings');
-      expect(reviewFindingsField.children).toContainEqual({
-        key: 'review_index',
-        label: 'Review Index',
-        type: 'integer',
-      });
-      expect(checkFindingsField.children).toContainEqual({
-        key: 'review_index',
-        label: 'Review Index',
-        type: 'integer',
-      });
-      expect(reviewOp.sample.findings[0].review_index).toBe(0);
-      expect(checkOp.sample.findings[0].review_index).toBe(0);
+      for (const field of [reviewFindingsField, checkFindingsField]) {
+        expect(field.children.some((c) => c.key === 'review_index')).toBe(false);
+        expect(field.children.some((c) => c.key === 'is_issue')).toBe(false);
+      }
 
       mockClient({
         getReview: jest.fn().mockResolvedValue({
           review_id: 'rev_idx',
           status: 'completed',
           result: 'issues_found',
-          stats: { completed: 5, triage: { fix: 4, review: 0, ok: 1, not_checked: 0 }, sources: 5, domains: 3 },
+          stats: { completed: 5, triage: { fix: 2, review: 2, ok: 1, not_checked: 0 }, sources: 5, domains: 3 },
           warnings: [],
-          // Findings returned in priority order (issues first), not extraction order.
           findings: [
-            {
-              index: 0,
-              review_index: 4,
-              verifier: 'fact',
-              statement: 'Claim extracted 5th but prioritized 1st.',
-              status: 'completed',
-              verdict: 'Inaccurate',
-              confidence: 'high',
-              triage: 'fix',
-              rationale: 'Incorrect date.',
-              fact: { sources: [] },
-            },
-            {
-              index: 1,
-              review_index: 0,
-              verifier: 'citation',
-              statement: 'Citation at index 0.',
-              status: 'completed',
-              verdict: 'Contradicted',
-              confidence: 'high',
-              triage: 'fix',
-              rationale: 'Source says the opposite.',
-              citation: {
-                reason: 'contradicted',
-                cited: { reference: 'https://example.org/a', url: 'https://example.org/a', doi: null },
-                source: { title: 'Example A' },
-              },
-            },
-            {
-              index: 2,
-              review_index: 2,
-              verifier: 'math',
-              statement: 'Sum is 110 instead of 100.',
-              status: 'completed',
-              verdict: 'Inaccurate',
-              confidence: 'high',
-              triage: 'fix',
-              rationale: 'Row totals add to 100.',
-            },
-            {
-              index: 3,
-              review_index: null,
-              verifier: 'visual',
-              statement: 'Figure 2 bar height disagrees with caption.',
-              status: 'completed',
-              verdict: 'Inaccurate',
-              confidence: 'high',
-              triage: 'fix',
-              rationale: 'Chart shows 40%, caption says 60%.',
-            },
-            {
-              index: 4,
-              verifier: 'logic',
-              statement: 'Legacy finding without review_index.',
-              status: 'completed',
-              verdict: 'Accurate',
-              confidence: 'high',
-              triage: 'ok',
-              rationale: 'Consistent.',
-            },
+            { index: 0, item_id: 'itm_0', verifier: 'fact', statement: 'S0', status: 'completed', verdict: 'Contradicted' },
+            { index: 1, item_id: 'itm_1', verifier: 'math', statement: 'S1', status: 'completed', verdict: 'Partly contradicted' },
+            { index: 2, item_id: 'itm_2', verifier: 'citation', statement: 'S2', status: 'completed', verdict: 'Partly supported' },
+            { index: 3, item_id: 'itm_3', verifier: 'visual', statement: 'S3', status: 'completed', verdict: 'Insufficient evidence' },
+            { index: 4, item_id: 'itm_4', verifier: 'logic', statement: 'S4', status: 'completed', verdict: 'Supported' },
+            { index: 5, item_id: 'itm_5', verifier: 'reference', statement: 'S5', status: 'completed', verdict: 'Not checked' },
           ],
           unchecked: [
-            { verifier: 'fact', index: 5, statement: 'Overflow fact.', citation: null },
-            { verifier: 'citation', index: 1, statement: 'Overflow citation.', citation: 'https://example.org/b' },
-            { verifier: 'math', index: 3, statement: 'Overflow math.', citation: null },
-            { verifier: 'visual', index: 0, statement: 'Overflow visual.', citation: null },
-            { verifier: 'logic', index: 2, statement: 'Overflow logic.', citation: null },
+            { item_id: 'itm_u0', verifier: 'fact', statement: 'Overflow fact.', citation: null },
+            { item_id: 'itm_u1', verifier: 'citation', statement: 'Overflow citation.', citation: 'https://example.org/b' },
           ],
         }),
       });
@@ -1184,102 +1104,62 @@ describe('Unified Verifiers & Findings in zapier-lenz', () => {
         authData: AUTH,
         outputData: { review_id: 'rev_idx' },
       });
-      expect(reviewOut.findings.map((f) => [f.verifier, f.index, f.review_index])).toEqual([
-        ['fact', 0, 4],
-        ['citation', 1, 0],
-        ['math', 2, 2],
-        ['visual', 3, null],
-        ['logic', 4, null],
+      expect(reviewOut.findings.map((f) => [f.item_id, f.verdict, f.triage, f.passed])).toEqual([
+        ['itm_0', 'Contradicted', 'fix', false],
+        ['itm_1', 'Partly contradicted', 'fix', false],
+        ['itm_2', 'Partly supported', 'review', false],
+        ['itm_3', 'Insufficient evidence', 'review', false],
+        ['itm_4', 'Supported', 'ok', true],
+        ['itm_5', 'Not checked', 'not_checked', null],
       ]);
-      expect(reviewOut.unchecked.map((u) => [u.verifier, u.index])).toEqual([
-        ['fact', 5],
-        ['citation', 1],
-        ['math', 3],
-        ['visual', 0],
-        ['logic', 2],
-      ]);
-
-      mockClient({
-        getCheck: jest.fn().mockResolvedValue({
-          ...CHECK_COMPLETED,
-          findings: [
-            {
-              index: 1,
-              review_index: 7,
-              verifier: 'fact',
-              statement: 'Second input item, prioritized first.',
-              status: 'completed',
-              verdict: 'Inaccurate',
-              confidence: 'high',
-              triage: 'fix',
-              rationale: 'Incorrect.',
-              fact: { sources: [] },
-            },
-            {
-              index: 0,
-              review_index: 0,
-              verifier: 'fact',
-              statement: 'First input item at review_index 0.',
-              status: 'completed',
-              verdict: 'Accurate',
-              confidence: 'high',
-              triage: 'ok',
-              rationale: 'Confirmed.',
-              fact: { sources: [] },
-            },
-            {
-              index: 2,
-              verifier: 'fact',
-              statement: 'Standalone finding with no review_index.',
-              status: 'completed',
-              verdict: 'Accurate',
-              confidence: 'high',
-              triage: 'ok',
-              rationale: 'Confirmed.',
-              fact: { sources: [] },
-            },
-            {
-              index: 3,
-              review_index: -1,
-              verifier: 'fact',
-              statement: 'Invalid negative review_index normalized to null.',
-              status: 'completed',
-              verdict: 'Accurate',
-              confidence: 'high',
-              triage: 'ok',
-              rationale: 'Confirmed.',
-              fact: { sources: [] },
-            },
-          ],
-        }),
-      });
-
-      const checkOut = await appTester(checkOp.performResume, {
-        authData: AUTH,
-        outputData: { check_id: CHECK_ID, verifier: 'fact', status: 'queued' },
-      });
-      expect(checkOut.findings.map((f) => [f.index, f.review_index])).toEqual([
-        [1, 7],
-        [0, 0],
-        [2, null],
-        [3, null],
+      expect(reviewOut.unchecked).toEqual([
+        { item_id: 'itm_u0', verifier: 'fact', statement: 'Overflow fact.', citation: '' },
+        { item_id: 'itm_u1', verifier: 'citation', statement: 'Overflow citation.', citation: 'https://example.org/b' },
       ]);
     });
   });
 });
 
-describe('citation_reason', () => {
+describe('citation_reason and failed-status precedence', () => {
   const { shapeFinding, FINDING_CHILDREN } = require('../lib/shapes');
   const finding = (citation, verdict) => ({ verifier: 'citation', status: 'completed', verdict, citation });
 
-  it('says why a citation is unsupported or not checked', () => {
-    expect(shapeFinding(finding({ reason: 'doi_not_found' }, 'Unsupported')).citation_reason).toBe('doi_not_found');
-    expect(shapeFinding(finding({ reason: 'login_required' }, 'Not checked')).citation_reason).toBe('login_required');
+  it.each([
+    ['doi_not_found', 'Insufficient evidence', 'review', false],
+    ['page_not_found', 'Insufficient evidence', 'review', false],
+    ['not_in_source', 'Insufficient evidence', 'review', false],
+    ['quote_not_in_source', 'Contradicted', 'fix', false],
+    ['metadata_mismatch', 'Partly contradicted', 'fix', false],
+    ['login_required', 'Not checked', 'not_checked', null],
+  ])('maps citation_reason %s (%s) with triage %s and passed %p', (reason, verdict, triage, passed) => {
+    expect(shapeFinding(finding({ reason }, verdict))).toMatchObject({
+      citation_reason: reason,
+      verdict,
+      triage,
+      passed,
+    });
+  });
+
+  it('gives status === failed precedence over any stale verdict or triage', () => {
+    expect(
+      shapeFinding({
+        verifier: 'fact',
+        status: 'failed',
+        verdict: 'Supported',
+        triage: 'ok',
+        failure: { code: 'upstream_unavailable', detail: 'Timed out.' },
+      }),
+    ).toMatchObject({
+      status: 'failed',
+      triage: 'not_checked',
+      passed: null,
+      failure_reason: 'upstream_unavailable',
+    });
   });
 
   it('is present and empty when there is no reason, and on other verifiers', () => {
     expect(shapeFinding(finding({ reason: null }, 'Supported')).citation_reason).toBe('');
-    expect(shapeFinding({ verifier: 'fact', verdict: 'Accurate' }).citation_reason).toBe('');
+    expect(shapeFinding({ verifier: 'fact', verdict: 'Supported' }).citation_reason).toBe('');
   });
 
   it('can be mapped', () => {

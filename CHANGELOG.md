@@ -3,6 +3,12 @@
 User-facing changes to the Lenz integration for Zapier. Build and release
 mechanics live in [README.md](README.md#building-and-pushing).
 
+## Unreleased
+
+- Breaking: Upgraded to Lenz API version **`2027-02-01`** (`X-Lenz-API-Version: 2027-02-01` on every request).
+- Breaking: Adopted the unified 5-verdict scale (`Supported`, `Partly supported`, `Partly contradicted`, `Contradicted`, `Insufficient evidence`, plus `Not checked`) across all six verifiers (`fact`, `citation`, `math`, `visual`, `logic`, `reference`) with 1-to-1 triage (`Supported` -> `ok`; `Partly supported` and `Insufficient evidence` -> `review`; `Partly contradicted` and `Contradicted` -> `fix`; `Not checked` -> `not_checked`). Citation failure reasons map as `quote_not_in_source` -> `Contradicted`, `metadata_mismatch` -> `Partly contradicted`, and `not_in_source` / `page_not_found` / `doi_not_found` -> `Insufficient evidence`. `passed` is `true` for `Supported`, `false` for `Partly supported`, `Partly contradicted`, `Contradicted`, and `Insufficient evidence`, and `null` for `Not checked` or failed checks.
+- Breaking: Removed all remaining `2026-05-13` / `2026-10-11` compatibility shims and deprecated fields: `outcome` (use `result`, including on hidden **Check Citations**), `findings[].is_issue` (use `findings[].triage`, including per-citation `triage` on hidden **Check Citations**), `findings[].review_index` and `unchecked[].index` (use `item_id`), `suggestRewrite` / `suggest_rewrite` on **Check Statements** (use `suggest_edits`, sent for `fact` only), `dissent` on hidden **Assess (Fast)**, legacy `issues[]` / `citation_issues[]` / summary-derived compat outputs on **Review a Draft** (use `findings[]`, `unchecked[]`, `triage_*`, and `warnings[]`), and legacy `claim` / `identified_claims` / `presumed_intent` / `original_input` outputs on **Extract Claims** (use `statement` and `statements[]`). Hidden legacy operations (**Verify a Claim**, **Assess (Fast)**, and **New Verification Completed**) now emit unified `2027-02-01` verdicts directly.
+
 ## 5.0.0 (2026-12-25)
 
 - Feature: **Continue Review** action. Runs the items a completed or cancelled review left unchecked and returns the updated review, in the same output as **Review a Draft**. Choose items by **Item IDs** or by **Verifiers**, or leave both blank to run everything that remains. Costs 0 checks when nothing eligible remains.

@@ -13,8 +13,6 @@ const {
 } = require('../lib/signed-callback');
 const {
   isObject,
-  searchedPages,
-  toLegacyVerdict,
   suppliedSourcesField,
   mapSuppliedSources,
   FINDING_CHILDREN,
@@ -26,14 +24,12 @@ const {
   CONTINUATION_FIELDS,
   ALL_VERIFIERS,
   parseVerifiers,
-  isFindingIssue,
   shapeFinding,
   shapeContinuation,
   statCount,
   triageCounts,
   shapeWarnings,
 } = require('../lib/shapes');
-const { shapeCitationIssue, CITATION_ISSUE_CHILDREN } = require('../lib/citations');
 const {
   NO_FAILURE,
   isTerminal,
@@ -67,24 +63,14 @@ const parseExcludeSources = (raw) =>
 // Every key on every branch, so a Filter built on the sample behaves the same
 // on a live run whichever way the review ends (see test/schema.test.js).
 const EMPTY_RESULT = {
-  outcome: '',
   result: '',
   clean: false,
   finding_count: 0,
+  issue_count: 0,
   findings: [],
   unchecked: [],
   pending_verifiers: [],
   ...EMPTY_CONTINUATION,
-  issue_count: 0,
-  issues: [],
-  citation_issue_count: 0,
-  citation_issues: [],
-  citations_checked: 0,
-  citations_unchecked: 0,
-  citations_skipped: '',
-  claims_checked: 0,
-  deep_checks: 0,
-  unchecked_claims: 0,
   input_truncated: false,
   sources: 0,
   domains: 0,
@@ -103,23 +89,21 @@ const EMPTY_RESULT = {
 const SAMPLE = {
   review_id: '442b6aa9',
   status: 'completed',
-  outcome: 'issues_found',
   result: 'issues_found',
   clean: false,
   finding_count: 1,
+  issue_count: 1,
   findings: [
     {
       index: 0,
       item_id: 'itm_sample_fact_0',
-      review_index: 0,
       verifier: 'fact',
       statement: 'The EU AI Act entered into force in March 2024.',
       status: 'completed',
-      verdict: 'Inaccurate',
+      verdict: 'Contradicted',
       confidence: 'high',
       passed: false,
       triage: 'fix',
-      is_issue: true,
       rationale:
         'Sample rationale shown while testing in the Zap editor. The regulation was published on 12 July 2024 and entered into force on 1 August 2024.',
       suggested_rewrite: 'The EU AI Act entered into force on 1 August 2024.',
@@ -149,33 +133,6 @@ const SAMPLE = {
   unchecked: [],
   pending_verifiers: [],
   ...EMPTY_CONTINUATION,
-  issue_count: 1,
-  issues: [
-    {
-      claim: 'The EU AI Act entered into force in March 2024.',
-      verdict: 'False',
-      confidence: 'high',
-      source: 'verification',
-      key_finding:
-        'Sample finding shown while testing in the Zap editor — a live, turned-on Zap returns the real findings for your draft.',
-      rationale:
-        'Sample rationale shown while testing in the Zap editor. The regulation was published on 12 July 2024 and entered into force on 1 August 2024.',
-      suggested_rewrite: 'The EU AI Act entered into force on 1 August 2024.',
-      url: 'https://lenz.io/workbench/c9b769e1',
-      verification_id: 'c9b769e1',
-      searched_pages: [
-        { title: 'Sample page title shown while testing in the Zap editor', url: 'https://example.org/sample-page' },
-      ],
-    },
-  ],
-  citation_issue_count: 0,
-  citation_issues: [],
-  citations_checked: 0,
-  citations_unchecked: 0,
-  citations_skipped: '',
-  claims_checked: 4,
-  deep_checks: 2,
-  unchecked_claims: 0,
   input_truncated: false,
   sources: 14,
   domains: 6,
@@ -198,16 +155,15 @@ const shapeUncheckedItem = (row) => {
   return {
     item_id: typeof item.item_id === 'string' ? item.item_id : '',
     verifier: typeof item.verifier === 'string' ? item.verifier : '',
-    index: typeof item.index === 'number' ? item.index : 0,
     statement: typeof item.statement === 'string' ? item.statement : '',
     citation: typeof item.citation === 'string' ? item.citation : '',
   };
 };
 
-// One shaper for the signed callback (`review`, view=full) and the read by id
+// One shaper for the signed callback (`review`) and the read by id
 // (getReview): the server builds both with the same projection. Reads only
-// canonical fields (`result`, `findings`, `unchecked`, `stats`, `warnings`,
-// `credits`, `failure`) and derives backwards-compatible output keys from them.
+// canonical 2027-02-01 fields (`result`, `findings`, `unchecked`, `stats`,
+// `warnings`, `credits`, `continuation`, `pending_verifiers`, `failure`).
 const shapeReview = (reviewId, review) => {
   const r = review || {};
   const rawFindings = Array.isArray(r.findings) ? r.findings.filter(isObject) : [];
@@ -217,90 +173,22 @@ const shapeReview = (reviewId, review) => {
     ? r.pending_verifiers.filter((v) => typeof v === 'string' && v.trim()).map((v) => v.trim())
     : [];
   const warnings = shapeWarnings(r.warnings);
-  const citationSkipWarning = warnings.find(
-    (w) => w.verifier === 'citation' && w.code && w.code !== 'limit_exceeded',
-  );
-  const issues = rawFindings
-    .filter((f) => f.verifier !== 'citation' && isFindingIssue(f))
-    .map((f) => {
-      const fact = isObject(f.fact) ? f.fact : {};
-      const suggestion = isObject(f.suggestion) ? f.suggestion : {};
-      return {
-        claim: f.statement || '',
-        verdict: toLegacyVerdict(f.verdict),
-        confidence: f.confidence || '',
-        source: fact.url ? 'verification' : 'assessment',
-        key_finding: f.rationale || '',
-        rationale: f.rationale || '',
-        suggested_rewrite: suggestion.rewrite || '',
-        url: fact.url || '',
-        verification_id: fact.verification_id || '',
-        searched_pages: searchedPages(fact.sources),
-      };
-    });
-  const citationIssues = rawFindings
-    .filter((f) => f.verifier === 'citation' && isFindingIssue(f))
-    .map((f) => {
-      const citation = isObject(f.citation) ? f.citation : {};
-      const cited = isObject(citation.cited) ? citation.cited : {};
-      const source = isObject(citation.source) ? citation.source : {};
-      return shapeCitationIssue({
-        reference: cited.reference || '',
-        cited_url: cited.url || '',
-        doi: cited.doi || '',
-        statement: f.statement || '',
-        finding:
-          citation.reason ||
-          (typeof f.verdict === 'string' && f.verdict ? f.verdict.toLowerCase().replace(/\s+/g, '_') : ''),
-        rationale: f.rationale || '',
-        snippet: citation.snippet || '',
-        page_title: source.title || '',
-      });
-    });
+  const issueCount = findings.filter((f) => f.triage === 'fix' || f.triage === 'review').length;
   const apiStatus = r.status || 'queued';
   const status = outputStatus(apiStatus);
   const result = typeof r.result === 'string' ? r.result : '';
-  const outcome = result === 'needs_review' ? 'issues_found' : result;
   return {
     review_id: r.review_id || reviewId,
     status,
-    // Derived from canonical `result` for backwards compatibility with saved Zaps.
-    outcome,
     // clean | needs_review | issues_found | incomplete | unchecked, once the review ends.
     result,
     clean: result === 'clean',
     finding_count: findings.length,
+    issue_count: issueCount,
     findings,
     unchecked,
     pending_verifiers: pendingVerifiers,
     ...shapeContinuation(r.continuation),
-    issue_count: issues.length,
-    issues,
-    citation_issue_count: citationIssues.length,
-    citation_issues: citationIssues,
-    citations_checked: rawFindings.filter(
-      (f) => f.verifier === 'citation' && f.status === 'completed' && f.triage !== 'not_checked',
-    ).length,
-    // Unreadable or failed citations are refunded; they are not issues.
-    citations_unchecked: rawFindings.filter(
-      (f) => f.verifier === 'citation' && (f.status === 'failed' || f.triage === 'not_checked'),
-    ).length,
-    // Why citations were asked for and NOT checked: url_input, switched_off
-    // or insufficient_credits. The review still completes without them, and
-    // its result then says nothing about citations, so Clean alone cannot
-    // tell a draft whose citations passed from one whose were never read.
-    citations_skipped: citationSkipWarning ? citationSkipWarning.code : '',
-    claims_checked: rawFindings.filter((f) => f.verifier === 'fact' && f.status === 'completed').length,
-    deep_checks: rawFindings.filter(
-      (f) =>
-        f.verifier === 'fact' &&
-        f.status === 'completed' &&
-        isObject(f.fact) &&
-        Boolean(f.fact.verification_id || f.fact.url),
-    ).length,
-    unchecked_claims:
-      unchecked.filter((u) => u.verifier === 'fact').length +
-      rawFindings.filter((f) => f.verifier === 'fact' && f.status === 'failed').length,
     // Past 150,000 characters (50,000 for URLs) the draft is cut, not refused.
     input_truncated: warnings.some((w) => w.code === 'input_truncated'),
     sources: statCount(r.stats, 'sources'),
@@ -336,7 +224,7 @@ const fromSignedReview = (bundle) => {
   if (!parsed.event) return parsed;
   const event = parsed.event;
   const reviewId = bundle.outputData && bundle.outputData.review_id;
-  // `review.cancelled` ends the review too (2026-10-11 shape); it reads as a
+  // `review.cancelled` ends the review too (2027-02-01 shape); it reads as a
   // failed review with Failure Class `cancelled`.
   if (!['review.completed', 'review.failed', 'review.cancelled'].includes(event.event)) {
     return { fallback: `event ${event.event || 'unknown'} is not the review's result` };
@@ -355,18 +243,12 @@ const reviewInput = (bundle) => {
   const supplied = mapSuppliedSources(input.supplied_sources);
   const excludeSources = parseExcludeSources(input.exclude_sources);
   const { verifiers } = parseVerifiers(input.verifiers);
-  const { value: maxChecks } = parseMaxChecks(input.max_checks ?? input.maxChecks);
+  const { value: maxChecks } = parseMaxChecks(input.max_checks);
   const trimmedContext = typeof input.context === 'string' ? input.context.trim() : '';
-  const suggestEdits =
-    input.suggest_edits === true ||
-    input.suggest_edits === 'true' ||
-    input.suggestEdits === true ||
-    input.suggestEdits === 'true';
+  const suggestEdits = input.suggest_edits === true || input.suggest_edits === 'true';
   // Send canonical top-level `max_checks` only when explicitly set (>= 1);
   // blank omits `max_checks` so Lenz checks all extracted statements and
-  // citations. Never send deprecated `escalate` / `max_citations` keys; saved
-  // Zaps carrying legacy `maxCitations: 0` are NOT mapped to `max_checks: 0`
-  // (which would disable fact checks too).
+  // citations.
   const res = {
     text: input.text,
     ...(trimmedContext ? { context: trimmedContext } : {}),
@@ -479,7 +361,7 @@ const perform = async (z, bundle) => {
     );
   }
 
-  const parsedMaxChecks = parseMaxChecks(inputData.max_checks ?? inputData.maxChecks);
+  const parsedMaxChecks = parseMaxChecks(inputData.max_checks);
   if (parsedMaxChecks.invalid) {
     failInput(
       `Max Checks must be 1 or more (received ${parsedMaxChecks.raw}). Leave it blank to check all extracted statements and citations, or use Extract Claims to list factual statements without checking them.`,
@@ -701,10 +583,10 @@ module.exports = {
     outputFields: [
       { key: 'review_id', label: 'Review ID' },
       { key: 'status', label: 'Status' },
-      { key: 'outcome', label: 'Outcome' },
       { key: 'result', label: 'Result' },
       { key: 'clean', label: 'Clean', type: 'boolean' },
       { key: 'finding_count', label: 'Finding Count', type: 'integer' },
+      { key: 'issue_count', label: 'Issue Count', type: 'integer' },
       {
         key: 'findings',
         label: 'Findings',
@@ -718,47 +600,12 @@ module.exports = {
         children: [
           { key: 'item_id', label: 'Item ID' },
           { key: 'verifier', label: 'Verifier' },
-          { key: 'index', label: 'Index', type: 'integer' },
           { key: 'statement', label: 'Statement' },
           { key: 'citation', label: 'Citation' },
         ],
       },
       { key: 'pending_verifiers', label: 'Pending Verifiers', list: true },
       ...CONTINUATION_FIELDS,
-      { key: 'issue_count', label: 'Issue Count', type: 'integer' },
-      {
-        key: 'issues',
-        label: 'Issues',
-        list: true,
-        children: [
-          { key: 'claim', label: 'Claim' },
-          { key: 'verdict', label: 'Verdict' },
-          { key: 'confidence', label: 'Confidence' },
-          { key: 'source', label: 'Checked By' },
-          { key: 'key_finding', label: 'Key Finding' },
-          { key: 'rationale', label: 'Rationale' },
-          { key: 'suggested_rewrite', label: 'Suggested Rewrite (not verified)' },
-          { key: 'url', label: 'Lenz Page' },
-          { key: 'verification_id', label: 'Verification ID' },
-          {
-            key: 'searched_pages',
-            label: 'Sources',
-            list: true,
-            children: [
-              { key: 'title', label: 'Title' },
-              { key: 'url', label: 'URL' },
-            ],
-          },
-        ],
-      },
-      { key: 'citation_issue_count', label: 'Citation Issue Count', type: 'integer' },
-      { key: 'citation_issues', label: 'Citation Issues', list: true, children: CITATION_ISSUE_CHILDREN },
-      { key: 'citations_checked', label: 'Citations Checked', type: 'integer' },
-      { key: 'citations_unchecked', label: 'Citations Not Checked', type: 'integer' },
-      { key: 'citations_skipped', label: 'Citations Skipped Because' },
-      { key: 'claims_checked', label: 'Claims Checked', type: 'integer' },
-      { key: 'deep_checks', label: 'Full Checks Run', type: 'integer' },
-      { key: 'unchecked_claims', label: 'Claims Not Checked', type: 'integer' },
       { key: 'input_truncated', label: 'Input Truncated', type: 'boolean' },
       { key: 'sources', label: 'Sources Read', type: 'integer' },
       { key: 'domains', label: 'Domains Read', type: 'integer' },

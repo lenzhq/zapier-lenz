@@ -241,7 +241,7 @@ describe('retry budget fits inside Zapier’s run budget', () => {
 // The wire→app seam (#23). Every create test mocks `lenz-io` wholesale and
 // feeds `mapLenzError` hand-built errors, so nothing there proves a REAL
 // response becomes the right Zapier outcome. These run the real SDK against a
-// stubbed fetch whose bodies are the ones the server builds in the 2026-10-11
+// stubbed fetch whose bodies are the ones the server builds in the 2027-02-01
 // shape the app asks for (`quota_exceeded`, `service_unavailable`). The outcomes pinned here
 // decide a user's Zap: a 402 must HALT (no error-rate count, so a spent
 // balance never auto-disables the Zap) and a typed 503 must THROTTLE with the

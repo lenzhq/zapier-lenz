@@ -10,12 +10,12 @@ const {
   isWebhookSecretMissing,
   webhookSecretMissing,
 } = require('../lib/signed-callback');
-const { shapeCitationIssue, CITATION_CHILDREN, CITATION_ISSUE_CHILDREN } = require('../lib/citations');
+const { CITATION_CHILDREN, CITATION_ISSUE_CHILDREN } = require('../lib/citations');
 const { NO_FAILURE, isTerminal, outputStatus, jobFailure, citationLimit, MAX_CITATIONS } = require('../lib/jobs');
 const {
   readFailure,
   isObject,
-  isFindingIssue,
+  findingTriage,
   shapeWarnings,
   mapSuppliedSources,
   suppliedSourcesField,
@@ -24,13 +24,13 @@ const {
 // Check Citations (hidden legacy action):
 // - Explicit Citation Pairs -> canonical POST /check (verifier: "citation").
 // - Draft Text -> canonical POST /review (verifiers: ["citation"]).
-// Preserves the `check_citations` key and output fields so existing Zaps keep
-// working without changes.
+// Preserves the `check_citations` Zapier key while emitting canonical 2027-02-01
+// `result` and per-citation `triage` (deprecated `outcome` and `is_issue` removed).
 
 const ACTION_LABEL = 'Check Citations';
 
 const EMPTY_RESULT = {
-  outcome: '',
+  result: '',
   clean: false,
   citations_checked: 0,
   citations_unchecked: 0,
@@ -47,7 +47,7 @@ const EMPTY_RESULT = {
 const SAMPLE = {
   citecheck_id: '217c8a01',
   status: 'completed',
-  outcome: 'issues_found',
+  result: 'issues_found',
   clean: false,
   citations_checked: 2,
   citations_unchecked: 0,
@@ -72,7 +72,7 @@ const SAMPLE = {
       doi: '',
       statement: 'The Eiffel Tower was completed in 1889.',
       finding: 'supported',
-      is_issue: false,
+      triage: 'ok',
       rationale: 'Sample rationale shown while testing in the Zap editor. The infobox gives 31 March 1889.',
       snippet: 'Completed | 31 March 1889',
       page_title: 'Eiffel Tower - Wikipedia',
@@ -83,7 +83,7 @@ const SAMPLE = {
       doi: '',
       statement: 'Mount Everest is 7,000 metres high.',
       finding: 'contradicted',
-      is_issue: true,
+      triage: 'fix',
       rationale: 'Sample rationale shown while testing in the Zap editor. The source gives 8,848.86 metres.',
       snippet: 'Its height was most recently measured in 2020 ... as 8,848.86 m (29,031 ft 8 1/2 in).',
       page_title: 'Mount Everest - Wikipedia',
@@ -100,7 +100,8 @@ const SAMPLE = {
 const CITATION_SKIP_CODES = new Set(['insufficient_credits', 'switched_off', 'url_input']);
 
 const findingLabel = (f, citation) => {
-  if (f.status === 'completed' && (f.triage === 'not_checked' || f.verdict === 'Not checked')) {
+  const triage = findingTriage(f);
+  if (f.status === 'completed' && (triage === 'not_checked' || f.verdict === 'Not checked')) {
     return 'unchecked';
   }
   return (
@@ -119,7 +120,7 @@ const shapeFindingCitation = (f) => {
     doi: cited.doi || '',
     statement: f.statement || '',
     finding: findingLabel(f, citation),
-    is_issue: isFindingIssue(f),
+    triage: findingTriage(f),
     rationale: f.rationale || '',
     snippet: citation.snippet || '',
     page_title: source.title || '',
@@ -136,34 +137,19 @@ const shapeCitecheck = (citecheckId, job) => {
   );
   const citations = rawFindings.map(shapeFindingCitation);
   const issues = citations
-    .filter((row) => row.is_issue)
-    .map((row) =>
-      shapeCitationIssue({
-        reference: row.reference,
-        cited_url: row.cited_url,
-        doi: row.doi,
-        statement: row.statement,
-        finding: row.finding,
-        rationale: row.rationale,
-        snippet: row.snippet,
-        page_title: row.page_title,
-      }),
-    );
+    .filter((row) => row.triage === 'fix' || row.triage === 'review')
+    .map(({ triage: _triage, ...issue }) => issue);
   const warnings = shapeWarnings(c.warnings);
   const unchecked = Array.isArray(c.unchecked) ? c.unchecked.filter(isObject) : [];
   const apiStatus = c.status || 'queued';
   const status = outputStatus(apiStatus);
-  const result = typeof c.result === 'string' ? c.result : '';
+  const rawResult = typeof c.result === 'string' ? c.result : '';
   const citationSkipWarning = warnings.find(
     (w) => (!w.verifier || w.verifier === 'citation') && CITATION_SKIP_CODES.has(w.code),
   );
-  const citationsChecked = rawFindings.filter((f) => f.status === 'completed' && f.triage !== 'not_checked').length;
+  const citationsChecked = rawFindings.filter((f) => f.status === 'completed' && findingTriage(f) !== 'not_checked').length;
   const skippedWithoutChecks = Boolean(citationSkipWarning) && citationsChecked === 0;
-  const outcome = skippedWithoutChecks
-    ? 'unchecked'
-    : result === 'needs_review'
-      ? 'issues_found'
-      : result;
+  const result = skippedWithoutChecks ? 'unchecked' : rawResult;
   const resolvedId = c.check_id || c.review_id || citecheckId;
   const limitReached =
     warnings.some((w) => w.code === 'limit_exceeded' && (!w.verifier || w.verifier === 'citation')) ||
@@ -172,10 +158,10 @@ const shapeCitecheck = (citecheckId, job) => {
   return {
     citecheck_id: resolvedId,
     status,
-    outcome,
-    clean: !skippedWithoutChecks && result === 'clean',
+    result,
+    clean: !skippedWithoutChecks && rawResult === 'clean',
     citations_checked: citationsChecked,
-    citations_unchecked: rawFindings.filter((f) => f.status === 'failed' || f.triage === 'not_checked').length,
+    citations_unchecked: rawFindings.filter((f) => f.status === 'failed' || findingTriage(f) === 'not_checked').length,
     citation_issue_count: issues.length,
     citation_issues: issues,
     citations,
@@ -213,7 +199,7 @@ const haltIfShortBalance = (z, citecheckId, job) => {
       (w) => (!w.verifier || w.verifier === 'citation') && w.code === SHORT_BALANCE,
     );
     const hasChecked = (Array.isArray(job.findings) ? job.findings : []).some(
-      (f) => isObject(f) && f.verifier === 'citation' && f.status === 'completed' && f.triage !== 'not_checked',
+      (f) => isObject(f) && f.verifier === 'citation' && f.status === 'completed' && findingTriage(f) !== 'not_checked',
     );
     if (shortWarn && !hasChecked) {
       const said = shortWarn.message || 'The Lenz balance ran out after this citation check was accepted.';
@@ -476,7 +462,7 @@ module.exports = {
     outputFields: [
       { key: 'citecheck_id', label: 'Citation Check ID' },
       { key: 'status', label: 'Status' },
-      { key: 'outcome', label: 'Outcome' },
+      { key: 'result', label: 'Result' },
       { key: 'clean', label: 'Clean', type: 'boolean' },
       { key: 'citations_checked', label: 'Citations Checked', type: 'integer' },
       { key: 'citations_unchecked', label: 'Citations Not Checked', type: 'integer' },
